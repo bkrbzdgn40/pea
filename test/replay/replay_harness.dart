@@ -34,12 +34,19 @@ class ReplayHarness {
   Future<ReplayResult> runFixture(
     ReplayFixtureCase fixtureCase, {
     PreparationOutcome preparationOutcome = PreparationOutcome.passed,
+    List<Override> extraOverrides = const <Override>[],
+    void Function(WorkoutState initialState)? onInitialState,
+    void Function(int frameIndex, PoseFrame frame, WorkoutState state)?
+    onFrameProcessed,
   }) {
     final frames = parseLandmarksJsonlFile(fixtureCase.landmarksFile);
     return run(
       exerciseType: fixtureCase.exerciseType,
       frames: frames,
       preparationOutcome: preparationOutcome,
+      extraOverrides: extraOverrides,
+      onInitialState: onInitialState,
+      onFrameProcessed: onFrameProcessed,
     );
   }
 
@@ -47,6 +54,10 @@ class ReplayHarness {
     required ExerciseType exerciseType,
     required List<PoseFrame> frames,
     PreparationOutcome preparationOutcome = PreparationOutcome.passed,
+    List<Override> extraOverrides = const <Override>[],
+    void Function(WorkoutState initialState)? onInitialState,
+    void Function(int frameIndex, PoseFrame frame, WorkoutState state)?
+    onFrameProcessed,
   }) async {
     if (frames.isEmpty) {
       throw ArgumentError.value(frames, 'frames', 'Must not be empty.');
@@ -67,6 +78,7 @@ class ReplayHarness {
         poseDetectorProvider.overrideWith((ref) => detector),
         workoutClockProvider.overrideWithValue(clock.now),
         feedbackDeliveryProvider.overrideWithValue(feedbackDelivery),
+        ...extraOverrides,
       ],
     );
 
@@ -90,15 +102,23 @@ class ReplayHarness {
         lifecycleController.collect(next);
       }, fireImmediately: true);
 
+      onInitialState?.call(container.read(workoutControllerProvider));
+
       final controller = container.read(workoutControllerProvider.notifier);
       final inputImage = dummyInputImage();
 
-      for (final frame in frames) {
+      for (var frameIndex = 0; frameIndex < frames.length; frameIndex++) {
+        final frame = frames[frameIndex];
         clock.setCurrent(
           defaultBaseTimeUtc.add(Duration(milliseconds: frame.timestampMs)),
         );
         detector.enqueue(<Pose>[frame.toMlKitPose()]);
         await controller.processInputImageForAnalysis(inputImage);
+        onFrameProcessed?.call(
+          frameIndex,
+          frame,
+          container.read(workoutControllerProvider),
+        );
       }
 
       final finalState = container.read(workoutControllerProvider);
