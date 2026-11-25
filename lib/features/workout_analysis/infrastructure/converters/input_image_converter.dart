@@ -51,7 +51,7 @@ class InputImageConverter {
     CameraImage image,
     InputImageRotation rotation,
   ) {
-    final format = InputImageFormatValue.fromRawValue(image.format.raw);
+    final format = InputImageFormatValue.fromRawValue(image.format.raw as int);
     if (format != InputImageFormat.nv21) return null;
 
     if (image.planes.length != 1) {
@@ -79,7 +79,7 @@ class InputImageConverter {
     CameraImage image,
     InputImageRotation rotation,
   ) {
-    final format = InputImageFormatValue.fromRawValue(image.format.raw);
+    final format = InputImageFormatValue.fromRawValue(image.format.raw as int);
     if (format != InputImageFormat.bgra8888 || image.planes.length != 1) {
       return null;
     }
