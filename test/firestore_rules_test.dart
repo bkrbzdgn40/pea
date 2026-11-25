@@ -271,6 +271,110 @@ void main() {
     });
 
     test(
+      'owner can create hold and unscored rangeRep sessions with null scores',
+      () async {
+        final holdData =
+            _validSessionData(ownerId: ownerClient.uid!, id: 'hold_a')
+              ..['exerciseType'] = 'plank'
+              ..['analysisKind'] = 'hold'
+              ..['totalReps'] = 0
+              ..['validReps'] = 0
+              ..['lowConfidenceReps'] = 0
+              ..['invalidReps'] = 0
+              ..['averageScore'] = null
+              ..['bestScore'] = null
+              ..['worstScore'] = null
+              ..['holdDurationSeconds'] = 30.0
+              ..['bestHoldSeconds'] = 20.0;
+
+        final holdResponse = await ownerClient.setDocument(
+          _sessionPath(ownerClient.uid!, 'hold_a'),
+          holdData,
+        );
+        expect(
+          holdResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: holdResponse.body,
+        );
+
+        final rangeData =
+            _validSessionData(ownerId: ownerClient.uid!, id: 'range_unscored')
+              ..['totalReps'] = 0
+              ..['validReps'] = 0
+              ..['lowConfidenceReps'] = 0
+              ..['invalidReps'] = 0
+              ..['averageScore'] = null
+              ..['bestScore'] = null
+              ..['worstScore'] = null;
+
+        final rangeResponse = await ownerClient.setDocument(
+          _sessionPath(ownerClient.uid!, 'range_unscored'),
+          rangeData,
+        );
+        expect(
+          rangeResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: rangeResponse.body,
+        );
+      },
+    );
+
+    test('owner can update existing session with null scores', () async {
+      await _createSession(ownerClient);
+      final updated =
+          _validSessionData(ownerId: ownerClient.uid!, id: 'session_a')
+            ..['averageScore'] = null
+            ..['bestScore'] = null
+            ..['worstScore'] = null;
+
+      final response = await ownerClient.setDocument(
+        _sessionPath(ownerClient.uid!, 'session_a'),
+        updated,
+      );
+
+      expect(
+        response.statusCode,
+        inInclusiveRange(200, 299),
+        reason: response.body,
+      );
+    });
+
+    test(
+      'out-of-range and non-numeric session scores remain rejected',
+      () async {
+        final tooHigh = _validSessionData(
+          ownerId: ownerClient.uid!,
+          id: 'score_high',
+        )..['averageScore'] = 101;
+        final negativeBest = _validSessionData(
+          ownerId: ownerClient.uid!,
+          id: 'score_neg',
+        )..['bestScore'] = -1;
+        final stringWorst = <String, Object?>{
+          ..._validSessionData(ownerId: ownerClient.uid!, id: 'score_str'),
+          'worstScore': '80',
+        };
+
+        final highResponse = await ownerClient.setDocument(
+          _sessionPath(ownerClient.uid!, 'score_high'),
+          tooHigh,
+        );
+        final negResponse = await ownerClient.setDocument(
+          _sessionPath(ownerClient.uid!, 'score_neg'),
+          negativeBest,
+        );
+        final strResponse = await ownerClient.setDocument(
+          _sessionPath(ownerClient.uid!, 'score_str'),
+          stringWorst,
+        );
+
+        expect(highResponse.statusCode, 403, reason: highResponse.body);
+        expect(negResponse.statusCode, 403, reason: negResponse.body);
+        expect(strResponse.statusCode, 403, reason: strResponse.body);
+      },
+    );
+
+    test(
       'production-shaped session and reps succeed as separate writes',
       () async {
         const sessionId = 'session_production_shape';
