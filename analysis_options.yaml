@@ -13,6 +13,7 @@ linter:
   rules:
     always_declare_return_types: true
     avoid_print: true
+    close_sinks: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
