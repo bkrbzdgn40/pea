@@ -50,14 +50,21 @@ void main() {
       expect(firestoreSessionDoc['bestScore'], 0.0);
       expect(firestoreSessionDoc['worstScore'], 0.0);
 
+      final roundTrippedSession = sessionMapper.fromDocument(
+        firestoreSessionDoc,
+        fallbackId: session.id,
+        fallbackOwnerId: session.ownerId,
+      );
+
       expectMatchesGoldenJson(<String, Object?>{
         'sessionReport': _sessionReportToMap(report),
         'firestoreSessionDocument': firestoreSessionDoc,
-        'roundTrippedSession': sessionMapper
-            .fromDocument(
-              firestoreSessionDoc,
-              fallbackId: session.id,
-              fallbackOwnerId: session.ownerId,
+        'roundTrippedSession': roundTrippedSession
+            .copyWith(
+              startedAt: roundTrippedSession.startedAt.toUtc(),
+              endedAt: roundTrippedSession.endedAt.toUtc(),
+              createdAt: roundTrippedSession.createdAt?.toUtc(),
+              updatedAt: roundTrippedSession.updatedAt?.toUtc(),
             )
             .toMap(),
       }, goldenFileName: 'session_report_plank_hold.json');

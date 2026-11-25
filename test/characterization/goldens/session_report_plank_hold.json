@@ -66,8 +66,8 @@
     "ownerId": "replay-owner",
     "exerciseType": "plank",
     "analysisKind": "hold",
-    "startedAt": "2026-01-01T15:00:00.000",
-    "endedAt": "2026-01-01T15:00:03.100",
+    "startedAt": "2026-01-01T12:00:00.000Z",
+    "endedAt": "2026-01-01T12:00:03.100Z",
     "durationSec": 3,
     "totalReps": 0,
     "averageScore": 0.0,
@@ -86,7 +86,7 @@
     "measurementSampleCount": 16,
     "timezoneOffsetMinutes": 0,
     "reps": null,
-    "createdAt": "2026-01-01T15:00:03.100",
-    "updatedAt": "2026-01-01T15:00:03.100"
+    "createdAt": "2026-01-01T12:00:03.100Z",
+    "updatedAt": "2026-01-01T12:00:03.100Z"
   }
 }
