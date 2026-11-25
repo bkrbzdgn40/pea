@@ -31,6 +31,7 @@ export interface PaytrCallbackHandlerDependencies {
     readonly merchantKey: string;
     readonly merchantSalt: string;
   };
+  readonly getExpectedTestMode: () => 0 | 1;
   readonly logWarning?: (
     message: string,
     context: Readonly<Record<string, unknown>>,
@@ -74,6 +75,26 @@ export function createPaytrCallbackHandler(
         dependencies.logWarning?.('Rejected PayTR callback with invalid hash.', {
           merchantOid: callback.merchantOid,
         });
+        response.status(400).send('PAYTR notification failed.');
+        return;
+      }
+
+      const expectedTestMode = dependencies.getExpectedTestMode();
+      // KARAR GEREKLİ: PayTR canlı (live) normal işlemlerde callback POST gövdesinde
+      // `test_mode` alanını göndermeyebilir (`null`). Canlı modda (`expectedTestMode === 0`)
+      // `null` değerinin `0` kabul edilmesi (buradaki davranış) veya açık `'0'` zorunluluğu
+      // PayTR canlı/sandbox geçişinde teyit edilmeli. `callback.testMode` alanı Firestore'a
+      // sahte varsayılan yazılmadan olduğu gibi (`null` ise `null`) saklanır.
+      const effectiveCallbackTestMode = callback.testMode ?? 0;
+      if (effectiveCallbackTestMode !== expectedTestMode) {
+        dependencies.logWarning?.(
+          'Rejected PayTR callback with mismatched test_mode.',
+          {
+            merchantOid: callback.merchantOid,
+            callbackTestMode: callback.testMode,
+            expectedTestMode,
+          },
+        );
         response.status(400).send('PAYTR notification failed.');
         return;
       }

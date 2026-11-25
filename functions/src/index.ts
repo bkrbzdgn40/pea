@@ -25,8 +25,8 @@ const paytrMerchantId = defineString('PAYTR_MERCHANT_ID');
 const paytrMerchantOkUrl = defineString('PAYTR_MERCHANT_OK_URL');
 const paytrMerchantFailUrl = defineString('PAYTR_MERCHANT_FAIL_URL');
 const paytrLanguage = defineString('PAYTR_LANGUAGE', {default: 'tr'});
-const paytrTestMode = defineInt('PAYTR_TEST_MODE', {default: 1});
-const paytrDebugOn = defineInt('PAYTR_DEBUG_ON', {default: 1});
+const paytrTestMode = defineInt('PAYTR_TEST_MODE');
+const paytrDebugOn = defineInt('PAYTR_DEBUG_ON');
 const paytrNoInstallment = defineInt('PAYTR_NO_INSTALLMENT', {default: 1});
 const paytrMaxInstallment = defineInt('PAYTR_MAX_INSTALLMENT', {default: 0});
 const paytrTimeoutLimitMinutes = defineInt('PAYTR_TIMEOUT_LIMIT_MINUTES', {
@@ -81,6 +81,8 @@ export const paytrApi = onRequest(
           merchantKey: paytrMerchantKey.value(),
           merchantSalt: paytrMerchantSalt.value(),
         }),
+        getExpectedTestMode: () =>
+          readBinaryParameter('PAYTR_TEST_MODE', paytrTestMode.value()),
         logWarning: (message, context) => logger.warn(message, context),
         logError: (message, context) => logger.error(message, context),
       });
