@@ -491,30 +491,7 @@ service cloud.firestore {
         'isBackfilled',
         'createdAt',
         'updatedAt',
-      ]) && data.keys().hasAll([
-        'schemaVersion',
-        'id',
-        'ownerId',
-        'kind',
-        'challengeId',
-        'catalogVersion',
-        'exerciseType',
-        'metric',
-        'period',
-        'periodKey',
-        'timezoneOffsetMinutes',
-        'highestTier',
-        'progressValueAtHighestTier',
-        'thresholdsAtAward',
-        'tierEarnedAt',
-        'firstEarnedAt',
-        'highestTierEarnedAt',
-        'historyAt',
-        'qualifyingEventId',
-        'isBackfilled',
-        'createdAt',
-        'updatedAt',
-      ]);
+      ]) && data.keys().size() == 22;
     }
 
     function hasValidChallengeMedalRewardShape(data, userId, rewardId) {
@@ -525,13 +502,41 @@ service cloud.firestore {
         data.ownerId == request.auth.uid &&
         data.kind == 'challengeMedal' &&
         data.challengeId == data.exerciseType + '_volume' &&
-        data.catalogVersion is int &&
-        data.catalogVersion > 0 &&
-        isChallengeExercise(data.exerciseType) &&
-        isChallengeMetric(data.metric) &&
+        data.catalogVersion == rewardCatalogVersion() &&
         (
           (data.metric == 'validRepetitions' &&
-            isRepChallengeExercise(data.exerciseType) &&
+            data.exerciseType in [
+              'squat',
+              'lunge',
+              'push_up',
+              'sit_up',
+              'crunch',
+              'reverse_crunch',
+              'biceps_curl',
+              'lying_leg_raise',
+              'bent_knee_leg_raise',
+              'standing_hamstring_curl',
+              'standing_hip_abduction',
+              'triceps_dip',
+              'romanian_deadlift',
+              'good_morning',
+              'lateral_raise',
+              'shoulder_press',
+              'overhead_triceps_extension',
+              'upright_row',
+              'calf_raise',
+              'front_raise',
+              'glute_bridge',
+              'jumping_jack',
+              'standing_hip_extension',
+              'standing_knee_raise',
+              'standing_straight_leg_raise',
+              'v_up',
+              'frog_pump',
+              'lying_triceps_extension',
+              'floor_chest_press',
+              'y_raise',
+            ] &&
             data.progressValueAtHighestTier is int &&
             data.progressValueAtHighestTier > 0) ||
           (data.metric == 'trustedHoldSeconds' &&
@@ -540,6 +545,7 @@ service cloud.firestore {
             data.progressValueAtHighestTier > 0)
         ) &&
         isValidRewardThresholds(data.thresholdsAtAward) &&
+        data.thresholdsAtAward == rewardThresholdsFor(rewardId) &&
         rewardTierMatchesProgress(
           data.progressValueAtHighestTier,
           data.thresholdsAtAward,
@@ -581,21 +587,15 @@ service cloud.firestore {
     ) {
       return hasValidChallengeMedalRewardShape(newData, userId, rewardId) &&
         oldData.ownerId == request.auth.uid &&
-        newData.schemaVersion == oldData.schemaVersion &&
-        newData.id == oldData.id &&
-        newData.ownerId == oldData.ownerId &&
-        newData.kind == oldData.kind &&
-        newData.challengeId == oldData.challengeId &&
-        newData.catalogVersion == oldData.catalogVersion &&
-        newData.exerciseType == oldData.exerciseType &&
-        newData.metric == oldData.metric &&
-        newData.thresholdsAtAward == oldData.thresholdsAtAward &&
-        newData.period == oldData.period &&
-        newData.periodKey == oldData.periodKey &&
-        newData.timezoneOffsetMinutes == oldData.timezoneOffsetMinutes &&
-        newData.isBackfilled == oldData.isBackfilled &&
-        newData.createdAt == oldData.createdAt &&
-        newData.firstEarnedAt == oldData.firstEarnedAt &&
+        newData.diff(oldData).affectedKeys().hasOnly([
+          'highestTier',
+          'progressValueAtHighestTier',
+          'tierEarnedAt',
+          'highestTierEarnedAt',
+          'historyAt',
+          'qualifyingEventId',
+          'updatedAt',
+        ]) &&
         newData.tierEarnedAt.bronze == oldData.tierEarnedAt.bronze &&
         medalTierRank(newData.highestTier) >
           medalTierRank(oldData.highestTier) &&
