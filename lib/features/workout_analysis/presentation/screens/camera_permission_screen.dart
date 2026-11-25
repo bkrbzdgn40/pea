@@ -129,9 +129,11 @@ class _CameraPermissionScreenState extends ConsumerState<CameraPermissionScreen>
     if (_hasNavigated || !mounted || !_hasAnalysisSelection) return;
 
     _hasNavigated = true;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const PreparationScreen()),
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const PreparationScreen()),
+      ),
     );
   }
 
@@ -139,9 +141,11 @@ class _CameraPermissionScreenState extends ConsumerState<CameraPermissionScreen>
     if (_hasNavigated || !mounted) return;
 
     _hasNavigated = true;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const ExerciseSelectionScreen()),
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ExerciseSelectionScreen()),
+      ),
     );
   }
 

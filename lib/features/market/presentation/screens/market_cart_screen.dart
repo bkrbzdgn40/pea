@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -134,9 +136,11 @@ class _MarketCartContent extends ConsumerWidget {
                 FilledButton(
                   key: const Key('market-proceed-to-checkout'),
                   onPressed: () {
-                    Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MarketCheckoutScreen(),
+                    unawaited(
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MarketCheckoutScreen(),
+                        ),
                       ),
                     );
                   },

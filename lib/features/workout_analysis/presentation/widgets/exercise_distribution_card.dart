@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -149,11 +151,13 @@ class _ExerciseDistributionCardState
                   localizations.weekdayShort(dateTime.weekday),
             ),
             onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ScoreTrendDetailScreen(exercise: trendExercise),
+              unawaited(
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ScoreTrendDetailScreen(exercise: trendExercise),
+                  ),
                 ),
               );
             },

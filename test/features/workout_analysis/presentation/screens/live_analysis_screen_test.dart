@@ -163,9 +163,11 @@ void main() {
                   body: Center(
                     child: ElevatedButton(
                       onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const LiveAnalysisScreen(),
+                        unawaited(
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LiveAnalysisScreen(),
+                            ),
                           ),
                         );
                       },
@@ -2364,13 +2366,15 @@ Future<_LiveScreenHarness> _pumpLiveAnalysisScreen(
                     child: ElevatedButton(
                       key: const ValueKey<String>('open-live-analysis'),
                       onPressed: () {
-                        Navigator.of(context)
-                            .push<LiveAnalysisExitDisposition>(
-                              MaterialPageRoute<LiveAnalysisExitDisposition>(
-                                builder: (_) => const LiveAnalysisScreen(),
-                              ),
-                            )
-                            .then((value) => routeResult.value = value);
+                        unawaited(
+                          Navigator.of(context)
+                              .push<LiveAnalysisExitDisposition>(
+                                MaterialPageRoute<LiveAnalysisExitDisposition>(
+                                  builder: (_) => const LiveAnalysisScreen(),
+                                ),
+                              )
+                              .then((value) => routeResult.value = value),
+                        );
                       },
                       child: const Text('Open live analysis'),
                     ),

@@ -259,18 +259,22 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
     if (_isNavigatingToPermission || !mounted) return;
 
     _isNavigatingToPermission = true;
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+      ),
     );
   }
 
   void _goToExerciseSelectionScreen() {
     if (!mounted) return;
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const ExerciseSelectionScreen()),
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ExerciseSelectionScreen()),
+      ),
     );
   }
 
@@ -279,13 +283,15 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
       return;
     }
     final controller = ref.read(workoutControllerProvider.notifier);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) => WorkoutDiagnosticsPanel(
-        snapshotReader: controller.diagnosticsSnapshot,
-        onReset: controller.resetDiagnostics,
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (context) => WorkoutDiagnosticsPanel(
+          snapshotReader: controller.diagnosticsSnapshot,
+          onReset: controller.resetDiagnostics,
+        ),
       ),
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app_destination.dart';
@@ -16,18 +18,22 @@ abstract final class AppDestinationNavigator {
     }
 
     if (destination == AppDestination.home) {
-      navigator.pushNamedAndRemoveUntil<void>(
-        destination.routeName,
-        (_) => false,
+      unawaited(
+        navigator.pushNamedAndRemoveUntil<void>(
+          destination.routeName,
+          (_) => false,
+        ),
       );
       return;
     }
 
     if (currentDestination == AppDestination.home) {
-      navigator.pushNamed<void>(destination.routeName);
+      unawaited(navigator.pushNamed<void>(destination.routeName));
       return;
     }
 
-    navigator.pushReplacementNamed<void, void>(destination.routeName);
+    unawaited(
+      navigator.pushReplacementNamed<void, void>(destination.routeName),
+    );
   }
 }

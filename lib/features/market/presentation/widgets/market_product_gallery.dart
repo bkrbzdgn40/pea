@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
@@ -159,10 +161,12 @@ class _MarketProductGalleryState extends State<MarketProductGallery> {
       return;
     }
 
-    _pageController.animateToPage(
-      page,
-      duration: AppMotionDurations.standard,
-      curve: AppMotionCurves.standard,
+    unawaited(
+      _pageController.animateToPage(
+        page,
+        duration: AppMotionDurations.standard,
+        curve: AppMotionCurves.standard,
+      ),
     );
   }
 }
