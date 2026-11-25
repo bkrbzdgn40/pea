@@ -1977,6 +1977,606 @@ void main() {
       },
     );
   });
+
+  group('Firestore user document security rules', skip: _emulatorSkipReason, () {
+    late _RulesClient unauthenticatedClient;
+    late _RulesClient ownerClient;
+    late _RulesClient otherClient;
+    const _RulesClient adminClient = _RulesClient.admin();
+
+    setUp(() async {
+      await _clearEmulators();
+      unauthenticatedClient = const _RulesClient();
+      ownerClient = await _RulesClient.signUp();
+      otherClient = await _RulesClient.signUp();
+    });
+
+    test(
+      'owner can create minimal and full user documents and read them',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final minimalPath = _userPath(ownerId);
+        final minimalCreate = await ownerClient.commitDocument(
+          minimalPath,
+          _validMinimalUserData(id: ownerId),
+          exists: false,
+        );
+        expect(
+          minimalCreate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: minimalCreate.body,
+        );
+        expect((await ownerClient.getDocument(minimalPath)).statusCode, 200);
+
+        final otherId = otherClient.uid!;
+        final fullPath = _userPath(otherId);
+        final fullCreate = await otherClient.commitDocument(
+          fullPath,
+          _validFullUserData(id: otherId),
+          exists: false,
+        );
+        expect(
+          fullCreate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: fullCreate.body,
+        );
+
+        final nullableUpdate = await otherClient.commitDocument(
+          fullPath,
+          <String, Object?>{
+            'displayName': null,
+            'locale': null,
+            'preferredExercises': null,
+            'updatedAt': _serverTimestamp,
+          },
+          merge: true,
+          exists: true,
+        );
+        expect(
+          nullableUpdate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: nullableUpdate.body,
+        );
+      },
+    );
+
+    test(
+      'owner can update profile fields while preserving protected server fields and delete doc',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        final seeded = await adminClient.commitDocument(
+          path,
+          _adminSeededUserData(id: ownerId),
+          exists: false,
+        );
+        expect(
+          seeded.statusCode,
+          inInclusiveRange(200, 299),
+          reason: seeded.body,
+        );
+
+        final updated = await ownerClient.commitDocument(
+          path,
+          <String, Object?>{
+            'displayName': 'Guncel Kullanici',
+            'locale': 'en',
+            'preferredExercises': const <String>['squat', 'plank', 'lunge'],
+            'updatedAt': _serverTimestamp,
+          },
+          merge: true,
+          exists: true,
+        );
+        expect(
+          updated.statusCode,
+          inInclusiveRange(200, 299),
+          reason: updated.body,
+        );
+
+        final readResponse = await ownerClient.getDocument(path);
+        expect(readResponse.statusCode, 200, reason: readResponse.body);
+        final decoded = jsonDecode(readResponse.body) as Map<String, dynamic>;
+        final fields = decoded['fields'] as Map<String, dynamic>;
+        expect(fields['displayName']?['stringValue'], 'Guncel Kullanici');
+        expect(fields['role']?['stringValue'], 'member');
+        expect(fields['isPremium']?['booleanValue'], isTrue);
+
+        final deleted = await ownerClient.deleteDocument(path);
+        expect(
+          deleted.statusCode,
+          inInclusiveRange(200, 299),
+          reason: deleted.body,
+        );
+      },
+    );
+
+    test(
+      'unauthenticated and other users cannot read, create, update, or delete user doc',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+
+        expect(
+          (await unauthenticatedClient.commitDocument(
+            path,
+            _validMinimalUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.commitDocument(
+            path,
+            _validMinimalUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validMinimalUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        expect((await unauthenticatedClient.getDocument(path)).statusCode, 403);
+        expect((await otherClient.getDocument(path)).statusCode, 403);
+        expect(
+          (await unauthenticatedClient.commitDocument(
+            path,
+            <String, Object?>{
+              'displayName': 'Hack',
+              'updatedAt': _serverTimestamp,
+            },
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.commitDocument(
+            path,
+            <String, Object?>{
+              'displayName': 'Hack',
+              'updatedAt': _serverTimestamp,
+            },
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await unauthenticatedClient.deleteDocument(path)).statusCode,
+          403,
+        );
+        expect((await otherClient.deleteDocument(path)).statusCode, 403);
+      },
+    );
+
+    test(
+      'mismatched id, missing required keys, and protected fields on create are rejected',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validMinimalUserData(id: otherClient.uid!),
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final missingId = _validMinimalUserData(id: ownerId)..remove('id');
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            missingId,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        for (final protectedEntry in <String, Object?>{
+          'role': 'admin',
+          'isPremium': true,
+          'premiumUntil': DateTime.utc(2027, 1, 1),
+          'entitlements': const <String>['pro_lifetime'],
+          'rewardSummary': const <String, Object?>{'gold': 99},
+        }.entries) {
+          final withProtected = _validMinimalUserData(id: ownerId)
+            ..[protectedEntry.key] = protectedEntry.value;
+          final response = await ownerClient.commitDocument(
+            path,
+            withProtected,
+            exists: false,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected ${protectedEntry.key} create to be denied.',
+          );
+        }
+      },
+    );
+
+    test(
+      'random or unknown fields are rejected on both create and update',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+
+        final createWithUnknown = _validMinimalUserData(id: ownerId)
+          ..['randomField'] = 'unexpected';
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            createWithUnknown,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validMinimalUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        final updateWithUnknown = <String, Object?>{
+          'randomField': 'unexpected',
+          'updatedAt': _serverTimestamp,
+        };
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            updateWithUnknown,
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+
+        final overwriteWithUnknown = _validMinimalUserData(id: ownerId)
+          ..['unexpectedNested'] = const <String, Object?>{'a': 1};
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            overwriteWithUnknown,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'oversized lists including 10k-element arrays and invalid entries are rejected',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+
+        final tenThousandListCreate = _validFullUserData(id: ownerId)
+          ..['preferredExercises'] = List<String>.filled(10000, 'squat');
+        final tenKCreateResponse = await ownerClient.commitDocument(
+          path,
+          tenThousandListCreate,
+          exists: false,
+        );
+        expect(
+          tenKCreateResponse.statusCode,
+          403,
+          reason: tenKCreateResponse.body,
+        );
+
+        final overBoundCreate = _validFullUserData(id: ownerId)
+          ..['preferredExercises'] = List<String>.filled(35, 'squat');
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            overBoundCreate,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final unknownExerciseCreate = _validFullUserData(id: ownerId)
+          ..['preferredExercises'] = const <String>['unknown_exercise'];
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            unknownExerciseCreate,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validFullUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        final tenThousandListUpdate = <String, Object?>{
+          'preferredExercises': List<String>.filled(10000, 'squat'),
+          'updatedAt': _serverTimestamp,
+        };
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            tenThousandListUpdate,
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'overly long strings, empty strings, unsupported locales, and wrong types are rejected',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+
+        final long101 = _validFullUserData(id: ownerId)
+          ..['displayName'] = 'a' * 101;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            long101,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final long1000 = _validFullUserData(id: ownerId)
+          ..['displayName'] = 'a' * 1000;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            long1000,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final emptyName = _validFullUserData(id: ownerId)..['displayName'] = '';
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            emptyName,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final unsupportedLocale = _validFullUserData(id: ownerId)
+          ..['locale'] = 'de';
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            unsupportedLocale,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final wrongTypeName = _validFullUserData(id: ownerId)
+          ..['displayName'] = 123;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            wrongTypeName,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final wrongTypeList = _validFullUserData(id: ownerId)
+          ..['preferredExercises'] = 'squat';
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            wrongTypeList,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validFullUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            <String, Object?>{
+              'displayName': 'b' * 101,
+              'updatedAt': _serverTimestamp,
+            },
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'future-dated or client-supplied createdAt and updatedAt timestamps are rejected',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        final futureTimestamp = DateTime.now().toUtc().add(
+          const Duration(hours: 1),
+        );
+
+        final futureCreatedAt = _validMinimalUserData(id: ownerId)
+          ..['createdAt'] = futureTimestamp;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            futureCreatedAt,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final bothFuture = _validMinimalUserData(id: ownerId)
+          ..['createdAt'] = futureTimestamp
+          ..['updatedAt'] = futureTimestamp;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            bothFuture,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        final pastTimestamp = DateTime.utc(2026, 1, 1);
+        final pastClientCreatedAt = _validMinimalUserData(id: ownerId)
+          ..['createdAt'] = pastTimestamp;
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            pastClientCreatedAt,
+            exists: false,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validMinimalUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            <String, Object?>{
+              'displayName': 'Gelecek',
+              'updatedAt': futureTimestamp,
+            },
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'client update cannot modify id, createdAt, or server-owned protected fields',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        expect(
+          (await adminClient.commitDocument(
+            path,
+            _adminSeededUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        final forbiddenUpdates = <String, Map<String, Object?>>{
+          'role': <String, Object?>{
+            'role': 'admin',
+            'updatedAt': _serverTimestamp,
+          },
+          'isPremium': <String, Object?>{
+            'isPremium': false,
+            'updatedAt': _serverTimestamp,
+          },
+          'premiumUntil': <String, Object?>{
+            'premiumUntil': DateTime.utc(2099, 1, 1),
+            'updatedAt': _serverTimestamp,
+          },
+          'entitlements': <String, Object?>{
+            'entitlements': const <String>['pro_monthly', 'vip'],
+            'updatedAt': _serverTimestamp,
+          },
+          'rewardSummary': <String, Object?>{
+            'rewardSummary': const <String, Object?>{'gold': 999},
+            'updatedAt': _serverTimestamp,
+          },
+          'createdAt': <String, Object?>{
+            'createdAt': _serverTimestamp,
+            'updatedAt': _serverTimestamp,
+          },
+          'id': <String, Object?>{
+            'id': otherClient.uid!,
+            'updatedAt': _serverTimestamp,
+          },
+        };
+
+        for (final entry in forbiddenUpdates.entries) {
+          final response = await ownerClient.commitDocument(
+            path,
+            entry.value,
+            merge: true,
+            exists: true,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected ${entry.key} mutation to be denied.',
+          );
+        }
+
+        // Full overwrite omitting admin-seeded protected fields must also fail.
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            _validFullUserData(id: ownerId),
+            exists: true,
+          )).statusCode,
+          403,
+        );
+
+        // On an unseeded doc, adding an explicitly-null protected key must fail.
+        final otherPath = _userPath(otherClient.uid!);
+        expect(
+          (await otherClient.commitDocument(
+            otherPath,
+            _validMinimalUserData(id: otherClient.uid!),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+        expect(
+          (await otherClient.commitDocument(
+            otherPath,
+            <String, Object?>{'role': null, 'updatedAt': _serverTimestamp},
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+  });
 }
 
 Future<void> _createSession(_RulesClient client) async {
@@ -2029,6 +2629,45 @@ Future<void> _clearEmulators() async {
     inInclusiveRange(200, 299),
     reason: authResponse.body,
   );
+}
+
+String _userPath(String ownerId) {
+  return 'users/$ownerId';
+}
+
+Map<String, Object?> _validMinimalUserData({required String id}) {
+  return <String, Object?>{
+    'id': id,
+    'createdAt': _serverTimestamp,
+    'updatedAt': _serverTimestamp,
+  };
+}
+
+Map<String, Object?> _validFullUserData({required String id}) {
+  return <String, Object?>{
+    'id': id,
+    'displayName': 'Deniz Kaya',
+    'locale': 'tr',
+    'preferredExercises': const <String>['squat', 'plank'],
+    'createdAt': _serverTimestamp,
+    'updatedAt': _serverTimestamp,
+  };
+}
+
+Map<String, Object?> _adminSeededUserData({required String id}) {
+  return <String, Object?>{
+    'id': id,
+    'displayName': 'Ilk Ad',
+    'locale': 'tr',
+    'preferredExercises': const <String>['squat'],
+    'role': 'member',
+    'isPremium': true,
+    'premiumUntil': DateTime.utc(2027, 1, 1),
+    'entitlements': const <String>['pro_monthly'],
+    'rewardSummary': const <String, Object?>{'gold': 1},
+    'createdAt': _serverTimestamp,
+    'updatedAt': _serverTimestamp,
+  };
 }
 
 String _goalPath(String ownerId, String goalId) {
@@ -2433,8 +3072,16 @@ Map<String, Object?> _validRepData({
   };
 }
 
+class _ServerTimestamp {
+  const _ServerTimestamp();
+}
+
+const Object _serverTimestamp = _ServerTimestamp();
+
 class _RulesClient {
   const _RulesClient({this.idToken, this.uid});
+
+  const _RulesClient.admin() : idToken = 'owner', uid = 'admin';
 
   final String? idToken;
   final String? uid;
@@ -2475,6 +3122,51 @@ class _RulesClient {
       ),
       idToken: idToken,
       body: <String, Object?>{'fields': _encodeFields(data)},
+    );
+  }
+
+  Future<_RestResponse> commitDocument(
+    String path,
+    Map<String, Object?> data, {
+    bool merge = false,
+    bool? exists,
+  }) {
+    final plainFields = <String, Object?>{};
+    final transforms = <Map<String, Object?>>[];
+    for (final entry in data.entries) {
+      if (entry.value is _ServerTimestamp) {
+        transforms.add(<String, Object?>{
+          'fieldPath': entry.key,
+          'setToServerValue': 'REQUEST_TIME',
+        });
+      } else {
+        plainFields[entry.key] = entry.value;
+      }
+    }
+
+    final write = <String, Object?>{
+      'update': <String, Object?>{
+        'name': 'projects/$_projectId/databases/(default)/documents/$path',
+        'fields': _encodeFields(plainFields),
+      },
+      if (merge)
+        'updateMask': <String, Object?>{
+          'fieldPaths': plainFields.keys.toList(growable: false),
+        },
+      if (transforms.isNotEmpty) 'updateTransforms': transforms,
+      if (exists != null)
+        'currentDocument': <String, Object?>{'exists': exists},
+    };
+
+    return _sendRequest(
+      method: 'POST',
+      uri: Uri.parse(
+        'http://$_firestoreHost/v1/projects/$_projectId/databases/(default)/documents:commit',
+      ),
+      idToken: idToken,
+      body: <String, Object?>{
+        'writes': <Object?>[write],
+      },
     );
   }
 
