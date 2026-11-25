@@ -332,6 +332,141 @@ void main() {
         }
       },
     );
+
+    test(
+      'accepts boundary string lengths, offline-history, and skew timestamps on sessions',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final maxId = 's' * 128;
+        final skewTime = DateTime.now().toUtc().add(const Duration(minutes: 4));
+        final historicalStart = DateTime.utc(2020, 1, 1);
+
+        final boundarySession = _validSessionData(ownerId: ownerId, id: maxId)
+          ..['exerciseType'] = 'e' * 64
+          ..['analysisKind'] = 'k' * 32
+          ..['startedAt'] = historicalStart
+          ..['endedAt'] = skewTime
+          ..['createdAt'] = historicalStart
+          ..['updatedAt'] = skewTime;
+
+        final createResponse = await ownerClient.setDocument(
+          _sessionPath(ownerId, maxId),
+          boundarySession,
+        );
+        expect(
+          createResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: createResponse.body,
+        );
+
+        final updated = Map<String, Object?>.from(boundarySession)
+          ..['exerciseType'] = 'standing_straight_leg_raise'
+          ..['analysisKind'] = 'alternatingRep'
+          ..['totalReps'] = 15
+          ..['validReps'] = 13
+          ..['updatedAt'] = skewTime.add(const Duration(seconds: 5));
+        final updateResponse = await ownerClient.setDocument(
+          _sessionPath(ownerId, maxId),
+          updated,
+        );
+        expect(
+          updateResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: updateResponse.body,
+        );
+      },
+    );
+
+    test(
+      'rejects oversized strings, empty strings, 10k lists, random update fields, and out-of-range timestamps on sessions',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _sessionPath(ownerId, 'session_a');
+        final future = DateTime.now().toUtc().add(const Duration(minutes: 10));
+        final pre2020 = DateTime.utc(2019, 12, 31, 23, 59);
+
+        final badCases = <String, ({String path, Map<String, Object?> data})>{
+          'idOver128': (
+            path: _sessionPath(ownerId, 's' * 129),
+            data: _validSessionData(ownerId: ownerId, id: 's' * 129),
+          ),
+          'exerciseOver64': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['exerciseType'] = 'e' * 65,
+          ),
+          'exerciseLong1000': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['exerciseType'] = 'e' * 1000,
+          ),
+          'exerciseEmpty': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['exerciseType'] = '',
+          ),
+          'analysisKindOver32': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['analysisKind'] = 'k' * 33,
+          ),
+          'tenThousandList': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['randomList'] = List<String>.filled(10000, 'squat'),
+          ),
+          'futureStartedAt': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['startedAt'] = future
+              ..['endedAt'] = future.add(const Duration(minutes: 1)),
+          ),
+          'futureCreatedAt': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['createdAt'] = future
+              ..['updatedAt'] = future,
+          ),
+          'pre2020StartedAt': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['startedAt'] = pre2020,
+          ),
+          'pre2020CreatedAt': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['createdAt'] = pre2020,
+          ),
+          'updatedBeforeCreated': (
+            path: path,
+            data: _validSessionData(ownerId: ownerId, id: 'session_a')
+              ..['createdAt'] = DateTime.utc(2026, 1, 2)
+              ..['updatedAt'] = DateTime.utc(2026, 1, 1),
+          ),
+        };
+
+        for (final entry in badCases.entries) {
+          final response = await ownerClient.setDocument(
+            entry.value.path,
+            entry.value.data,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected session ${entry.key} to be rejected.',
+          );
+        }
+
+        await _createSession(ownerClient);
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ..._validSessionData(ownerId: ownerId, id: 'session_a'),
+            'randomField': 'unexpected',
+          })).statusCode,
+          403,
+        );
+      },
+    );
   });
 
   group('Firestore goal security rules', skip: _emulatorSkipReason, () {
@@ -835,164 +970,773 @@ void main() {
         reason: aboveRangeResponse.body,
       );
     });
+
+    test(
+      'accepts exact boundary list sizes, string lengths, and timestamps on reps',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final maxSessionId = 's' * 128;
+        final sessionResponse = await ownerClient.setDocument(
+          _sessionPath(ownerId, maxSessionId),
+          _validSessionData(ownerId: ownerId, id: maxSessionId),
+        );
+        expect(
+          sessionResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: sessionResponse.body,
+        );
+
+        final maxRepId = 'r' * 64;
+        final skewTime = DateTime.now().toUtc().add(const Duration(minutes: 4));
+        final maxObservations = List<Map<String, Object?>>.generate(
+          50,
+          (_) => const <String, Object?>{
+            'code': 'squat_torso_drift_observed',
+            'type': 'torsoDrift',
+            'severity': 'info',
+          },
+        );
+        final boundaryRep =
+            _validRepData(
+              ownerId: ownerId,
+              sessionId: maxSessionId,
+              id: maxRepId,
+            )..addAll(<String, Object?>{
+              'exerciseType': 'e' * 64,
+              'analysisKind': 'k' * 32,
+              'validationStatus': 'v' * 32,
+              'invalidReason': 'i' * 64,
+              'selectedSide': 's' * 32,
+              'feedback': 'f' * 500,
+              'validationReasons': List<String>.filled(32, 'insufficientRom'),
+              'tempoMeasurementIssues': List<String>.filled(
+                32,
+                'visibilityInterrupted',
+              ),
+              'tempoReasons': List<String>.filled(32, 'eccentricTooFast'),
+              'techniqueObservations': maxObservations,
+              'measurementConfidence': <String, Object?>{
+                'landmarkLikelihood': 0.98,
+                'signalAvailability': 1.0,
+                'geometryPlausibility': 1.0,
+                'temporalContinuity': 0.9,
+                'combined': 0.9,
+                'issues': List<String>.filled(32, 'temporal_discontinuity'),
+              },
+              'confidence': 0.9,
+              'endedAt': skewTime,
+              'createdAt': skewTime,
+            });
+
+        final response = await ownerClient.setDocument(
+          _repPath(ownerId, maxSessionId, maxRepId),
+          boundaryRep,
+        );
+        expect(
+          response.statusCode,
+          inInclusiveRange(200, 299),
+          reason: response.body,
+        );
+      },
+    );
+
+    test(
+      'rejects 10k lists, over-limit arrays, oversized strings, invalid timestamps, and random update fields on reps',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _repPath(ownerId, 'session_a', 'rep_0001');
+        final future = DateTime.now().toUtc().add(const Duration(minutes: 10));
+        final pre2020 = DateTime.utc(2019, 12, 31, 23, 59);
+
+        final badReps = <String, ({String path, Map<String, Object?> data})>{
+          'tenKValidationReasons': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['validationReasons'] = List<String>.filled(10000, 'r'),
+          ),
+          'over32ValidationReasons': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['validationReasons'] = List<String>.filled(33, 'r'),
+          ),
+          'tenKTempoMeasurementIssues': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['tempoMeasurementIssues'] = List<String>.filled(10000, 'i'),
+          ),
+          'over32TempoMeasurementIssues': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['tempoMeasurementIssues'] = List<String>.filled(33, 'i'),
+          ),
+          'tenKTempoReasons': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['tempoReasons'] = List<String>.filled(10000, 'r'),
+          ),
+          'over32TempoReasons': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['tempoReasons'] = List<String>.filled(33, 'r'),
+          ),
+          'tenKTechniqueObservations': (
+            path: path,
+            data:
+                _validRepData(
+                    ownerId: ownerId,
+                    sessionId: 'session_a',
+                    id: 'rep_0001',
+                  )
+                  ..['techniqueObservations'] =
+                      List<Map<String, Object?>>.filled(
+                        10000,
+                        const <String, Object?>{'code': 'x'},
+                      ),
+          ),
+          'over50TechniqueObservations': (
+            path: path,
+            data:
+                _validRepData(
+                    ownerId: ownerId,
+                    sessionId: 'session_a',
+                    id: 'rep_0001',
+                  )
+                  ..['techniqueObservations'] =
+                      List<Map<String, Object?>>.filled(
+                        51,
+                        const <String, Object?>{'code': 'x'},
+                      ),
+          ),
+          'tenKMeasurementIssues': (
+            path: path,
+            data:
+                _validRepData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                  id: 'rep_0001',
+                )..addAll(<String, Object?>{
+                  'measurementConfidence': <String, Object?>{
+                    'landmarkLikelihood': 0.98,
+                    'signalAvailability': 1.0,
+                    'geometryPlausibility': 1.0,
+                    'temporalContinuity': 0.76,
+                    'combined': 0.89,
+                    'issues': List<String>.filled(
+                      10000,
+                      'temporal_discontinuity',
+                    ),
+                  },
+                  'confidence': 0.89,
+                }),
+          ),
+          'over32MeasurementIssues': (
+            path: path,
+            data:
+                _validRepData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                  id: 'rep_0001',
+                )..addAll(<String, Object?>{
+                  'measurementConfidence': <String, Object?>{
+                    'landmarkLikelihood': 0.98,
+                    'signalAvailability': 1.0,
+                    'geometryPlausibility': 1.0,
+                    'temporalContinuity': 0.76,
+                    'combined': 0.89,
+                    'issues': List<String>.filled(33, 'temporal_discontinuity'),
+                  },
+                  'confidence': 0.89,
+                }),
+          ),
+          'repIdOver64': (
+            path: _repPath(ownerId, 'session_a', 'r' * 65),
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'r' * 65,
+            ),
+          ),
+          'exerciseOver64': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['exerciseType'] = 'e' * 65,
+          ),
+          'analysisKindOver32': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['analysisKind'] = 'k' * 33,
+          ),
+          'validationStatusOver32': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['validationStatus'] = 'v' * 33,
+          ),
+          'invalidReasonOver64': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['invalidReason'] = 'i' * 65,
+          ),
+          'selectedSideOver32': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['selectedSide'] = 's' * 33,
+          ),
+          'feedbackOver500': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['feedback'] = 'f' * 501,
+          ),
+          'feedbackLong2000': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['feedback'] = 'f' * 2000,
+          ),
+          'futureCreatedAt': (
+            path: path,
+            data: _validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            )..['createdAt'] = future,
+          ),
+          'futureEndedAt': (
+            path: path,
+            data:
+                _validRepData(
+                    ownerId: ownerId,
+                    sessionId: 'session_a',
+                    id: 'rep_0001',
+                  )
+                  ..['endedAt'] = future
+                  ..['createdAt'] = future,
+          ),
+          'pre2020CreatedAt': (
+            path: path,
+            data:
+                _validRepData(
+                    ownerId: ownerId,
+                    sessionId: 'session_a',
+                    id: 'rep_0001',
+                  )
+                  ..['endedAt'] = pre2020
+                  ..['createdAt'] = pre2020,
+          ),
+          'createdBeforeEndedAt': (
+            path: path,
+            data:
+                _validRepData(
+                    ownerId: ownerId,
+                    sessionId: 'session_a',
+                    id: 'rep_0001',
+                  )
+                  ..['endedAt'] = DateTime.utc(2026, 1, 2)
+                  ..['createdAt'] = DateTime.utc(2026, 1, 1),
+          ),
+        };
+
+        for (final entry in badReps.entries) {
+          final response = await ownerClient.setDocument(
+            entry.value.path,
+            entry.value.data,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected rep ${entry.key} to be rejected.',
+          );
+        }
+
+        await _createRep(ownerClient);
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ..._validRepData(
+              ownerId: ownerId,
+              sessionId: 'session_a',
+              id: 'rep_0001',
+            ),
+            'randomExtraField': true,
+          })).statusCode,
+          403,
+        );
+      },
+    );
   });
 
-  group(
-    'Firestore challenge progress security rules',
-    skip: _emulatorSkipReason,
-    () {
-      late _RulesClient unauthenticatedClient;
-      late _RulesClient ownerClient;
-      late _RulesClient otherClient;
+  group('Firestore challenge progress security rules', skip: _emulatorSkipReason, () {
+    late _RulesClient unauthenticatedClient;
+    late _RulesClient ownerClient;
+    late _RulesClient otherClient;
 
-      setUp(() async {
-        await _clearEmulators();
-        unauthenticatedClient = const _RulesClient();
-        ownerClient = await _RulesClient.signUp();
-        otherClient = await _RulesClient.signUp();
-      });
+    setUp(() async {
+      await _clearEmulators();
+      unauthenticatedClient = const _RulesClient();
+      ownerClient = await _RulesClient.signUp();
+      otherClient = await _RulesClient.signUp();
+    });
 
-      test('owner can write and read contribution and activity day', () async {
-        final ownerId = ownerClient.uid!;
-        final contributionResponse = await ownerClient.setDocument(
-          _progressContributionPath(ownerId, 'session_a'),
-          _validProgressContributionData(
-            ownerId: ownerId,
-            sessionId: 'session_a',
-          ),
-        );
-        final activityDayResponse = await ownerClient.setDocument(
-          _activityDayPath(ownerId, '2026-08-07'),
-          _validActivityDayData(ownerId: ownerId),
-        );
-
-        expect(
-          contributionResponse.statusCode,
-          inInclusiveRange(200, 299),
-          reason: contributionResponse.body,
-        );
-        expect(
-          activityDayResponse.statusCode,
-          inInclusiveRange(200, 299),
-          reason: activityDayResponse.body,
-        );
-        expect(
-          (await ownerClient.getDocument(
-            _progressContributionPath(ownerId, 'session_a'),
-          )).statusCode,
-          200,
-        );
-        expect(
-          (await ownerClient.getDocument(
-            _activityDayPath(ownerId, '2026-08-07'),
-          )).statusCode,
-          200,
-        );
-      });
-
-      test('other and unauthenticated users cannot read progress', () async {
-        final ownerId = ownerClient.uid!;
-        await ownerClient.setDocument(
-          _progressContributionPath(ownerId, 'session_a'),
-          _validProgressContributionData(
-            ownerId: ownerId,
-            sessionId: 'session_a',
-          ),
-        );
-
-        expect(
-          (await otherClient.getDocument(
-            _progressContributionPath(ownerId, 'session_a'),
-          )).statusCode,
-          403,
-        );
-        expect(
-          (await unauthenticatedClient.getDocument(
-            _progressContributionPath(ownerId, 'session_a'),
-          )).statusCode,
-          403,
-        );
-      });
-
-      test('contribution owner and document id must match the path', () async {
-        final ownerId = ownerClient.uid!;
-        final wrongOwner = await ownerClient.setDocument(
-          _progressContributionPath(ownerId, 'session_a'),
-          _validProgressContributionData(
-            ownerId: otherClient.uid!,
-            sessionId: 'session_a',
-          ),
-        );
-        final wrongId = await ownerClient.setDocument(
-          _progressContributionPath(ownerId, 'session_a'),
-          _validProgressContributionData(
-            ownerId: ownerId,
-            sessionId: 'session_b',
-          ),
-        );
-
-        expect(wrongOwner.statusCode, 403, reason: wrongOwner.body);
-        expect(wrongId.statusCode, 403, reason: wrongId.body);
-      });
-
-      test(
-        'rep contributions reject fractional values and hold exercises',
-        () async {
-          final ownerId = ownerClient.uid!;
-          final fractional = _validProgressContributionData(
-            ownerId: ownerId,
-            sessionId: 'session_a',
-          )..['value'] = 10.5;
-          final wrongMetric =
-              _validProgressContributionData(
-                  ownerId: ownerId,
-                  sessionId: 'session_b',
-                )
-                ..['exerciseType'] = 'plank'
-                ..['challengeId'] = 'plank_volume';
-
-          expect(
-            (await ownerClient.setDocument(
-              _progressContributionPath(ownerId, 'session_a'),
-              fractional,
-            )).statusCode,
-            403,
-          );
-          expect(
-            (await ownerClient.setDocument(
-              _progressContributionPath(ownerId, 'session_b'),
-              wrongMetric,
-            )).statusCode,
-            403,
-          );
-        },
+    test('owner can write and read contribution and activity day', () async {
+      final ownerId = ownerClient.uid!;
+      final contributionResponse = await ownerClient.setDocument(
+        _progressContributionPath(ownerId, 'session_a'),
+        _validProgressContributionData(
+          ownerId: ownerId,
+          sessionId: 'session_a',
+        ),
+      );
+      final activityDayResponse = await ownerClient.setDocument(
+        _activityDayPath(ownerId, '2026-08-07'),
+        _validActivityDayData(ownerId: ownerId),
       );
 
-      test('activity day rejects malformed aggregates', () async {
+      expect(
+        contributionResponse.statusCode,
+        inInclusiveRange(200, 299),
+        reason: contributionResponse.body,
+      );
+      expect(
+        activityDayResponse.statusCode,
+        inInclusiveRange(200, 299),
+        reason: activityDayResponse.body,
+      );
+      expect(
+        (await ownerClient.getDocument(
+          _progressContributionPath(ownerId, 'session_a'),
+        )).statusCode,
+        200,
+      );
+      expect(
+        (await ownerClient.getDocument(
+          _activityDayPath(ownerId, '2026-08-07'),
+        )).statusCode,
+        200,
+      );
+    });
+
+    test('other and unauthenticated users cannot read progress', () async {
+      final ownerId = ownerClient.uid!;
+      await ownerClient.setDocument(
+        _progressContributionPath(ownerId, 'session_a'),
+        _validProgressContributionData(
+          ownerId: ownerId,
+          sessionId: 'session_a',
+        ),
+      );
+
+      expect(
+        (await otherClient.getDocument(
+          _progressContributionPath(ownerId, 'session_a'),
+        )).statusCode,
+        403,
+      );
+      expect(
+        (await unauthenticatedClient.getDocument(
+          _progressContributionPath(ownerId, 'session_a'),
+        )).statusCode,
+        403,
+      );
+    });
+
+    test('contribution owner and document id must match the path', () async {
+      final ownerId = ownerClient.uid!;
+      final wrongOwner = await ownerClient.setDocument(
+        _progressContributionPath(ownerId, 'session_a'),
+        _validProgressContributionData(
+          ownerId: otherClient.uid!,
+          sessionId: 'session_a',
+        ),
+      );
+      final wrongId = await ownerClient.setDocument(
+        _progressContributionPath(ownerId, 'session_a'),
+        _validProgressContributionData(
+          ownerId: ownerId,
+          sessionId: 'session_b',
+        ),
+      );
+
+      expect(wrongOwner.statusCode, 403, reason: wrongOwner.body);
+      expect(wrongId.statusCode, 403, reason: wrongId.body);
+    });
+
+    test(
+      'rep contributions reject fractional values and hold exercises',
+      () async {
         final ownerId = ownerClient.uid!;
-        final negative = _validActivityDayData(ownerId: ownerId)
-          ..['validRepsByExercise'] = <String, Object?>{'push_up': -1};
-        final unknownExercise = _validActivityDayData(ownerId: ownerId)
-          ..['validRepsByExercise'] = <String, Object?>{'burpee': 10}
-          ..['exerciseTypes'] = <String>['burpee'];
+        final fractional = _validProgressContributionData(
+          ownerId: ownerId,
+          sessionId: 'session_a',
+        )..['value'] = 10.5;
+        final wrongMetric =
+            _validProgressContributionData(
+                ownerId: ownerId,
+                sessionId: 'session_b',
+              )
+              ..['exerciseType'] = 'plank'
+              ..['challengeId'] = 'plank_volume';
 
         expect(
           (await ownerClient.setDocument(
-            _activityDayPath(ownerId, '2026-08-07'),
-            negative,
+            _progressContributionPath(ownerId, 'session_a'),
+            fractional,
           )).statusCode,
           403,
         );
         expect(
           (await ownerClient.setDocument(
-            _activityDayPath(ownerId, '2026-08-07'),
-            unknownExercise,
+            _progressContributionPath(ownerId, 'session_b'),
+            wrongMetric,
           )).statusCode,
           403,
         );
-      });
-    },
-  );
+      },
+    );
+
+    test('activity day rejects malformed aggregates', () async {
+      final ownerId = ownerClient.uid!;
+      final negative = _validActivityDayData(ownerId: ownerId)
+        ..['validRepsByExercise'] = <String, Object?>{'push_up': -1};
+      final unknownExercise = _validActivityDayData(ownerId: ownerId)
+        ..['validRepsByExercise'] = <String, Object?>{'burpee': 10}
+        ..['exerciseTypes'] = <String>['burpee'];
+
+      expect(
+        (await ownerClient.setDocument(
+          _activityDayPath(ownerId, '2026-08-07'),
+          negative,
+        )).statusCode,
+        403,
+      );
+      expect(
+        (await ownerClient.setDocument(
+          _activityDayPath(ownerId, '2026-08-07'),
+          unknownExercise,
+        )).statusCode,
+        403,
+      );
+    });
+
+    test(
+      'accepts boundary sizes, 34-exercise activity day, skew timestamps, and monotonic updates',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final maxSessionId = 'c' * 128;
+        final skewCreated = DateTime.now().toUtc().add(
+          const Duration(minutes: 4),
+        );
+        final skewUpdated = skewCreated.add(const Duration(seconds: 5));
+        final contributionPath = _progressContributionPath(
+          ownerId,
+          maxSessionId,
+        );
+        final boundaryContribution = <String, Object?>{
+          'id': maxSessionId,
+          'ownerId': ownerId,
+          'challengeId': 'standing_straight_leg_raise_volume',
+          'catalogVersion': 1,
+          'exerciseType': 'standing_straight_leg_raise',
+          'metric': 'validRepetitions',
+          'evidenceQuality': 'high',
+          'value': 18,
+          'endedAt': DateTime.utc(2020, 1, 1),
+          'timezoneOffsetMinutes': 180,
+          'localDate': '2020-01-01',
+          'createdAt': skewCreated,
+          'updatedAt': skewCreated,
+        };
+
+        final contributionCreate = await ownerClient.setDocument(
+          contributionPath,
+          boundaryContribution,
+        );
+        expect(
+          contributionCreate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: contributionCreate.body,
+        );
+        final contributionUpdate = await ownerClient.setDocument(
+          contributionPath,
+          <String, Object?>{
+            ...boundaryContribution,
+            'value': 24,
+            'updatedAt': skewUpdated,
+          },
+        );
+        expect(
+          contributionUpdate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: contributionUpdate.body,
+        );
+
+        final fullActivityDay = _fullCatalogActivityDayData(
+          ownerId: ownerId,
+          localDate: '2026-08-07',
+          createdAt: skewCreated,
+          updatedAt: skewCreated,
+        );
+        final dayPath = _activityDayPath(ownerId, '2026-08-07');
+        final dayCreate = await ownerClient.setDocument(
+          dayPath,
+          fullActivityDay,
+        );
+        expect(
+          dayCreate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: dayCreate.body,
+        );
+
+        final dayUpdate = await ownerClient.setDocument(
+          dayPath,
+          <String, Object?>{
+            ...fullActivityDay,
+            'trustedSessionCount': 35,
+            'updatedAt': skewUpdated,
+          },
+        );
+        expect(
+          dayUpdate.statusCode,
+          inInclusiveRange(200, 299),
+          reason: dayUpdate.body,
+        );
+      },
+    );
+
+    test(
+      'rejects 10k lists, oversized strings, random fields, and invalid timestamps on progressContributions',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _progressContributionPath(ownerId, 'session_a');
+        final future = DateTime.now().toUtc().add(const Duration(minutes: 10));
+        final pre2020 = DateTime.utc(2019, 12, 31, 23, 59);
+
+        final badContributions =
+            <String, ({String path, Map<String, Object?> data})>{
+              'tenKList': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['items'] = List<String>.filled(10000, 'push_up'),
+              ),
+              'idOver128': (
+                path: _progressContributionPath(ownerId, 'p' * 129),
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'p' * 129,
+                ),
+              ),
+              'longChallengeId': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['challengeId'] = 'c' * 1000,
+              ),
+              'longLocalDate': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['localDate'] = '2026-08-07' * 20,
+              ),
+              'futureEndedAt': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['endedAt'] = future,
+              ),
+              'futureCreatedAt': (
+                path: path,
+                data:
+                    _validProgressContributionData(
+                        ownerId: ownerId,
+                        sessionId: 'session_a',
+                      )
+                      ..['createdAt'] = future
+                      ..['updatedAt'] = future,
+              ),
+              'pre2020EndedAt': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['endedAt'] = pre2020,
+              ),
+              'pre2020CreatedAt': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['createdAt'] = pre2020,
+              ),
+              'randomFieldCreate': (
+                path: path,
+                data: _validProgressContributionData(
+                  ownerId: ownerId,
+                  sessionId: 'session_a',
+                )..['randomField'] = 'unexpected',
+              ),
+            };
+
+        for (final entry in badContributions.entries) {
+          final response = await ownerClient.setDocument(
+            entry.value.path,
+            entry.value.data,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected contribution ${entry.key} to be rejected.',
+          );
+        }
+
+        final valid = _validProgressContributionData(
+          ownerId: ownerId,
+          sessionId: 'session_a',
+        );
+        expect(
+          (await ownerClient.setDocument(path, valid)).statusCode,
+          inInclusiveRange(200, 299),
+        );
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ...valid,
+            'updatedAt': DateTime.utc(2026, 8, 6, 20),
+          })).statusCode,
+          403,
+        );
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ...valid,
+            'randomField': 'unexpected',
+          })).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'rejects 10k lists, >34 exercises, oversized strings, random fields, and invalid timestamps on activityDays',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _activityDayPath(ownerId, '2026-08-07');
+        final future = DateTime.now().toUtc().add(const Duration(minutes: 10));
+        final pre2020 = DateTime.utc(2019, 12, 31, 23, 59);
+
+        final badDays = <String, ({String path, Map<String, Object?> data})>{
+          'tenKExerciseList': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['trustedSessionCount'] = 10000
+              ..['exerciseTypes'] = List<String>.filled(10000, 'push_up'),
+          ),
+          'over34ExerciseList': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['trustedSessionCount'] = 35
+              ..['exerciseTypes'] = List<String>.filled(35, 'push_up'),
+          ),
+          'longLocalDate': (
+            path: _activityDayPath(ownerId, '2026-08-07${'0' * 200}'),
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['id'] = '2026-08-07${'0' * 200}'
+              ..['localDate'] = '2026-08-07${'0' * 200}',
+          ),
+          'futureCreatedAt': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['createdAt'] = future
+              ..['updatedAt'] = future,
+          ),
+          'futureUpdatedAt': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['updatedAt'] = future,
+          ),
+          'pre2020CreatedAt': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['createdAt'] = pre2020,
+          ),
+          'randomFieldCreate': (
+            path: path,
+            data: _validActivityDayData(ownerId: ownerId)
+              ..['randomField'] = 'unexpected',
+          ),
+        };
+
+        for (final entry in badDays.entries) {
+          final response = await ownerClient.setDocument(
+            entry.value.path,
+            entry.value.data,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected activityDay ${entry.key} to be rejected.',
+          );
+        }
+
+        final valid = _validActivityDayData(ownerId: ownerId);
+        expect(
+          (await ownerClient.setDocument(path, valid)).statusCode,
+          inInclusiveRange(200, 299),
+        );
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ...valid,
+            'updatedAt': DateTime.utc(2026, 8, 6, 20),
+          })).statusCode,
+          403,
+        );
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            ...valid,
+            'randomField': 'unexpected',
+          })).statusCode,
+          403,
+        );
+      },
+    );
+  });
 
   group(
     'Firestore achievement event security rules',
@@ -2517,6 +3261,43 @@ Map<String, Object?> _validActivityDayData({required String ownerId}) {
     'exerciseTypes': <String>['push_up'],
     'createdAt': createdAt,
     'updatedAt': createdAt,
+  };
+}
+
+Map<String, Object?> _fullCatalogActivityDayData({
+  required String ownerId,
+  required String localDate,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+}) {
+  const holdExerciseIds = <String>{
+    'plank',
+    'hollow_hold',
+    'wall_sit',
+    'side_plank',
+  };
+  final validRepsByExercise = <String, Object?>{};
+  final holdSecondsByExercise = <String, Object?>{};
+  final exerciseTypes = <String>[];
+  for (final exercise in ExerciseType.values) {
+    exerciseTypes.add(exercise.id);
+    if (holdExerciseIds.contains(exercise.id)) {
+      holdSecondsByExercise[exercise.id] = 30.0;
+    } else {
+      validRepsByExercise[exercise.id] = 10;
+    }
+  }
+  return <String, Object?>{
+    'id': localDate,
+    'ownerId': ownerId,
+    'localDate': localDate,
+    'trustedSessionCount': exerciseTypes.length,
+    'highReliabilitySessionCount': exerciseTypes.length,
+    'validRepsByExercise': validRepsByExercise,
+    'holdSecondsByExercise': holdSecondsByExercise,
+    'exerciseTypes': exerciseTypes,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
   };
 }
 
