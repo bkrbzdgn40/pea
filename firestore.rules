@@ -867,44 +867,111 @@ service cloud.firestore {
           'floor_chest_press',
           'y_raise',
         ]) &&
-        isNullablePositiveInt(value.get('squat', null)) &&
-        isNullablePositiveInt(value.get('lunge', null)) &&
-        isNullablePositiveInt(value.get('push_up', null)) &&
-        isNullablePositiveInt(value.get('sit_up', null)) &&
-        isNullablePositiveInt(value.get('crunch', null)) &&
-        isNullablePositiveInt(value.get('reverse_crunch', null)) &&
-        isNullablePositiveInt(value.get('biceps_curl', null)) &&
-        isNullablePositiveInt(value.get('lying_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('bent_knee_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('standing_hamstring_curl', null)) &&
-        isNullablePositiveInt(value.get('standing_hip_abduction', null)) &&
-        isNullablePositiveInt(value.get('triceps_dip', null)) &&
-        isNullablePositiveInt(value.get('romanian_deadlift', null)) &&
-        isNullablePositiveInt(value.get('good_morning', null)) &&
-        isNullablePositiveInt(value.get('lateral_raise', null)) &&
-        isNullablePositiveInt(value.get('shoulder_press', null)) &&
-        isNullablePositiveInt(value.get('overhead_triceps_extension', null)) &&
-        isNullablePositiveInt(value.get('upright_row', null)) &&
-        isNullablePositiveInt(value.get('calf_raise', null)) &&
-        isNullablePositiveInt(value.get('front_raise', null)) &&
-        isNullablePositiveInt(value.get('glute_bridge', null)) &&
-        isNullablePositiveInt(value.get('jumping_jack', null)) &&
-        isNullablePositiveInt(value.get('standing_hip_extension', null)) &&
-        isNullablePositiveInt(value.get('standing_knee_raise', null)) &&
-        isNullablePositiveInt(value.get('standing_straight_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('v_up', null)) &&
-        isNullablePositiveInt(value.get('frog_pump', null)) &&
-        isNullablePositiveInt(value.get('lying_triceps_extension', null)) &&
-        isNullablePositiveInt(value.get('floor_chest_press', null)) &&
-        isNullablePositiveInt(value.get('y_raise', null));
-    }
-
-    function isNullablePositiveInt(value) {
-      return value == null || (value is int && value > 0);
-    }
-
-    function isNullablePositiveNumber(value) {
-      return value == null || (value is number && value > 0);
+        (!('squat' in value) || (value.squat is int && value.squat > 0)) &&
+        (!('lunge' in value) || (value.lunge is int && value.lunge > 0)) &&
+        (!('push_up' in value) || (value.push_up is int && value.push_up > 0)) &&
+        (!('sit_up' in value) || (value.sit_up is int && value.sit_up > 0)) &&
+        (!('crunch' in value) || (value.crunch is int && value.crunch > 0)) &&
+        (
+          !('reverse_crunch' in value) ||
+          (value.reverse_crunch is int && value.reverse_crunch > 0)
+        ) &&
+        (
+          !('biceps_curl' in value) ||
+          (value.biceps_curl is int && value.biceps_curl > 0)
+        ) &&
+        (
+          !('lying_leg_raise' in value) ||
+          (value.lying_leg_raise is int && value.lying_leg_raise > 0)
+        ) &&
+        (
+          !('bent_knee_leg_raise' in value) ||
+          (value.bent_knee_leg_raise is int && value.bent_knee_leg_raise > 0)
+        ) &&
+        (
+          !('standing_hamstring_curl' in value) ||
+          (value.standing_hamstring_curl is int &&
+            value.standing_hamstring_curl > 0)
+        ) &&
+        (
+          !('standing_hip_abduction' in value) ||
+          (value.standing_hip_abduction is int &&
+            value.standing_hip_abduction > 0)
+        ) &&
+        (
+          !('triceps_dip' in value) ||
+          (value.triceps_dip is int && value.triceps_dip > 0)
+        ) &&
+        (
+          !('romanian_deadlift' in value) ||
+          (value.romanian_deadlift is int && value.romanian_deadlift > 0)
+        ) &&
+        (
+          !('good_morning' in value) ||
+          (value.good_morning is int && value.good_morning > 0)
+        ) &&
+        (
+          !('lateral_raise' in value) ||
+          (value.lateral_raise is int && value.lateral_raise > 0)
+        ) &&
+        (
+          !('shoulder_press' in value) ||
+          (value.shoulder_press is int && value.shoulder_press > 0)
+        ) &&
+        (
+          !('overhead_triceps_extension' in value) ||
+          (value.overhead_triceps_extension is int &&
+            value.overhead_triceps_extension > 0)
+        ) &&
+        (
+          !('upright_row' in value) ||
+          (value.upright_row is int && value.upright_row > 0)
+        ) &&
+        (
+          !('calf_raise' in value) ||
+          (value.calf_raise is int && value.calf_raise > 0)
+        ) &&
+        (
+          !('front_raise' in value) ||
+          (value.front_raise is int && value.front_raise > 0)
+        ) &&
+        (
+          !('glute_bridge' in value) ||
+          (value.glute_bridge is int && value.glute_bridge > 0)
+        ) &&
+        (
+          !('jumping_jack' in value) ||
+          (value.jumping_jack is int && value.jumping_jack > 0)
+        ) &&
+        (
+          !('standing_hip_extension' in value) ||
+          (value.standing_hip_extension is int &&
+            value.standing_hip_extension > 0)
+        ) &&
+        (
+          !('standing_knee_raise' in value) ||
+          (value.standing_knee_raise is int && value.standing_knee_raise > 0)
+        ) &&
+        (
+          !('standing_straight_leg_raise' in value) ||
+          (value.standing_straight_leg_raise is int &&
+            value.standing_straight_leg_raise > 0)
+        ) &&
+        (!('v_up' in value) || (value.v_up is int && value.v_up > 0)) &&
+        (
+          !('frog_pump' in value) ||
+          (value.frog_pump is int && value.frog_pump > 0)
+        ) &&
+        (
+          !('lying_triceps_extension' in value) ||
+          (value.lying_triceps_extension is int &&
+            value.lying_triceps_extension > 0)
+        ) &&
+        (
+          !('floor_chest_press' in value) ||
+          (value.floor_chest_press is int && value.floor_chest_press > 0)
+        ) &&
+        (!('y_raise' in value) || (value.y_raise is int && value.y_raise > 0));
     }
 
     function isValidHoldAggregateMap(value) {
@@ -915,86 +982,61 @@ service cloud.firestore {
           'wall_sit',
           'side_plank',
         ]) &&
-        isNullablePositiveNumber(value.get('plank', null)) &&
-        isNullablePositiveNumber(value.get('hollow_hold', null)) &&
-        isNullablePositiveNumber(value.get('wall_sit', null)) &&
-        isNullablePositiveNumber(value.get('side_plank', null));
-    }
-
-    function isValidChallengeExerciseList(value) {
-      return value is list && value.size() <= 34 && value.hasOnly([
-        'squat',
-        'plank',
-        'hollow_hold',
-        'lunge',
-        'push_up',
-        'sit_up',
-        'crunch',
-        'reverse_crunch',
-        'biceps_curl',
-        'lying_leg_raise',
-        'bent_knee_leg_raise',
-        'standing_hamstring_curl',
-        'standing_hip_abduction',
-        'triceps_dip',
-        'romanian_deadlift',
-        'good_morning',
-        'lateral_raise',
-        'shoulder_press',
-        'overhead_triceps_extension',
-        'upright_row',
-        'calf_raise',
-        'front_raise',
-        'glute_bridge',
-        'wall_sit',
-        'side_plank',
-        'jumping_jack',
-        'standing_hip_extension',
-        'standing_knee_raise',
-        'standing_straight_leg_raise',
-        'v_up',
-        'frog_pump',
-        'lying_triceps_extension',
-        'floor_chest_press',
-        'y_raise',
-      ]);
+        (!('plank' in value) || (value.plank is number && value.plank > 0)) &&
+        (
+          !('hollow_hold' in value) ||
+          (value.hollow_hold is number && value.hollow_hold > 0)
+        ) &&
+        (
+          !('wall_sit' in value) ||
+          (value.wall_sit is number && value.wall_sit > 0)
+        ) &&
+        (
+          !('side_plank' in value) ||
+          (value.side_plank is number && value.side_plank > 0)
+        );
     }
 
     function hasActivityDayFields(data) {
-      return data.keys().hasOnly([
-        'id',
-        'ownerId',
-        'localDate',
-        'trustedSessionCount',
-        'highReliabilitySessionCount',
-        'validRepsByExercise',
-        'holdSecondsByExercise',
-        'exerciseTypes',
-        'createdAt',
-        'updatedAt',
-      ]) && data.keys().hasAll([
-        'id',
-        'ownerId',
-        'localDate',
-        'trustedSessionCount',
-        'highReliabilitySessionCount',
-        'validRepsByExercise',
-        'holdSecondsByExercise',
-        'exerciseTypes',
-        'createdAt',
-        'updatedAt',
-      ]);
+      return data.keys().size() == 10 &&
+        data.keys().hasAll([
+          'id',
+          'ownerId',
+          'localDate',
+          'trustedSessionCount',
+          'highReliabilitySessionCount',
+          'validRepsByExercise',
+          'holdSecondsByExercise',
+          'exerciseTypes',
+          'createdAt',
+          'updatedAt',
+        ]);
+    }
+
+    function hasValidActivityDayExerciseSet(data) {
+      let repKeys = data.validRepsByExercise.keys();
+      let holdKeys = data.holdSecondsByExercise.keys();
+      let totalExercises = repKeys.size() + holdKeys.size();
+      return totalExercises > 0 &&
+        totalExercises <= 34 &&
+        data.exerciseTypes is list &&
+        data.exerciseTypes.size() > 0 &&
+        data.exerciseTypes.size() <= 34 &&
+        data.exerciseTypes.size() == totalExercises &&
+        data.exerciseTypes.size() <= data.trustedSessionCount &&
+        data.exerciseTypes.hasAll(repKeys) &&
+        data.exerciseTypes.hasAll(holdKeys);
     }
 
     function hasValidActivityDayShape(data, userId, localDate) {
+      let minTime = timestamp.date(2020, 1, 1);
+      let maxTime = request.time + duration.value(5, 'm');
       return hasActivityDayFields(data) &&
-        isBoundedString(data.id, 10) &&
+        isLocalDateKey(localDate) &&
         data.id == localDate &&
         data.localDate == localDate &&
-        isBoundedString(data.ownerId, 128) &&
         data.ownerId == userId &&
-        data.ownerId == request.auth.uid &&
-        isLocalDateKey(data.localDate) &&
+        data.ownerId.size() <= 128 &&
         data.trustedSessionCount is int &&
         data.trustedSessionCount > 0 &&
         data.highReliabilitySessionCount is int &&
@@ -1002,20 +1044,13 @@ service cloud.firestore {
         data.highReliabilitySessionCount <= data.trustedSessionCount &&
         isValidRepAggregateMap(data.validRepsByExercise) &&
         isValidHoldAggregateMap(data.holdSecondsByExercise) &&
-        data.validRepsByExercise.size() +
-          data.holdSecondsByExercise.size() > 0 &&
-        isValidChallengeExerciseList(data.exerciseTypes) &&
-        data.exerciseTypes.size() > 0 &&
-        data.exerciseTypes.size() <= 34 &&
-        data.exerciseTypes.size() ==
-          data.validRepsByExercise.size() +
-          data.holdSecondsByExercise.size() &&
-        data.exerciseTypes.size() <= data.trustedSessionCount &&
-        data.exerciseTypes.hasAll(data.validRepsByExercise.keys()) &&
-        data.exerciseTypes.hasAll(data.holdSecondsByExercise.keys()) &&
-        isBoundedClientTimestamp(data.createdAt) &&
-        isBoundedClientTimestamp(data.updatedAt) &&
-        data.updatedAt >= data.createdAt;
+        hasValidActivityDayExerciseSet(data) &&
+        data.createdAt is timestamp &&
+        data.createdAt >= minTime &&
+        data.createdAt <= maxTime &&
+        data.updatedAt is timestamp &&
+        data.updatedAt >= data.createdAt &&
+        data.updatedAt <= maxTime;
     }
 
     function isWorkoutGoalType(value) {
