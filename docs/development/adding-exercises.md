@@ -30,28 +30,9 @@ Bu belge üç farklı işi kapsar:
 
 ## 2. Güncel destek durumu
 
-| Egzersiz | Kalıcı ID | Rehber | Analiz | Engine / family |
-| --- | --- | --- | --- | --- |
-| Squat | `squat` | Var | Aktif | `rangeRep`, selected-side |
-| Plank | `plank` | Var | Aktif | `hold`, `plank` family |
-| Hollow Hold | `hollow_hold` | Var | Aktif | `hold`, `hollowHold` family |
-| Stationary Lunge | `lunge` | Var | Aktif | `rangeRep`, selected-side |
-| Push-up | `push_up` | Var | Aktif | `rangeRep`, selected-side |
-| Sit-up | `sit_up` | Var | Aktif | `rangeRep`, selected-side |
-| Biceps Curl | `biceps_curl` | Var | Aktif | `rangeRep`, bilateral |
-| Lying Leg Raise | `lying_leg_raise` | Var | Aktif | `rangeRep`, selected-side |
-| Bench Dip | `triceps_dip` | Var | Aktif | `rangeRep`, selected-side |
-| Romanian Deadlift | `romanian_deadlift` | Var | Aktif | `rangeRep`, selected-side |
-| Lateral Raise | `lateral_raise` | Var | Aktif | `rangeRep`, bilateral, increasing-to-peak |
-| Shoulder Press | `shoulder_press` | Var | Aktif | `rangeRep`, bilateral, increasing-to-peak |
-| Calf Raise | `calf_raise` | Var | Aktif | `rangeRep`, selected-side, increasing-to-peak |
-| Front Raise | `front_raise` | Var | Aktif | `rangeRep`, selected-side, increasing-to-peak |
-| Glute Bridge | `glute_bridge` | Var | Aktif | `rangeRep`, selected-side, increasing-to-peak |
-| Wall Sit | `wall_sit` | Var | Aktif | `hold`, `wallSit` family |
-| Side Plank | `side_plank` | Var | Aktif | `hold`, `sidePlank` family |
-| Jumping Jack | `jumping_jack` | Var | Aktif | `rangeRep`, bilateral, increasing-to-peak |
+Güncel `ExerciseCatalog` içinde **34 desteklenen hareket** vardır (**30** `rangeRep`, **4** `hold`); bunun **6** tanesi tam SHA-pinned diagnostics JSON + manifest `PASS` kanıtıyla `validated`, **25** tanesi `beta`, R6 Wave C cihaz run'ında `rep_count = 0` ile `Blocked / Deferred` kalan **3** tanesi (`sit_up`, `triceps_dip`, `jumping_jack`) `experimental` (`ExerciseMaturity`) durumundadır.
 
-Catalog desteği, proje sahibi fonksiyonel cihaz kontrolü ve SHA-pinned formal device-validation kanıtı ayrı katmanlardır. Güncel 18 hareket durumu `docs/current_exercise_validation_matrix.md` dosyasında tutulur; gelecekte eklenen hareketler için hedeflenen kanıt seviyesi ayrıca tanımlanmalıdır.
+Hareket bazlı güncel engine, R5/R6 durumu ve maturity tablosunun tek kaynağı `docs/current_exercise_validation_matrix.md` dosyasıdır; yeni eklenen veya güncellenen hareketlerin kanıt seviyesi aynı PR içinde orada güncellenmelidir.
 
 `RangeRepEngine` hem `decreasingToPeak` hem `increasingToPeak` primary metric yönünü destekler. `bilateral`, dönüşümlü sağ-sol tekrar anlamına gelmez; iki tarafın aynı tekrar içinde eş zamanlı değerlendirilmesidir. `AlternatingRepEngine` typed factory yolu üzerinden uygulanmıştır ve güncel Stationary Lunge tanımında ana `rangeRep` coordinator'ına ek taraf-bazlı sidecar capability olarak kullanılır.
 
@@ -221,6 +202,7 @@ Range-rep:
 ExerciseDefinition.supported(
   type: ExerciseType.example,
   engineKind: EngineKind.rangeRep,
+  maturity: ExerciseMaturity.beta,
   configAssetPath: 'assets/config/exercises/example.json',
   rangeRepContract: RangeRepContracts.example,
 ),
@@ -232,6 +214,7 @@ Hold:
 ExerciseDefinition.supported(
   type: ExerciseType.example,
   engineKind: EngineKind.hold,
+  maturity: ExerciseMaturity.beta,
   configAssetPath: 'assets/config/exercises/example.json',
   holdContract: HoldContracts.exampleFamily,
 ),

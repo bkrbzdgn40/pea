@@ -2,7 +2,7 @@
 
 Bu belge güncel kapı durumudur. `hardening-baseline.md` tarihsel snapshot olarak değiştirilmez.
 
-> **Kapsam ayrımı:** Aşağıdaki G0-G8 kanıtları, tarihsel beta hardening programında cihaz üzerinde doğrulanan Squat, Push-up ve Plank kapsamına aittir. Güncel `ExerciseCatalog` 18 hareket içerir. Diğer 15 hareket bu tarihsel cihaz kanıtını otomatik olarak devralmaz. Güncel exercise reliability baseline: `docs/beta/exercise-reliability-baseline.md`.
+> **Kapsam ayrımı:** Aşağıdaki G0-G8 kanıtları, tarihsel beta hardening programında cihaz üzerinde doğrulanan Squat, Push-up ve Plank kapsamına aittir. Güncel `ExerciseCatalog` **34** hareket içerir (`30 rangeRep`, `4 hold`). Diğer 31 hareket bu tarihsel cihaz kanıtını otomatik olarak devralmaz. Güncel matris: `docs/current_exercise_validation_matrix.md`.
 
 | Gate | Durum | Kanıt | Sonraki koşul |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Bir gate'in `PASSED` olması yalnız gate satırında ve bağlı kanıtta tanım
 
 ### Güncel ürün / catalog kapsamı
 
-`ExerciseCatalog` bugün şu hareketleri canlı analiz için destekler:
+Güncel `ExerciseCatalog` bugün **34** hareketi (`30 rangeRep`, `4 hold`) runtime analiz için destekler; ancak her hareketin cihaz doğrulama olgunluğu (`6 validated`, `25 beta`, `3 experimental`) `docs/current_exercise_validation_matrix.md` dosyasında ayrı izlenir. Bu dokümanın yazıldığı ilk beta kapsamındaki 18 egzersizlik alt küme tarihsel snapshot olarak görülür ve G6/G7 cihaz `PASS` kapsamını genişletmez:
 
 - Squat: `rangeRep`, selected-side
 - Plank: `hold`, plank family
@@ -48,7 +48,7 @@ Bir gate'in `PASSED` olması yalnız gate satırında ve bağlı kanıtta tanım
 - Side Plank: `hold`, side-plank family
 - Jumping Jack: `rangeRep`, bilateral, increasing-to-peak
 
-Güncel 18 hareketin tamamı catalog içinde supported durumdadır; bu destek tarihsel G6/G7 cihaz PASS kapsamını genişletmez.
+Güncel 34 hareketin tamamı catalog içinde supported tanımlı olsa da bu durum tarihsel G6/G7 cihaz PASS kapsamını genişletmez.
 
 ### Tarihsel beta hardening kanıt kapsamı
 

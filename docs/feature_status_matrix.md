@@ -57,7 +57,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - `Status:` Hybrid
 - `Purpose:` Kullanıcının analiz edeceği hareketi seçmesini ve analiz desteği kapalı hareketleri açık biçimde ayırt etmesini sağlar.
 - `Current data source:` Yerel `ExerciseGuideCatalog` içeriği + merkezi `ExerciseCatalog` support metadata'sı.
-- `Current support truth:` Güncel `ExerciseCatalog` içindeki 18 canonical hareketin tamamı analiz için aktiftir: Squat, Plank, Hollow Hold, Stationary Lunge, Push-up, Sit-up, Biceps Curl, Lying Leg Raise, Bench Dip, Romanian Deadlift, Lateral Raise, Shoulder Press, Calf Raise, Front Raise, Glute Bridge, Wall Sit, Side Plank ve Jumping Jack. Proje sahibi 25 Temmuz 2026 tarihinde güncel build üzerinde 18 hareketin tamamını fonksiyonel olarak çalıştırdığını ve analizin doğru sonuç verdiğini bildirmiştir. Bu kontrolün cihaz, işletim sistemi ve build SHA metadata'sı kaydedilmediği için çoklu cihaz formal kabul matrisi olarak yorumlanmaz. Güncel ayrım: `docs/current_exercise_validation_matrix.md`.
+- `Current support truth:` Güncel `ExerciseCatalog` içinde **34 canonical hareket** (`30 rangeRep`, `4 hold`) runtime analiz için desteklenir. Depodaki SHA-pinned diagnostics JSON ve manifest `PASS` kanıtına göre bunun **6** tanesi (`squat`, `plank`, `hollow_hold`, `push_up`, `biceps_curl`, `lateral_raise`) `validated`, **25** tanesi `beta`, R6 Wave C'de `rep_count = 0` ile `Blocked / Deferred` kaydedilen **3** tanesi (`sit_up`, `triceps_dip`, `jumping_jack`) `experimental` (`Deneysel`) seviyesindedir. UI seçim kartları doğrulanmamış hareketlerde `Beta` / `Deneysel` rozetini gösterir. Güncel ayrıntı: `docs/current_exercise_validation_matrix.md`.
 - `Behavior:` Catalog içinde unsupported bırakılan gelecekteki hareketler analiz akışını başlatmaz; mevcut canonical hareketlerin tamamı şu anda supported tanımlıdır.
 - `Navigation entry points:` Home ana aksiyonları; drawer içindeki Hareket Seç; geçerli analiz seçimi gerektiğinde recovery akışları.
 - `Future integration notes:` Kartın `Analiz aktif` olması runtime catalog desteğini ifade eder. Güncel fonksiyonel cihaz kontrolü ayrıca kayıtlıdır; fakat cihaz/build metadata'sı olmadan evrensel veya çoklu cihaz kabul iddiasına dönüştürülmemelidir.
@@ -84,7 +84,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - `Status:` Real
 - `Purpose:` Kamera görüntüsü üzerinden pose detection çalıştırır ve seçilen egzersizin analiz contract/config bilgisine göre gerçek zamanlı tekrar veya hold analizi üretir.
 - `Current data source:` Camera stream, ML Kit Pose Detection, pose-quality/side-selection katmanları, `WorkoutController`, exercise config/contract ve ilgili analysis engine.
-- `Current range-rep support:` Squat, Stationary Lunge, Push-up, Sit-up, Lying Leg Raise, Bench Dip, Romanian Deadlift, Calf Raise, Front Raise ve Glute Bridge selected-side; Biceps Curl, Lateral Raise, Shoulder Press ve Jumping Jack bilateral `rangeRep` kullanır. Primary metric yönü exercise contract'a göre decreasing-to-peak veya increasing-to-peak olabilir.
+- `Current range-rep support:` 30 range-rep hareket selected-side veya bilateral `rangeRep` motorunu kullanır; her hareketin R5/R6 cihaz kanıtı ve `ExerciseMaturity` seviyesi (`validated` / `beta` / `experimental`) `docs/current_exercise_validation_matrix.md` dosyasında ayrı tutulur. Primary metric yönü exercise contract'a göre decreasing-to-peak veya increasing-to-peak olabilir.
 - `Current hold support:` Plank, Hollow Hold, Wall Sit ve Side Plank ortak `HoldEngine` state machine'ini family-specific contract ve posture policy ile kullanır.
 - `Alternating-rep note:` `AlternatingRepEngine` typed factory yolu üzerinden uygulanmıştır. Stationary Lunge ana `rangeRep` coordinator'ını korurken alternating-rep capability'sini taraf-bazlı sidecar analiz olarak kullanır.
 - `Navigation entry points:` Preparation ekranı sonrası.
@@ -171,7 +171,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 
 ## C. Teknik Gerçeklik Notları
 
-- Güncel `ExerciseCatalog` 18 aktif canonical analiz hareketi taşır. Bu 18 hareketin tamamı proje sahibi tarafından güncel build üzerinde fonksiyonel olarak kontrol edilmiştir; cihaz/build metadata'sı eksik olduğu için bu sonuç çoklu cihaz formal kabul kanıtı değildir.
+- Güncel `ExerciseCatalog` **34** desteklenen canonical analiz hareketi taşır (`6 validated`, `25 beta`, `3 experimental`). Cihaz/build kanıtı bulunmayan veya kısmi kalan hareketler UI'da `Beta` / `Deneysel` rozeti taşır; çoklu cihaz formal kabulü tamamlanmış değildir.
 - Catalog desteği, otomatik test geçişi, proje sahibi fonksiyonel cihaz kontrolü ve tekrarlanabilir SHA-pinned formal kabul kanıtı aynı şey değildir. Güncel ayrım `docs/current_exercise_validation_matrix.md` dosyasında; tarihsel beta kanıtı `docs/beta/` altında tutulur.
 - `rangeRep` ailesi selected-side ve bilateral çalışma modlarını destekler. Bilateral çalışma, dönüşümlü sağ-sol tekrar state machine'i değildir.
 - `hold` ailesi ortak state machine üzerinde Plank, Hollow Hold, Wall Sit ve Side Plank için farklı contract/posture policy kullanır.
