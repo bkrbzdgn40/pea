@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -16,7 +17,11 @@ void defaultUnhandledErrorReporter(
   Object error,
   StackTrace? stackTrace, {
   required String source,
+  bool isDebugMode = kDebugMode,
 }) {
+  if (!isDebugMode) {
+    return;
+  }
   debugPrint('[$source] Unhandled error (${error.runtimeType}): $error');
   if (stackTrace != null) {
     debugPrintStack(stackTrace: stackTrace, label: source);
@@ -111,7 +116,7 @@ class _BootstrapFailureAppState extends State<BootstrapFailureApp> {
             child: _isRetrying
                 ? AppLoadingView(message: localizations.bootstrapRetrying)
                 : AppErrorView(
-                    icon: Icons.cloud_off_rounded,
+                    icon: Icons.error_outline_rounded,
                     title: localizations.bootstrapFailedTitle,
                     message: localizations.bootstrapFailedMessage,
                     actionLabel: localizations.retry,

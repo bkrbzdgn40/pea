@@ -38,6 +38,12 @@ void main() {
       expect(bootstrapCalls, 1);
       expect(reportedSources, <String>['FirebaseBootstrap']);
       expect(find.text('Uygulama başlatılamadı'), findsOneWidget);
+      expect(
+        find.text(
+          'Başlangıç servisleri hazırlanamadı. Tekrar dene; sorun sürerse uygulamayı güncelle.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Tekrar Dene'), findsOneWidget);
 
       await tester.tap(find.text('Tekrar Dene'));
@@ -106,6 +112,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('App could not start'), findsOneWidget);
+    expect(
+      find.text(
+        'Startup services could not be initialized. Try again; if the problem persists, update the app.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
   });
 
@@ -152,4 +164,38 @@ void main() {
       expect(recorded[1].error, same(platformError));
     },
   );
+
+  test('defaultUnhandledErrorReporter logs only when isDebugMode is true', () {
+    final previousDebugPrint = debugPrint;
+    addTearDown(() {
+      debugPrint = previousDebugPrint;
+    });
+
+    final logs = <String?>[];
+    debugPrint = (String? message, {int? wrapWidth}) {
+      logs.add(message);
+    };
+
+    defaultUnhandledErrorReporter(
+      StateError('release error'),
+      StackTrace.current,
+      source: 'ReleaseCheck',
+      isDebugMode: false,
+    );
+    expect(logs, isEmpty);
+
+    defaultUnhandledErrorReporter(
+      StateError('debug error'),
+      StackTrace.current,
+      source: 'DebugCheck',
+      isDebugMode: true,
+    );
+    expect(logs, isNotEmpty);
+    expect(
+      logs.first,
+      contains(
+        '[DebugCheck] Unhandled error (StateError): Bad state: debug error',
+      ),
+    );
+  });
 }

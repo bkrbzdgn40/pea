@@ -518,8 +518,8 @@ class AppLocalizations {
   String get bootstrapFailedTitle =>
       pick(tr: 'Uygulama başlatılamadı', en: 'App could not start');
   String get bootstrapFailedMessage => pick(
-    tr: 'Başlangıç servisleri hazırlanamadı. İnternet bağlantını kontrol edip tekrar dene.',
-    en: 'Startup services could not be initialized. Check your connection and try again.',
+    tr: 'Başlangıç servisleri hazırlanamadı. Tekrar dene; sorun sürerse uygulamayı güncelle.',
+    en: 'Startup services could not be initialized. Try again; if the problem persists, update the app.',
   );
   String get bootstrapRetrying =>
       pick(tr: 'Uygulama yeniden başlatılıyor...', en: 'Restarting app...');
