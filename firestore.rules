@@ -14,6 +14,14 @@ service cloud.firestore {
       return value == null || value is string;
     }
 
+    function isBoundedString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function isNullableBoundedString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
     function isNullableNumber(value) {
       return value == null || value is number;
     }
@@ -23,7 +31,7 @@ service cloud.firestore {
     }
 
     function isNullableScore(value) {
-      return value == null || isScore(value);
+      return value == null || (value is number && value >= 0 && value <= 100);
     }
 
     function isNonNegativeInt(value) {
@@ -31,7 +39,7 @@ service cloud.firestore {
     }
 
     function isNullableNonNegativeInt(value) {
-      return value == null || isNonNegativeInt(value);
+      return value == null || (value is int && value >= 0);
     }
 
     function isNonNegativeNumber(value) {
@@ -39,7 +47,7 @@ service cloud.firestore {
     }
 
     function isNullableNonNegativeNumber(value) {
-      return value == null || isNonNegativeNumber(value);
+      return value == null || (value is number && value >= 0);
     }
 
     function isNullableBool(value) {
@@ -48,6 +56,10 @@ service cloud.firestore {
 
     function isNullableList(value) {
       return value == null || value is list;
+    }
+
+    function isNullableBoundedList(value, maxLength) {
+      return value == null || (value is list && value.size() <= maxLength);
     }
 
     function isNullableTempoMeasurementStatus(value) {
@@ -73,6 +85,12 @@ service cloud.firestore {
 
     function isNullableTimestamp(value) {
       return value == null || value is timestamp;
+    }
+
+    function isBoundedClientTimestamp(value) {
+      return value is timestamp &&
+        value >= timestamp.date(2020, 1, 1) &&
+        value <= request.time + duration.value(5, 'm');
     }
 
     function isNullableTimezoneOffsetMinutes(value) {
@@ -134,19 +152,22 @@ service cloud.firestore {
     }
 
     function isMeasurementConfidenceIssueList(value) {
-      return value is list && value.hasOnly([
-        'missing_required_landmark',
-        'low_landmark_likelihood',
-        'low_mean_likelihood',
-        'missing_required_signal',
-        'non_finite_geometry',
-        'degenerate_geometry',
-        'temporal_history_unavailable',
-        'temporal_discontinuity',
-        'coverage_interruption',
-        'side_switch_during_rep',
-        'legacy_scalar_only',
-      ]);
+      return value is list && (
+        value.size() == 0 ||
+        (value.size() <= 32 && value.hasOnly([
+          'missing_required_landmark',
+          'low_landmark_likelihood',
+          'low_mean_likelihood',
+          'missing_required_signal',
+          'non_finite_geometry',
+          'degenerate_geometry',
+          'temporal_history_unavailable',
+          'temporal_discontinuity',
+          'coverage_interruption',
+          'side_switch_during_rep',
+          'legacy_scalar_only',
+        ]))
+      );
     }
 
     function isMeasurementConfidenceBreakdown(value) {
@@ -161,12 +182,12 @@ service cloud.firestore {
           'issues',
         ]) &&
         keys.size() == 6 &&
-        isNullableUnitInterval(value.get('landmarkLikelihood', null)) &&
-        isNullableUnitInterval(value.get('signalAvailability', null)) &&
-        isNullableUnitInterval(value.get('geometryPlausibility', null)) &&
-        isNullableUnitInterval(value.get('temporalContinuity', null)) &&
-        isNullableUnitInterval(value.get('combined', null)) &&
-        isMeasurementConfidenceIssueList(value.get('issues', null));
+        isNullableUnitInterval(value.landmarkLikelihood) &&
+        isNullableUnitInterval(value.signalAvailability) &&
+        isNullableUnitInterval(value.geometryPlausibility) &&
+        isNullableUnitInterval(value.temporalContinuity) &&
+        isNullableUnitInterval(value.combined) &&
+        isMeasurementConfidenceIssueList(value.issues);
     }
 
     function isNullableMeasurementConfidenceBreakdown(value) {
@@ -226,18 +247,19 @@ service cloud.firestore {
     }
 
     function hasValidSessionShape(userId, sessionId) {
-      return request.resource.data.id is string &&
+      return isBoundedString(request.resource.data.id, 128) &&
         request.resource.data.id == sessionId &&
-        request.resource.data.ownerId is string &&
+        isBoundedString(request.resource.data.ownerId, 128) &&
         request.resource.data.ownerId == userId &&
         request.resource.data.ownerId == request.auth.uid &&
-        request.resource.data.exerciseType is string &&
-        request.resource.data.analysisKind is string &&
-        request.resource.data.startedAt is timestamp &&
-        request.resource.data.endedAt is timestamp &&
-        request.resource.data.createdAt is timestamp &&
-        request.resource.data.updatedAt is timestamp &&
+        isBoundedString(request.resource.data.exerciseType, 64) &&
+        isBoundedString(request.resource.data.analysisKind, 32) &&
+        isBoundedClientTimestamp(request.resource.data.startedAt) &&
+        isBoundedClientTimestamp(request.resource.data.endedAt) &&
+        isBoundedClientTimestamp(request.resource.data.createdAt) &&
+        isBoundedClientTimestamp(request.resource.data.updatedAt) &&
         request.resource.data.endedAt >= request.resource.data.startedAt &&
+        request.resource.data.updatedAt >= request.resource.data.createdAt &&
         isNonNegativeInt(request.resource.data.durationSeconds) &&
         isNonNegativeInt(request.resource.data.totalReps) &&
         isNonNegativeInt(request.resource.data.validReps) &&
@@ -743,6 +765,7 @@ service cloud.firestore {
 
     function isLocalDateKey(value) {
       return value is string &&
+        value.size() == 10 &&
         value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
@@ -780,9 +803,12 @@ service cloud.firestore {
 
     function hasValidProgressContributionShape(data, userId, contributionId) {
       return hasProgressContributionFields(data) &&
+        isBoundedString(data.id, 128) &&
         data.id == contributionId &&
+        isBoundedString(data.ownerId, 128) &&
         data.ownerId == userId &&
         data.ownerId == request.auth.uid &&
+        isBoundedString(data.challengeId, 64) &&
         data.challengeId == data.exerciseType + '_volume' &&
         data.catalogVersion is int &&
         data.catalogVersion > 0 &&
@@ -797,13 +823,13 @@ service cloud.firestore {
             isHoldChallengeExercise(data.exerciseType) &&
             data.value is number && data.value > 0)
         ) &&
-        data.endedAt is timestamp &&
+        isBoundedClientTimestamp(data.endedAt) &&
         data.timezoneOffsetMinutes is int &&
         data.timezoneOffsetMinutes >= -840 &&
         data.timezoneOffsetMinutes <= 840 &&
         isLocalDateKey(data.localDate) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp &&
+        isBoundedClientTimestamp(data.createdAt) &&
+        isBoundedClientTimestamp(data.updatedAt) &&
         data.updatedAt >= data.createdAt;
     }
 
@@ -896,7 +922,7 @@ service cloud.firestore {
     }
 
     function isValidChallengeExerciseList(value) {
-      return value is list && value.hasOnly([
+      return value is list && value.size() <= 34 && value.hasOnly([
         'squat',
         'plank',
         'hollow_hold',
@@ -962,8 +988,10 @@ service cloud.firestore {
 
     function hasValidActivityDayShape(data, userId, localDate) {
       return hasActivityDayFields(data) &&
+        isBoundedString(data.id, 10) &&
         data.id == localDate &&
         data.localDate == localDate &&
+        isBoundedString(data.ownerId, 128) &&
         data.ownerId == userId &&
         data.ownerId == request.auth.uid &&
         isLocalDateKey(data.localDate) &&
@@ -977,14 +1005,16 @@ service cloud.firestore {
         data.validRepsByExercise.size() +
           data.holdSecondsByExercise.size() > 0 &&
         isValidChallengeExerciseList(data.exerciseTypes) &&
+        data.exerciseTypes.size() > 0 &&
+        data.exerciseTypes.size() <= 34 &&
         data.exerciseTypes.size() ==
           data.validRepsByExercise.size() +
           data.holdSecondsByExercise.size() &&
         data.exerciseTypes.size() <= data.trustedSessionCount &&
         data.exerciseTypes.hasAll(data.validRepsByExercise.keys()) &&
         data.exerciseTypes.hasAll(data.holdSecondsByExercise.keys()) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp &&
+        isBoundedClientTimestamp(data.createdAt) &&
+        isBoundedClientTimestamp(data.updatedAt) &&
         data.updatedAt >= data.createdAt;
     }
 
@@ -1119,22 +1149,40 @@ service cloud.firestore {
 
     function hasValidRepShape(data, userId, sessionId, repId) {
       let validationReasons = data.get('validationReasons', null);
+      let endedAt = data.get('endedAt', null);
       let measurementConfidence = data.get('measurementConfidence', null);
       let confidence = data.get('confidence', null);
+      let minTime = timestamp.date(2020, 1, 1);
+      let maxTime = request.time + duration.value(5, 'm');
       return data.id == repId &&
+        data.id.size() > 0 &&
+        data.id.size() <= 64 &&
         data.ownerId == userId &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
         data.sessionId == sessionId &&
+        data.sessionId.size() > 0 &&
+        data.sessionId.size() <= 128 &&
         data.exerciseType is string &&
+        data.exerciseType.size() > 0 &&
+        data.exerciseType.size() <= 64 &&
         data.analysisKind is string &&
+        data.analysisKind.size() > 0 &&
+        data.analysisKind.size() <= 32 &&
         data.repIndex is int &&
         data.repIndex >= 1 &&
         data.isValid is bool &&
         data.createdAt is timestamp &&
+        data.createdAt >= minTime &&
+        data.createdAt <= maxTime &&
         isNullableScore(data.get('score', null)) &&
-        isNullableString(data.get('validationStatus', null)) &&
-        isNullableString(data.get('invalidReason', null)) &&
-        (validationReasons == null || validationReasons is list) &&
-        isNullableTimestamp(data.get('endedAt', null)) &&
+        isNullableBoundedString(data.get('validationStatus', null), 32) &&
+        isNullableBoundedString(data.get('invalidReason', null), 64) &&
+        isNullableBoundedList(validationReasons, 32) &&
+        (
+          endedAt == null ||
+          (endedAt is timestamp && endedAt >= minTime && data.createdAt >= endedAt)
+        ) &&
         isNullableNonNegativeNumber(data.get('durationSeconds', null)) &&
         isNullableNumber(data.get('minPrimaryMetric', null)) &&
         isNullableNumber(data.get('worstFormMetric', null)) &&
@@ -1144,12 +1192,11 @@ service cloud.firestore {
         isNullableBool(data.get('hadCoverageDrop', null)) &&
         isNullableBool(data.get('switchedSideDuringRep', null)) &&
         isNullableBool(data.get('completedPhaseSequence', null)) &&
-        isNullableString(data.get('selectedSide', null)) &&
+        isNullableBoundedString(data.get('selectedSide', null), 32) &&
         isNullableMeasurementConfidenceBreakdown(measurementConfidence) &&
-        isNullableUnitInterval(confidence) &&
         (
-          measurementConfidence == null ||
-          confidence == measurementConfidence.get('combined', null)
+          (measurementConfidence == null && isNullableUnitInterval(confidence)) ||
+          (measurementConfidence != null && confidence == measurementConfidence.combined)
         ) &&
         isNullableNonNegativeNumber(data.get('primaryRom', null)) &&
         isNullableNonNegativeInt(data.get('eccentricMillis', null)) &&
@@ -1157,15 +1204,15 @@ service cloud.firestore {
         isNullableTempoMeasurementStatus(
           data.get('tempoMeasurementStatus', null),
         ) &&
-        isNullableList(data.get('tempoMeasurementIssues', null)) &&
+        isNullableBoundedList(data.get('tempoMeasurementIssues', null), 32) &&
         isNullableTempoQuality(data.get('tempoQuality', null)) &&
         isNullableTempoSeverity(data.get('tempoSeverity', null)) &&
-        isNullableList(data.get('tempoReasons', null)) &&
+        isNullableBoundedList(data.get('tempoReasons', null), 32) &&
         isNullableBool(data.get('tempoIncludedInScore', null)) &&
         isNullableNonNegativeInt(data.get('tempoTotalMillis', null)) &&
-        isNullableList(data.get('techniqueObservations', null)) &&
+        isNullableBoundedList(data.get('techniqueObservations', null), 50) &&
         isNullableUnitInterval(data.get('coverageQuality', null)) &&
-        isNullableString(data.get('feedback', null));
+        isNullableBoundedString(data.get('feedback', null), 500);
     }
 
     function isValidRepWrite(userId, sessionId, repId) {
@@ -1210,6 +1257,7 @@ service cloud.firestore {
           request.resource.data.ownerId == resource.data.ownerId &&
           request.resource.data.id == resource.data.id &&
           request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt >= resource.data.updatedAt &&
           hasValidProgressContributionShape(
             request.resource.data,
             userId,
@@ -1228,6 +1276,7 @@ service cloud.firestore {
           request.resource.data.id == resource.data.id &&
           request.resource.data.localDate == resource.data.localDate &&
           request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt >= resource.data.updatedAt &&
           hasValidActivityDayShape(request.resource.data, userId, localDate);
         allow delete: if isOwner(userId);
       }
