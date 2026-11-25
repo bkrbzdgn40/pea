@@ -8,6 +8,8 @@ import 'engine_kind.dart';
 import 'exercise_definition_metadata.dart';
 import 'exercise_metric_registry.dart';
 
+export 'exercise_definition_metadata.dart' show ExerciseMaturity;
+
 /// Central, in-memory exercise contract.
 ///
 /// Runtime analysis details still live in the existing engine/config contracts,
@@ -18,6 +20,7 @@ class ExerciseDefinition {
     required this.type,
     required this.movementPattern,
     required this.trackingType,
+    required this.maturity,
     required this.engineKind,
     required this.configAssetPath,
     required CameraViewContract cameraViewContract,
@@ -86,6 +89,7 @@ class ExerciseDefinition {
     required this.type,
     required this.movementPattern,
     required this.trackingType,
+    this.maturity = ExerciseMaturity.experimental,
   }) : isAnalysisSupported = false,
        engineKind = null,
        configAssetPath = null,
@@ -103,6 +107,7 @@ class ExerciseDefinition {
   final ExerciseType type;
   final ExerciseMovementPattern movementPattern;
   final ExerciseTrackingType trackingType;
+  final ExerciseMaturity maturity;
   final bool isAnalysisSupported;
   final EngineKind? engineKind;
   final String? configAssetPath;

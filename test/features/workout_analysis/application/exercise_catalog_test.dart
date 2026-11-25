@@ -737,5 +737,39 @@ void main() {
         expect(definition.rangeRepValidationConfig, isNull);
       }
     });
+
+    test('assigns evidence-backed maturity tiers across all 34 exercises', () {
+      const expectedValidated = <ExerciseType>{
+        ExerciseType.squat,
+        ExerciseType.plank,
+        ExerciseType.hollowHold,
+        ExerciseType.pushUp,
+        ExerciseType.bicepsCurl,
+        ExerciseType.lateralRaise,
+      };
+      const expectedExperimental = <ExerciseType>{
+        ExerciseType.sitUp,
+        ExerciseType.tricepsDip,
+        ExerciseType.jumpingJack,
+      };
+
+      final validated = catalog.definitions
+          .where((d) => d.maturity == ExerciseMaturity.validated)
+          .map((d) => d.type)
+          .toSet();
+      final experimental = catalog.definitions
+          .where((d) => d.maturity == ExerciseMaturity.experimental)
+          .map((d) => d.type)
+          .toSet();
+      final beta = catalog.definitions
+          .where((d) => d.maturity == ExerciseMaturity.beta)
+          .map((d) => d.type)
+          .toSet();
+
+      expect(validated, expectedValidated);
+      expect(experimental, expectedExperimental);
+      expect(beta, hasLength(25));
+      expect(validated.length + experimental.length + beta.length, 34);
+    });
   });
 }
