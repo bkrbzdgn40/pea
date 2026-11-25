@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     name: Format, Analyze, Test
@@ -19,16 +23,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version-file: .fvmrc
           cache: true
 
       - name: Install dependencies
@@ -67,6 +65,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
 
       - name: Install Functions dependencies
         run: npm ci --prefix functions --no-audit --no-fund
@@ -83,6 +83,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Cloud Firestore Emulator (firebase-tools 15.x) runs as a JVM jar and requires JDK/JRE 21+.
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -92,13 +93,15 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version-file: .fvmrc
           cache: true
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
 
       - name: Install Firebase CLI
         run: npm install --global firebase-tools@15.17.0
