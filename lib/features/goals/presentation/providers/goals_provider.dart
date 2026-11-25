@@ -116,9 +116,10 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
     final progressAvailable =
         snapshot.source == UserSessionsSnapshotSource.real ||
         snapshot.source == UserSessionsSnapshotSource.empty;
-    final statistics = WorkoutStatisticsCalculator().calculate(
-      snapshot.sessions,
-    );
+    final clock = ref.watch(goalsClockProvider);
+    final statistics = WorkoutStatisticsCalculator(
+      clock: clock,
+    ).calculate(snapshot.sessions);
     const progressCalculator = GoalProgressCalculator();
     final goals = definitions
         .map((definition) {
