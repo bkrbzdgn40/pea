@@ -2,6 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pose_estimation_app/features/challenges/domain/challenge_catalog.dart';
+import 'package:pose_estimation_app/features/challenges/domain/models/challenge_period.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
+
+import '../tool/gen_reward_rules_table.dart';
 
 final String? _firestoreHost = Platform.environment['FIRESTORE_EMULATOR_HOST'];
 final String? _authHost = Platform.environment['FIREBASE_AUTH_EMULATOR_HOST'];
@@ -1492,6 +1497,115 @@ void main() {
       );
     },
   );
+
+  group('Reward catalog <-> firestore.rules threshold parity', () {
+    test(
+      'generated rewardThresholdsFor block matches tool/gen_reward_rules_table.dart output',
+      () {
+        final rulesContent = File('firestore.rules').readAsStringSync();
+        final extracted = extractRewardThresholdsRulesBlock(rulesContent);
+
+        expect(
+          extracted,
+          isNotNull,
+          reason:
+              'Expected generated reward threshold markers in firestore.rules.',
+        );
+        expect(extracted, generateRewardThresholdsRulesBlock());
+      },
+    );
+
+    test(
+      'every ChallengeCatalog exercise and period matches firestore.rules thresholds with null fallback for unknown ids',
+      () {
+        final rulesContent = File(
+          'firestore.rules',
+        ).readAsStringSync().replaceAll('\r\n', '\n');
+
+        final versionMatch = RegExp(
+          r'function rewardCatalogVersion\(\)\s*\{\s*return (\d+);\s*\}',
+        ).firstMatch(rulesContent);
+        expect(versionMatch, isNotNull);
+        expect(int.parse(versionMatch!.group(1)!), ChallengeCatalog.version);
+
+        final challengeProfileFnMatch = RegExp(
+          r"function rewardChallengeProfile\(challengeId\)\s*\{\s*return \{([\s\S]*?)\}\.get\(challengeId, ''\);\s*\}",
+        ).firstMatch(rulesContent);
+        expect(
+          challengeProfileFnMatch,
+          isNotNull,
+          reason:
+              'Expected rewardChallengeProfile with empty unmapped profile sentinel.',
+        );
+
+        final challengeProfiles = <String, String>{};
+        for (final entry in RegExp(
+          r"'([a-z0-9_]+)':\s*'([A-Z0-9_]+)',",
+        ).allMatches(challengeProfileFnMatch!.group(1)!)) {
+          challengeProfiles[entry.group(1)!] = entry.group(2)!;
+        }
+        expect(challengeProfiles, hasLength(ExerciseType.values.length));
+
+        final profileThresholdsFnMatch = RegExp(
+          r'function rewardProfileThresholds\(profilePeriodKey\)\s*\{\s*return \{([\s\S]*?)\}\.get\(profilePeriodKey, null\);\s*\}',
+        ).firstMatch(rulesContent);
+        expect(
+          profileThresholdsFnMatch,
+          isNotNull,
+          reason:
+              'Expected rewardProfileThresholds with explicit null fallback.',
+        );
+
+        final profileThresholds =
+            <String, ({int bronze, int silver, int gold})>{};
+        for (final entry in RegExp(
+          r"'([A-Z0-9_]+:(?:daily|weekly|monthly))':\s*\{\s*'bronze':\s*(\d+),\s*'silver':\s*(\d+),\s*'gold':\s*(\d+)\s*\},",
+        ).allMatches(profileThresholdsFnMatch!.group(1)!)) {
+          profileThresholds[entry.group(1)!] = (
+            bronze: int.parse(entry.group(2)!),
+            silver: int.parse(entry.group(3)!),
+            gold: int.parse(entry.group(4)!),
+          );
+        }
+
+        final lookupFnMatch = RegExp(
+          r'function rewardThresholdsFor\(id\)\s*\{([\s\S]*?)\n    \}',
+        ).firstMatch(rulesContent);
+        expect(lookupFnMatch, isNotNull);
+        final lookupBody = lookupFnMatch!.group(1)!;
+        expect(lookupBody, contains(': null;'));
+
+        const catalog = ChallengeCatalog();
+        var checkedPairs = 0;
+        for (final definition in catalog.definitions) {
+          final profile = challengeProfiles[definition.id];
+          expect(
+            profile,
+            definition.profile.storageValue,
+            reason: 'Missing or mismatched profile for ${definition.id}.',
+          );
+          for (final period in ChallengePeriod.values) {
+            final expected = definition.thresholdsFor(period);
+            final actual = profileThresholds['$profile:${period.storageValue}'];
+            expect(
+              actual,
+              isNotNull,
+              reason:
+                  'Missing threshold entry for $profile:${period.storageValue}.',
+            );
+            expect(actual!.bronze, expected.bronze);
+            expect(actual.silver, expected.silver);
+            expect(actual.gold, expected.gold);
+            checkedPairs++;
+          }
+        }
+        expect(
+          checkedPairs,
+          ExerciseType.values.length * ChallengePeriod.values.length,
+        );
+      },
+    );
+  });
 }
 
 Future<void> _createSession(_RulesClient client) async {

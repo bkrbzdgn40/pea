@@ -330,6 +330,92 @@ service cloud.firestore {
         value == 'gold' ? 3 : 0;
     }
 
+    // BEGIN GENERATED REWARD THRESHOLDS (tool/gen_reward_rules_table.dart)
+    function rewardCatalogVersion() {
+      return 1;
+    }
+
+    function rewardChallengeProfile(challengeId) {
+      return {
+        'bent_knee_leg_raise_volume': 'R2_STANDARD',
+        'biceps_curl_volume': 'R2_STANDARD',
+        'calf_raise_volume': 'R4_HIGH_VOLUME',
+        'crunch_volume': 'R3_MEDIUM_HIGH',
+        'floor_chest_press_volume': 'R2_STANDARD',
+        'frog_pump_volume': 'R4_HIGH_VOLUME',
+        'front_raise_volume': 'R2_STANDARD',
+        'glute_bridge_volume': 'R3_MEDIUM_HIGH',
+        'good_morning_volume': 'R2_STANDARD',
+        'hollow_hold_volume': 'H1_ADVANCED_SHORT',
+        'jumping_jack_volume': 'R5_CARDIO_VOLUME',
+        'lateral_raise_volume': 'R2_STANDARD',
+        'lunge_volume': 'R2_STANDARD',
+        'lying_leg_raise_volume': 'R2_STANDARD',
+        'lying_triceps_extension_volume': 'R1_LOW_VOLUME',
+        'overhead_triceps_extension_volume': 'R2_STANDARD',
+        'plank_volume': 'H3_STANDARD_HOLD',
+        'push_up_volume': 'R2_STANDARD',
+        'reverse_crunch_volume': 'R2_STANDARD',
+        'romanian_deadlift_volume': 'R2_STANDARD',
+        'shoulder_press_volume': 'R1_LOW_VOLUME',
+        'side_plank_volume': 'H2_SIDE_HOLD',
+        'sit_up_volume': 'R2_STANDARD',
+        'squat_volume': 'R3_MEDIUM_HIGH',
+        'standing_hamstring_curl_volume': 'R3_MEDIUM_HIGH',
+        'standing_hip_abduction_volume': 'R3_MEDIUM_HIGH',
+        'standing_hip_extension_volume': 'R3_MEDIUM_HIGH',
+        'standing_knee_raise_volume': 'R4_HIGH_VOLUME',
+        'standing_straight_leg_raise_volume': 'R2_STANDARD',
+        'triceps_dip_volume': 'R1_LOW_VOLUME',
+        'upright_row_volume': 'R2_STANDARD',
+        'v_up_volume': 'R1_LOW_VOLUME',
+        'wall_sit_volume': 'H4_ENDURANCE_HOLD',
+        'y_raise_volume': 'R2_STANDARD',
+      }.get(challengeId, '');
+    }
+
+    function rewardProfileThresholds(profilePeriodKey) {
+      return {
+        'H1_ADVANCED_SHORT:daily': {'bronze': 15, 'silver': 30, 'gold': 45},
+        'H1_ADVANCED_SHORT:weekly': {'bronze': 90, 'silver': 180, 'gold': 300},
+        'H1_ADVANCED_SHORT:monthly': {'bronze': 300, 'silver': 600, 'gold': 900},
+        'H2_SIDE_HOLD:daily': {'bronze': 20, 'silver': 40, 'gold': 60},
+        'H2_SIDE_HOLD:weekly': {'bronze': 120, 'silver': 240, 'gold': 360},
+        'H2_SIDE_HOLD:monthly': {'bronze': 400, 'silver': 800, 'gold': 1200},
+        'H3_STANDARD_HOLD:daily': {'bronze': 30, 'silver': 60, 'gold': 90},
+        'H3_STANDARD_HOLD:weekly': {'bronze': 180, 'silver': 360, 'gold': 540},
+        'H3_STANDARD_HOLD:monthly': {'bronze': 600, 'silver': 1200, 'gold': 1800},
+        'H4_ENDURANCE_HOLD:daily': {'bronze': 30, 'silver': 60, 'gold': 120},
+        'H4_ENDURANCE_HOLD:weekly': {'bronze': 210, 'silver': 420, 'gold': 840},
+        'H4_ENDURANCE_HOLD:monthly': {'bronze': 600, 'silver': 1200, 'gold': 2400},
+        'R1_LOW_VOLUME:daily': {'bronze': 5, 'silver': 10, 'gold': 20},
+        'R1_LOW_VOLUME:weekly': {'bronze': 25, 'silver': 50, 'gold': 100},
+        'R1_LOW_VOLUME:monthly': {'bronze': 80, 'silver': 160, 'gold': 320},
+        'R2_STANDARD:daily': {'bronze': 10, 'silver': 20, 'gold': 30},
+        'R2_STANDARD:weekly': {'bronze': 70, 'silver': 140, 'gold': 210},
+        'R2_STANDARD:monthly': {'bronze': 200, 'silver': 400, 'gold': 600},
+        'R3_MEDIUM_HIGH:daily': {'bronze': 15, 'silver': 30, 'gold': 50},
+        'R3_MEDIUM_HIGH:weekly': {'bronze': 100, 'silver': 200, 'gold': 350},
+        'R3_MEDIUM_HIGH:monthly': {'bronze': 300, 'silver': 600, 'gold': 1000},
+        'R4_HIGH_VOLUME:daily': {'bronze': 20, 'silver': 40, 'gold': 60},
+        'R4_HIGH_VOLUME:weekly': {'bronze': 140, 'silver': 280, 'gold': 420},
+        'R4_HIGH_VOLUME:monthly': {'bronze': 400, 'silver': 800, 'gold': 1200},
+        'R5_CARDIO_VOLUME:daily': {'bronze': 25, 'silver': 50, 'gold': 100},
+        'R5_CARDIO_VOLUME:weekly': {'bronze': 175, 'silver': 350, 'gold': 700},
+        'R5_CARDIO_VOLUME:monthly': {'bronze': 500, 'silver': 1000, 'gold': 2000},
+      }.get(profilePeriodKey, null);
+    }
+
+    function rewardThresholdsFor(id) {
+      let parts = id is string ? id.split(':') : [];
+      return parts.size() == 4 && parts[0] == 'medal' && parts[3].size() > 0
+        ? rewardProfileThresholds(
+          rewardChallengeProfile(parts[1]) + ':' + parts[2]
+        )
+        : null;
+    }
+    // END GENERATED REWARD THRESHOLDS
+
     function isValidRewardThresholds(value) {
       return value is map &&
         value.keys().hasOnly(['bronze', 'silver', 'gold']) &&
