@@ -38,10 +38,7 @@ jobs:
       - name: Run static analysis
         run: flutter analyze
 
-      - name: Run test suite
-        run: flutter test
-
-      - name: Generate coverage report
+      - name: Run test suite with coverage
         run: flutter test --coverage
 
       - name: Upload coverage artifact
@@ -50,6 +47,9 @@ jobs:
           name: coverage-lcov
           path: coverage/lcov.info
           if-no-files-found: error
+
+      - name: Enforce coverage thresholds
+        run: dart run tool/coverage_gate.dart coverage/lcov.info
 
 
   functions-quality:
