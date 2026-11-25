@@ -11,6 +11,10 @@ class SharedPreferencesAchievementEventOutbox
 
   static const String _keyPrefix = 'pea.rewardEventOutbox.v1';
 
+  static bool isOutboxStorageKey(String key) {
+    return key.startsWith('${_keyPrefix}_');
+  }
+
   @override
   Future<void> enqueue(PendingAchievementEvent pendingEvent) async {
     final preferences = await SharedPreferences.getInstance();
@@ -73,6 +77,20 @@ class SharedPreferencesAchievementEventOutbox
     }
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_storageKey(ownerId, eventId));
+  }
+
+  @override
+  Future<void> clearForOwner({required String ownerId}) async {
+    _validateOwnerId(ownerId);
+    final preferences = await SharedPreferences.getInstance();
+    final ownerPrefix = '${_keyPrefix}_${_encodeKeyPart(ownerId)}_';
+    final keys = preferences
+        .getKeys()
+        .where((key) => key.startsWith(ownerPrefix))
+        .toList(growable: false);
+    for (final key in keys) {
+      await preferences.remove(key);
+    }
   }
 
   Map<String, Object> _encode(PendingAchievementEvent pendingEvent) {
