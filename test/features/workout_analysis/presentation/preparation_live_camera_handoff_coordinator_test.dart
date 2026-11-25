@@ -116,7 +116,7 @@ void main() {
         reclaimCount += 1;
       },
     );
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     expect(coordinator.phase, PreparationLiveCameraHandoffPhase.liveAnalysis);
 
     coordinator.dispose();

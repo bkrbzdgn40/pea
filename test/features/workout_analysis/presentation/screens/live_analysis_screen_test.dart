@@ -1158,6 +1158,7 @@ void main() {
     tester,
   ) async {
     final sessionRepository = _FakeSessionRepository();
+    final timeline = _ControllerTimeline();
     final container = ProviderContainer(
       overrides: <Override>[
         selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
@@ -1168,6 +1169,7 @@ void main() {
           const _FakeAuthRepository(currentUserId: 'test-user'),
         ),
         sessionRepositoryProvider.overrideWithValue(sessionRepository),
+        workoutClockProvider.overrideWithValue(() => timeline.current),
         cameraProvider.overrideWith(
           (ref) async => throw CameraException('test', 'camera unavailable'),
         ),
@@ -1184,31 +1186,28 @@ void main() {
     await tester.pump();
 
     final controller = container.read(workoutControllerProvider.notifier);
-    final timeline = _ControllerTimeline();
 
-    await tester.runAsync(() async {
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 170,
-        expectedPhase: 'NEUTRAL',
-      );
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 140,
-        expectedPhase: 'DESCENDING',
-      );
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 90,
-        expectedPhase: 'PEAK',
-      );
-    });
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 170,
+      expectedPhase: 'NEUTRAL',
+    );
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 140,
+      expectedPhase: 'DESCENDING',
+    );
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 90,
+      expectedPhase: 'PEAK',
+    );
 
     expect(container.read(workoutControllerProvider).currentPhase, 'PEAK');
 
@@ -1219,16 +1218,14 @@ void main() {
     expect(state.currentPhase, rangeRepAwaitNeutralPhaseLabel);
     expect(state.repCount, 0);
 
-    await tester.runAsync(() async {
-      await _pumpFrames(controller, timeline, primaryAngle: 90);
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 170,
-        expectedPhase: 'NEUTRAL',
-      );
-    });
+    _pumpFrames(controller, timeline, primaryAngle: 90);
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 170,
+      expectedPhase: 'NEUTRAL',
+    );
     await tester.pump();
 
     state = container.read(workoutControllerProvider);
@@ -2066,7 +2063,7 @@ class _ControllerTimeline {
   }
 }
 
-Future<void> _driveUntilPhase(
+void _driveUntilPhase(
   ProviderContainer container,
   WorkoutController controller,
   _ControllerTimeline timeline, {
@@ -2075,7 +2072,7 @@ Future<void> _driveUntilPhase(
   double formMetric = 170,
   int maxFrames = 12,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < maxFrames; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -2091,7 +2088,6 @@ Future<void> _driveUntilPhase(
     if (index == maxFrames - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 
@@ -2137,14 +2133,14 @@ Future<void> _pumpUntilRoutePush(
   throw TestFailure('Workout summary route was not pushed.');
 }
 
-Future<void> _pumpFrames(
+void _pumpFrames(
   WorkoutController controller,
   _ControllerTimeline timeline, {
   required double primaryAngle,
   double formMetric = 170,
   int frameCount = 6,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < frameCount; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -2156,7 +2152,6 @@ Future<void> _pumpFrames(
     if (index == frameCount - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 }

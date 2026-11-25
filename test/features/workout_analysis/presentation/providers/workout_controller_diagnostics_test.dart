@@ -18,8 +18,10 @@ void main() {
   late WorkoutController controller;
   late ProviderSubscription<WorkoutState> controllerSubscription;
   late _RecordingFeedbackDelivery feedbackDelivery;
+  late _ControllerTimeline timeline;
 
   setUp(() {
+    timeline = _ControllerTimeline();
     feedbackDelivery = _RecordingFeedbackDelivery();
     container = ProviderContainer(
       overrides: <Override>[
@@ -27,6 +29,7 @@ void main() {
         exerciseConfigProvider.overrideWith((ref) => _squatConfig()),
         poseDetectorProvider.overrideWith((ref) => _FakePoseDetector()),
         feedbackDeliveryProvider.overrideWithValue(feedbackDelivery),
+        workoutClockProvider.overrideWithValue(() => timeline.current),
       ],
     );
     addTearDown(container.dispose);
@@ -120,9 +123,7 @@ void main() {
     expect(snapshot.currentPhase, stateBeforeReset.currentPhase);
   });
 
-  test('invalid frames cannot finish neutral arming confirmation', () async {
-    final timeline = _ControllerTimeline();
-
+  test('invalid frames cannot finish neutral arming confirmation', () {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(primaryAngle: 170),
       now: timeline.current,
@@ -131,8 +132,6 @@ void main() {
       metrics: const ExerciseMetrics.noPose(),
       now: timeline.advance(const Duration(milliseconds: 10)),
     );
-
-    await Future<void>.delayed(const Duration(milliseconds: 130));
 
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(primaryAngle: 170),
@@ -150,50 +149,46 @@ void main() {
   testWidgets(
     'long visibility gap disarms a PEAK recovery and preserves 0 rep',
     (tester) async {
-      final timeline = _ControllerTimeline();
+      _driveUntilPhase(
+        container,
+        controller,
+        timeline,
+        primaryAngle: 170,
+        expectedPhase: 'NEUTRAL',
+      );
+      _driveUntilPhase(
+        container,
+        controller,
+        timeline,
+        primaryAngle: 140,
+        expectedPhase: 'DESCENDING',
+      );
+      _driveUntilPhase(
+        container,
+        controller,
+        timeline,
+        primaryAngle: 90,
+        expectedPhase: 'PEAK',
+      );
 
-      await tester.runAsync(() async {
-        await _driveUntilPhase(
-          container,
-          controller,
-          timeline,
-          primaryAngle: 170,
-          expectedPhase: 'NEUTRAL',
-        );
-        await _driveUntilPhase(
-          container,
-          controller,
-          timeline,
-          primaryAngle: 140,
-          expectedPhase: 'DESCENDING',
-        );
-        await _driveUntilPhase(
-          container,
-          controller,
-          timeline,
-          primaryAngle: 90,
-          expectedPhase: 'PEAK',
-        );
+      controller.processExerciseMetricsForTesting(
+        metrics: const ExerciseMetrics.noPose(),
+        now: timeline.advance(const Duration(milliseconds: 500)),
+      );
+      controller.processExerciseMetricsForTesting(
+        metrics: const ExerciseMetrics.noPose(),
+        now: timeline.advance(const Duration(milliseconds: 500)),
+      );
+      controller.processExerciseMetricsForTesting(
+        metrics: const ExerciseMetrics.noPose(),
+        now: timeline.advance(const Duration(milliseconds: 500)),
+      );
+      controller.processExerciseMetricsForTesting(
+        metrics: const ExerciseMetrics.noPose(),
+        now: timeline.advance(const Duration(milliseconds: 500)),
+      );
 
-        controller.processExerciseMetricsForTesting(
-          metrics: const ExerciseMetrics.noPose(),
-          now: timeline.advance(const Duration(milliseconds: 500)),
-        );
-        controller.processExerciseMetricsForTesting(
-          metrics: const ExerciseMetrics.noPose(),
-          now: timeline.advance(const Duration(milliseconds: 500)),
-        );
-        controller.processExerciseMetricsForTesting(
-          metrics: const ExerciseMetrics.noPose(),
-          now: timeline.advance(const Duration(milliseconds: 500)),
-        );
-        controller.processExerciseMetricsForTesting(
-          metrics: const ExerciseMetrics.noPose(),
-          now: timeline.advance(const Duration(milliseconds: 500)),
-        );
-
-        await _pumpFrames(controller, timeline, primaryAngle: 90);
-      });
+      _pumpFrames(controller, timeline, primaryAngle: 90);
 
       final resyncedSnapshot = controller.diagnosticsSnapshot();
       expect(resyncedSnapshot.resyncCount, 1);
@@ -203,9 +198,8 @@ void main() {
       expect(state.currentPhase, rangeRepAwaitNeutralPhaseLabel);
       expect(state.repCount, 0);
 
-      await tester.runAsync(() async {
-        await _pumpFrames(controller, timeline, primaryAngle: 170);
-      });
+      _pumpFrames(controller, timeline, primaryAngle: 170);
+      await tester.pump(const Duration(milliseconds: 1));
 
       state = container.read(workoutControllerProvider);
       expect(state.repCount, 0);
@@ -273,7 +267,7 @@ class _ControllerTimeline {
   }
 }
 
-Future<void> _driveUntilPhase(
+void _driveUntilPhase(
   ProviderContainer container,
   WorkoutController controller,
   _ControllerTimeline timeline, {
@@ -282,7 +276,7 @@ Future<void> _driveUntilPhase(
   double formMetric = 170,
   int maxFrames = 12,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < maxFrames; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -298,7 +292,6 @@ Future<void> _driveUntilPhase(
     if (index == maxFrames - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 
@@ -307,14 +300,14 @@ Future<void> _driveUntilPhase(
   );
 }
 
-Future<void> _pumpFrames(
+void _pumpFrames(
   WorkoutController controller,
   _ControllerTimeline timeline, {
   required double primaryAngle,
   double formMetric = 170,
   int frameCount = 6,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < frameCount; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -326,7 +319,6 @@ Future<void> _pumpFrames(
     if (index == frameCount - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 }

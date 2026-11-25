@@ -12,6 +12,8 @@ import 'package:pose_estimation_app/features/workout_analysis/application/pose_a
 import 'package:pose_estimation_app/features/workout_analysis/application/pose_quality_policy.dart'
     show PoseQualityAssessment;
 import 'package:pose_estimation_app/features/workout_analysis/application/range_rep_coordinator.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_analysis_runtime.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_frame_processor.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/workout_state.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/hold_diagnostics.dart';
@@ -333,9 +335,12 @@ void main() {
       () async {
         final converterDropClock = _FakeClock()
           ..advance(const Duration(days: -2500));
+        final stopwatch = _FakeStopwatch();
         final spyPipeline = _SpyWorkoutFramePosePipeline(
           result: const FramePosePipelineResult.converterDrop(),
-          processingDelay: const Duration(milliseconds: 2),
+          onProcessInputImage: () {
+            stopwatch.advance(const Duration(milliseconds: 2));
+          },
         );
         final harness = _createHarness(
           exerciseType: ExerciseType.squat,
@@ -349,6 +354,20 @@ void main() {
               spyPipeline.lastPoseAcceptanceStabilizer =
                   poseAcceptanceStabilizer;
               return spyPipeline;
+            }),
+            workoutFrameProcessorFactoryProvider.overrideWithValue(({
+              required WorkoutAnalysisRuntime runtime,
+              required DateTime Function() clock,
+              required WorkoutFrameProcessorCallbacks callbacks,
+              required Duration poseDetectionTimeout,
+            }) {
+              return WorkoutFrameProcessor(
+                runtime: runtime,
+                clock: clock,
+                callbacks: callbacks,
+                poseDetectionTimeout: poseDetectionTimeout,
+                processingStopwatchFactory: () => stopwatch,
+              );
             }),
           ],
         );
@@ -2993,14 +3012,33 @@ class _QueuedPoseDetector extends TestQueuedPoseDetector {}
 
 class _FakeClock extends TestFakeClock {}
 
+class _FakeStopwatch extends Fake implements Stopwatch {
+  Duration _elapsed = Duration.zero;
+  bool _isRunning = false;
+
+  void advance(Duration duration) {
+    if (_isRunning) {
+      _elapsed += duration;
+    }
+  }
+
+  @override
+  Duration get elapsed => _elapsed;
+
+  @override
+  void start() {
+    _isRunning = true;
+  }
+}
+
 class _SpyWorkoutFramePosePipeline extends WorkoutFramePosePipeline {
   _SpyWorkoutFramePosePipeline({
     required this.result,
-    this.processingDelay = Duration.zero,
+    this.onProcessInputImage,
   });
 
   final FramePosePipelineResult result;
-  final Duration processingDelay;
+  final void Function()? onProcessInputImage;
 
   int processInputImageCallCount = 0;
   InputImage? lastInputImage;
@@ -3016,9 +3054,7 @@ class _SpyWorkoutFramePosePipeline extends WorkoutFramePosePipeline {
     required PoseQualityAssessor assessPose,
   }) async {
     processInputImageCallCount += 1;
-    if (processingDelay > Duration.zero) {
-      await Future<void>.delayed(processingDelay);
-    }
+    onProcessInputImage?.call();
     lastInputImage = inputImage;
     lastAssessPose = assessPose;
     if (result.selectedPose != null) {

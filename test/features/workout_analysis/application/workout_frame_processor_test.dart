@@ -288,7 +288,7 @@ void main() {
       processor.resetAfterFailure();
       expect(processor.isSuspendedAfterTimeout, isFalse);
       pendingPoses.complete(<Pose>[buildSquatPose(angle: 170)]);
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
 
       final recoveryDetector = TestQueuedPoseDetector()
         ..enqueue(<Pose>[buildSquatPose(angle: 170)])
@@ -401,6 +401,53 @@ void main() {
       expect(snapshot.analysisExceptionCount, 1);
     },
   );
+
+  test(
+    'records elapsed processing duration using injected processingStopwatchFactory',
+    () async {
+      final clock = TestFakeClock();
+      final stopwatch = _FakeStopwatch();
+      final pipeline = _ControlledFramePosePipeline(
+        cameraResult: Future<FramePosePipelineResult>.value(
+          const FramePosePipelineResult.noPose(poseCount: 0),
+        ),
+        inputResult: Future<FramePosePipelineResult>.value(
+          const FramePosePipelineResult.converterDrop(),
+        ),
+        onProcessInputImage: () {
+          stopwatch.advance(const Duration(milliseconds: 3));
+        },
+      );
+      final runtime = _buildRuntime(
+        clock: clock,
+        pipeline: pipeline,
+        diagnosticsEnabled: true,
+      );
+      final processor = WorkoutFrameProcessor(
+        runtime: runtime,
+        clock: clock.now,
+        processingStopwatchFactory: () => stopwatch,
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {},
+        ),
+      );
+
+      final outcome = await processor.processInputImage(
+        inputImage: dummyInputImage(),
+        readDetector: TestQueuedPoseDetector.new,
+        isPaused: () => false,
+      );
+
+      expect(outcome.status, WorkoutFrameProcessingStatus.converterDrop);
+      final snapshot = runtime.diagnosticsReporter.snapshot(now: clock.now());
+      expect(stopwatch.didStart, isTrue);
+      expect(snapshot.converterDropCount, 1);
+      expect(snapshot.frameProcessingMsMax, 3);
+    },
+  );
 }
 
 WorkoutAnalysisRuntime _buildRuntime({
@@ -478,6 +525,7 @@ class _ControlledFramePosePipeline extends WorkoutFramePosePipeline {
     this.inputResult,
     this.cameraError,
     this.inputError,
+    this.onProcessInputImage,
   }) : assert(cameraResult != null || cameraError != null),
        assert(inputResult != null || inputError != null);
 
@@ -485,6 +533,7 @@ class _ControlledFramePosePipeline extends WorkoutFramePosePipeline {
   final Future<FramePosePipelineResult>? inputResult;
   final Object? cameraError;
   final Object? inputError;
+  final void Function()? onProcessInputImage;
   int cameraProcessCallCount = 0;
   int finishCallCount = 0;
 
@@ -511,6 +560,7 @@ class _ControlledFramePosePipeline extends WorkoutFramePosePipeline {
     required PoseDetector detector,
     required PoseQualityAssessor assessPose,
   }) {
+    onProcessInputImage?.call();
     final error = inputError;
     if (error != null) {
       return Future<FramePosePipelineResult>.error(error, StackTrace.current);
@@ -522,6 +572,52 @@ class _ControlledFramePosePipeline extends WorkoutFramePosePipeline {
   void finishCameraFrame() {
     finishCallCount++;
     super.finishCameraFrame();
+  }
+}
+
+class _FakeStopwatch implements Stopwatch {
+  Duration _elapsed = Duration.zero;
+  bool didStart = false;
+  bool _isRunning = false;
+
+  void advance(Duration duration) {
+    if (_isRunning) {
+      _elapsed += duration;
+    }
+  }
+
+  @override
+  Duration get elapsed => _elapsed;
+
+  @override
+  int get elapsedMicroseconds => _elapsed.inMicroseconds;
+
+  @override
+  int get elapsedMilliseconds => _elapsed.inMilliseconds;
+
+  @override
+  int get elapsedTicks => _elapsed.inMicroseconds;
+
+  @override
+  int get frequency => 1000000;
+
+  @override
+  bool get isRunning => _isRunning;
+
+  @override
+  void reset() {
+    _elapsed = Duration.zero;
+  }
+
+  @override
+  void start() {
+    didStart = true;
+    _isRunning = true;
+  }
+
+  @override
+  void stop() {
+    _isRunning = false;
   }
 }
 
