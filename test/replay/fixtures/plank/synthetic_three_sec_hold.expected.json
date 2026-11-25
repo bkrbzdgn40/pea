@@ -1,0 +1,11 @@
+{
+  "exercise": "plank",
+  "repCount": null,
+  "holdSeconds": 3.0,
+  "holdToleranceSeconds": 0.3,
+  "scoreRange": null,
+  "qualityLabels": [
+    "measurementQuality:limited"
+  ],
+  "knownFailure": null
+}
