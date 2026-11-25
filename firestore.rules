@@ -1175,9 +1175,127 @@ service cloud.firestore {
         hasValidRepShape(data, userId, sessionId, repId);
     }
 
+    // Collection: users/{userId}
+    // Client-writable fields: id, displayName, locale, preferredExercises, createdAt, updatedAt
+    // Server-only protected fields (immutable from client): role, isPremium, premiumUntil, entitlements, rewardSummary
+    function hasUserCreateFields(data) {
+      return data.keys().hasOnly([
+        'id',
+        'displayName',
+        'locale',
+        'preferredExercises',
+        'createdAt',
+        'updatedAt',
+      ]) && data.keys().hasAll([
+        'id',
+        'createdAt',
+        'updatedAt',
+      ]);
+    }
+
+    function hasUserDocumentFields(data) {
+      return data.keys().hasOnly([
+        'id',
+        'displayName',
+        'locale',
+        'preferredExercises',
+        'createdAt',
+        'updatedAt',
+        'role',
+        'isPremium',
+        'premiumUntil',
+        'entitlements',
+        'rewardSummary',
+      ]) && data.keys().hasAll([
+        'id',
+        'createdAt',
+        'updatedAt',
+      ]);
+    }
+
+    function hasValidUserClientFields(data, userId) {
+      let displayName = data.get('displayName', null);
+      let locale = data.get('locale', null);
+      let preferredExercises = data.get('preferredExercises', null);
+      return data.id is string &&
+        data.id == userId &&
+        data.id == request.auth.uid &&
+        data.id.size() > 0 &&
+        data.id.size() <= 128 &&
+        (
+          displayName == null ||
+          (
+            displayName is string &&
+            displayName.size() > 0 &&
+            displayName.size() <= 100
+          )
+        ) &&
+        (
+          locale == null ||
+          (
+            locale is string &&
+            locale.size() >= 2 &&
+            locale.size() <= 16 &&
+            (locale == 'tr' || locale == 'en')
+          )
+        ) &&
+        (
+          preferredExercises == null ||
+          (
+            preferredExercises is list &&
+            preferredExercises.size() <= 34 &&
+            isValidChallengeExerciseList(preferredExercises)
+          )
+        ) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        data.updatedAt >= data.createdAt;
+    }
+
+    function isValidUserCreate(userId) {
+      let data = request.resource.data;
+      return isOwner(userId) &&
+        hasUserCreateFields(data) &&
+        hasValidUserClientFields(data, userId) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidUserUpdate(userId) {
+      let data = request.resource.data;
+      let existing = resource.data;
+      return isOwner(userId) &&
+        hasUserDocumentFields(data) &&
+        data.diff(existing).affectedKeys().hasOnly([
+          'displayName',
+          'locale',
+          'preferredExercises',
+          'updatedAt',
+        ]) &&
+        hasValidUserClientFields(data, userId) &&
+        'id' in existing &&
+        existing.id == userId &&
+        data.id == existing.id &&
+        'createdAt' in existing &&
+        data.createdAt == existing.createdAt &&
+        (
+          !('updatedAt' in existing) ||
+          (
+            existing.updatedAt is timestamp &&
+            data.updatedAt >= existing.updatedAt
+          )
+        ) &&
+        data.get('role', null) == existing.get('role', null) &&
+        data.get('isPremium', null) == existing.get('isPremium', null) &&
+        data.get('premiumUntil', null) == existing.get('premiumUntil', null) &&
+        data.get('entitlements', null) == existing.get('entitlements', null) &&
+        data.get('rewardSummary', null) == existing.get('rewardSummary', null);
+    }
+
     match /users/{userId} {
-      allow create: if isOwner(userId);
-      allow read, update, delete: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create: if isValidUserCreate(userId);
+      allow update: if isValidUserUpdate(userId);
 
       match /goals/{goalId} {
         allow read: if isOwner(userId);
