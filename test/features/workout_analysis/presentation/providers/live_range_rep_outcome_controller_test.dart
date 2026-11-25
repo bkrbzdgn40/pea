@@ -4,32 +4,33 @@ import 'package:pose_estimation_app/features/workout_analysis/presentation/model
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/live_range_rep_outcome_controller.dart';
 
 void main() {
-  test(
-    'shows each rep once and dismisses it after the display window',
-    () async {
-      final controller = LiveRangeRepOutcomeController(
-        displayDuration: const Duration(milliseconds: 20),
-      );
-      addTearDown(controller.dispose);
+  testWidgets('shows each rep once and dismisses it after the display window', (
+    WidgetTester tester,
+  ) async {
+    final controller = LiveRangeRepOutcomeController(
+      displayDuration: const Duration(milliseconds: 20),
+    );
+    addTearDown(controller.dispose);
 
-      const first = RangeRepOutcomeViewData(
-        repIndex: 1,
-        status: RangeRepValidationStatus.valid,
-        title: 'Valid rep',
-        message: 'Good rep.',
-        tone: RangeRepOutcomeTone.positive,
-      );
+    const first = RangeRepOutcomeViewData(
+      repIndex: 1,
+      status: RangeRepValidationStatus.valid,
+      title: 'Valid rep',
+      message: 'Good rep.',
+      tone: RangeRepOutcomeTone.positive,
+    );
 
-      expect(controller.show(first), isTrue);
-      expect(controller.state, same(first));
-      expect(controller.show(first), isFalse);
+    expect(controller.show(first), isTrue);
+    expect(controller.state, same(first));
+    expect(controller.show(first), isFalse);
 
-      await Future<void>.delayed(const Duration(milliseconds: 35));
-      expect(controller.state, isNull);
-    },
-  );
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(controller.state, isNull);
+  });
 
-  test('a newer rep replaces the visible outcome and its timer', () async {
+  testWidgets('a newer rep replaces the visible outcome and its timer', (
+    WidgetTester tester,
+  ) async {
     final controller = LiveRangeRepOutcomeController(
       displayDuration: const Duration(milliseconds: 30),
     );
@@ -52,13 +53,13 @@ void main() {
     );
 
     controller.show(first);
-    await Future<void>.delayed(const Duration(milliseconds: 15));
+    await tester.pump(const Duration(milliseconds: 15));
     expect(controller.show(second), isTrue);
     expect(controller.state, same(second));
 
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(controller.state, same(second));
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 15));
     expect(controller.state, isNull);
   });
   test('reset allows the same rep index in a new analysis session', () {
