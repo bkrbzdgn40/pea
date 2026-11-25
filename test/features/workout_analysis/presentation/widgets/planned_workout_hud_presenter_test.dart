@@ -58,4 +58,18 @@ void main() {
     expect(presentation.value, '0:18');
     expect(presentation.tone, PlannedWorkoutHudTone.positive);
   });
+
+  test('renders em-dash when range-rep lastRepScore is null', () {
+    final presentation = plannedSecondaryMetricPresentation(
+      isHoldAnalysis: false,
+      hasCurrentProgress: true,
+      bestHoldSeconds: 0,
+      lastRepScore: null,
+      isInvalidLastAttempt: false,
+      isLowConfidenceLastRep: false,
+    );
+
+    expect(presentation.value, '—');
+    expect(presentation.tone, PlannedWorkoutHudTone.muted);
+  });
 }

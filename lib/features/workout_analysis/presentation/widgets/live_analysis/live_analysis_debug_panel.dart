@@ -485,15 +485,15 @@ class CalibrationDebugPanel extends StatelessWidget {
       if (metrics.hasLastRepBreakdown) ...[
         const Divider(color: Colors.white24, height: 14),
         Text(
-          'last rep: score ${workoutState.lastRepScore.toStringAsFixed(1)} | '
-          'rom ${metrics.lastRepRomScore.toStringAsFixed(1)} | '
-          'desc ${metrics.lastRepDescentScore.toStringAsFixed(1)} | '
-          'asc ${metrics.lastRepAscentScore.toStringAsFixed(1)}',
+          'last rep: score ${workoutState.lastRepScore?.toStringAsFixed(1) ?? '—'} | '
+          'rom ${metrics.lastRepRomScore?.toStringAsFixed(1) ?? '—'} | '
+          'desc ${metrics.lastRepDescentScore?.toStringAsFixed(1) ?? '—'} | '
+          'asc ${metrics.lastRepAscentScore?.toStringAsFixed(1) ?? '—'}',
           style: const TextStyle(color: Colors.white70, fontSize: 11),
         ),
         const SizedBox(height: 4),
         Text(
-          'last form: worst ${_formatAngle(metrics.lastRepWorstBackAngle)} | '
+          'last form: worst ${_formatOptionalAngle(metrics.lastRepWorstBackAngle, isAvailable: metrics.lastRepWorstBackAngle != null)} | '
           'violation ${metrics.lastRepHadFormViolation ? 'true' : 'false'}',
           style: const TextStyle(color: Colors.white54, fontSize: 11),
         ),

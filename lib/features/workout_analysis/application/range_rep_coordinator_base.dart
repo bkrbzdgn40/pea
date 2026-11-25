@@ -74,7 +74,7 @@ class RangeRepCoordinatorStateSnapshot {
   final int repCount;
   final bool isFormBad;
   final double currentAngle;
-  final double lastRepScore;
+  final double? lastRepScore;
   final double lastRepRom;
   final String currentPhase;
   final WorkoutCalibrationMetrics calibrationMetrics;
@@ -289,7 +289,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
   bool _isLifecycleNeutralReacquisitionPending = false;
   List<PoseLandmark>? _lastPublishedLandmarks;
   double _lastPublishedCurrentAngle = 0.0;
-  double _lastRepScore = 0.0;
+  double? _lastRepScore;
   double _lastAcceptedRepRom = 0.0;
   RepScoreBreakdown? _lastRepScoreBreakdown;
   RangeRepCompletedRepCoreData? _lastCompletedRepCoreData;
@@ -1658,7 +1658,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
     required int repCount,
     required bool isFormBad,
     required double currentAngle,
-    required double lastRepScore,
+    required double? lastRepScore,
     required double lastRepRom,
     required String currentPhase,
     required WorkoutCalibrationMetrics calibrationMetrics,

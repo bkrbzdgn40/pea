@@ -1731,7 +1731,7 @@ void main() {
           .currentStateSnapshot();
 
       expect(restartedState.repCount, 0);
-      expect(restartedState.lastRepScore, 0);
+      expect(restartedState.lastRepScore, isNull);
       expect(
         harness.container.read(workoutLiveMetricsProvider).isEmpty,
         isTrue,

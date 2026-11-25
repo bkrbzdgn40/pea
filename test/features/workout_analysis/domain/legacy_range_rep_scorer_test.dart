@@ -21,6 +21,29 @@ void main() {
       test('clamps an angle below the target to 100', () {
         expect(scorer.calculateRomScore(minAngle: 60, targetMinAngle: 70), 100);
       });
+
+      test('returns null when targetMinAngle is non-positive', () {
+        expect(
+          scorer.calculateRomScore(minAngle: 80, targetMinAngle: 0),
+          isNull,
+        );
+        expect(
+          scorer.calculateRomScore(minAngle: 80, targetMinAngle: -10),
+          isNull,
+        );
+      });
+    });
+
+    group('calculateSaturatingRomScore', () {
+      test('returns null score when targetRom is zero', () {
+        final result = scorer.calculateSaturatingRomScore(
+          achievedRom: 40,
+          minimumAcceptableRom: 0,
+          targetRom: 0,
+        );
+
+        expect(result.score, isNull);
+      });
     });
 
     group('calculateTempoScore', () {

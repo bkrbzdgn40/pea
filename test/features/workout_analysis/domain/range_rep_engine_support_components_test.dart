@@ -43,7 +43,7 @@ void main() {
 
       tracker.reset();
 
-      expect(tracker.lastRepScore, 0);
+      expect(tracker.lastRepScore, isNull);
       expect(tracker.lastRepScoreBreakdown, isNull);
     });
   });

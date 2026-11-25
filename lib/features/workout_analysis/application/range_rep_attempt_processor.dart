@@ -21,7 +21,7 @@ class RangeRepAttemptProcessingResult {
   });
 
   final ValidatedRepEvent validatedRepEvent;
-  final double lastRepScore;
+  final double? lastRepScore;
   final double lastAcceptedRepRom;
   final RepScoreBreakdown? lastRepScoreBreakdown;
   final bool shouldClearTempoAssessment;
@@ -80,7 +80,7 @@ class RangeRepAttemptProcessor {
             ),
           )
         : null;
-    final lastRepScore = scoringResult?.finalScore ?? 0.0;
+    final lastRepScore = scoringResult?.finalScore;
     final lastAcceptedRepRom = validationResult.shouldPublishScore
         ? engineLastRepRom
         : 0.0;
@@ -176,7 +176,7 @@ class RangeRepAttemptProcessor {
         tempoIncludedInScore: false,
         completedAt: completedAt,
       ),
-      lastRepScore: 0.0,
+      lastRepScore: null,
       lastAcceptedRepRom: 0.0,
       lastRepScoreBreakdown: null,
       shouldClearTempoAssessment: true,

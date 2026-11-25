@@ -121,7 +121,7 @@ void main() {
       );
       expect(calibrationMetrics.rangeRepInvalidCount, 1);
       expect(completedResult.stateSnapshot.repCount, 0);
-      expect(completedResult.stateSnapshot.lastRepScore, 0);
+      expect(completedResult.stateSnapshot.lastRepScore, isNull);
       expect(completedResult.stateSnapshot.lastRepRom, 0);
     });
 
@@ -164,11 +164,11 @@ void main() {
           completedResult.stateSnapshot.calibrationMetrics;
       expect(
         completedResult.stateSnapshot.lastRepScore,
-        closeTo(calibrationMetrics.lastRepRomScore, 0.001),
+        closeTo(calibrationMetrics.lastRepRomScore!, 0.001),
       );
       expect(
         calibrationMetrics.lastRepDescentScore,
-        lessThan(calibrationMetrics.lastRepRomScore),
+        lessThan(calibrationMetrics.lastRepRomScore!),
       );
       expect(
         completedResult
@@ -784,7 +784,7 @@ void main() {
           completedResult.stateSnapshot.calibrationMetrics.hasLastRepBreakdown,
           isTrue,
         );
-        expect(engine.lastRepScore, 0.0);
+        expect(engine.lastRepScore, isNull);
         expect(engine.lastRepScoreBreakdown, isNull);
         expect(
           interrupted.lastRepScore,
@@ -946,6 +946,21 @@ void main() {
       );
     });
 
+    test('leaves lastRepScore null when completed rep lacks primaryRom', () {
+      final result = _scoreCompletedCoreData(
+        config: _squatConfig(),
+        completedRepCoreData: _completedRepCoreData(primaryRom: null),
+      );
+
+      expect(result.stateSnapshot.lastRepScore, isNull);
+      expect(result.validatedRepEvent?.finalScore, isNull);
+      expect(
+        result.stateSnapshot.calibrationMetrics.hasLastRepBreakdown,
+        isFalse,
+      );
+      expect(result.stateSnapshot.calibrationMetrics.lastRepRomScore, isNull);
+    });
+
     test('non-completing frames do not publish engine compatibility score', () {
       final clock = _TestClock();
       final config = _squatConfig();
@@ -966,8 +981,8 @@ void main() {
         angle: 140,
       );
 
-      expect(firstResult.stateSnapshot.lastRepScore, 0.0);
-      expect(secondResult.stateSnapshot.lastRepScore, 0.0);
+      expect(firstResult.stateSnapshot.lastRepScore, isNull);
+      expect(secondResult.stateSnapshot.lastRepScore, isNull);
       expect(
         secondResult.stateSnapshot.calibrationMetrics.hasLastRepBreakdown,
         isFalse,
@@ -2782,10 +2797,14 @@ RangeRepCompletedRepCoreData _completedRepCoreData({
   Duration descentDuration = const Duration(milliseconds: 1000),
   Duration ascentDuration = const Duration(milliseconds: 500),
   bool hadFormViolation = false,
+  double? startAngle = 170.0,
+  double? primaryRom = 80.0,
 }) {
   return RangeRepCompletedRepCoreData(
     repIndex: 1,
     minAngle: 90.0,
+    startAngle: startAngle,
+    primaryRom: primaryRom,
     worstFormMetric: hadFormViolation ? 40.0 : 60.0,
     descentDuration: descentDuration,
     ascentDuration: ascentDuration,
@@ -3002,6 +3021,8 @@ class _CompletingRangeRepEngine extends RangeRepEngine {
       completedRepDetectionData: RangeRepCompletedRepDetectionData(
         repIndex: completedRepCoreData.repIndex,
         minAngle: completedRepCoreData.minAngle,
+        startAngle: completedRepCoreData.startAngle,
+        primaryRom: completedRepCoreData.primaryRom,
         descentDuration: completedRepCoreData.descentDuration,
         ascentDuration: completedRepCoreData.ascentDuration,
         completedPhaseSequence: completedRepCoreData.completedPhaseSequence,

@@ -292,8 +292,9 @@ void _expectValidRangeRepCharacterization(
   );
   expect(state.validatedRepEvent, isNotNull);
   expect(state.validatedRepEvent!.countsTowardReps, isTrue);
+  expect(state.lastRepScore, isNotNull);
   expect(state.lastRepScore, inInclusiveRange(0.0, 100.0));
-  expect(state.lastRepScore.isFinite, isTrue);
+  expect(state.lastRepScore!.isFinite, isTrue);
   expect(diagnostics.framePosePipelineTimings.conversion.sampleCount, 0);
   expect(
     diagnostics.framePosePipelineTimings.poseDetection.sampleCount,

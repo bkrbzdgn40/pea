@@ -348,7 +348,7 @@ void main() {
         violatedBreakdown.phaseAdjustedScore,
       );
       expect(violatedEngine.lastRepScore, violatedBreakdown.finalScore);
-      expect(violatedEngine.lastRepScore, lessThan(cleanEngine.lastRepScore));
+      expect(violatedEngine.lastRepScore, lessThan(cleanEngine.lastRepScore!));
     });
   });
 
@@ -385,7 +385,7 @@ void main() {
       expect(engine.lastRepRom, 90);
       expect(engine.isFormBad, isFalse);
       expect(engine.feedbackCode, RangeRepFeedbackCode.awaitNeutral);
-      expect(engine.lastRepScore, 0);
+      expect(engine.lastRepScore, isNull);
       expect(engine.lastRepScoreBreakdown, isNull);
       expect(engine.lastCompletedRepCoreData, isNull);
       expect(engine.consumeCompletedRepCoreData(), isNull);
@@ -682,7 +682,7 @@ void main() {
       expect(engine.repCount, 1);
       expect(completedRepCoreData?.hadFormViolation, isTrue);
       expect(engine.consumeCompletedRepCoreData(), isNull);
-      expect(engine.lastRepScore, 0.0);
+      expect(engine.lastRepScore, isNull);
       expect(engine.lastRepScoreBreakdown, isNull);
       expect(diagnostics.descendingPhaseQuality.hadFormViolation, isTrue);
       expect(
@@ -749,7 +749,7 @@ void main() {
 
       expect(cleanEngine.repCount, 1);
       expect(violatedEngine.repCount, 1);
-      expect(violatedEngine.lastRepScore, lessThan(cleanEngine.lastRepScore));
+      expect(violatedEngine.lastRepScore, lessThan(cleanEngine.lastRepScore!));
       expect(violatedEngine.lastRepScoreBreakdown?.hadFormViolation, isTrue);
     });
   });
