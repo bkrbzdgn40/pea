@@ -7,7 +7,12 @@ import {
   defineSecret,
   defineString,
 } from 'firebase-functions/params';
-import {onRequest} from 'firebase-functions/v2/https';
+import {onCall, onRequest} from 'firebase-functions/v2/https';
+
+import {
+  createDeleteUserDataHandler,
+  deleteUserFirestoreData,
+} from './account/delete_user_data.ts';
 
 import {requestPaytrIframeToken} from './payments/paytr/paytr_client.ts';
 import {createPaytrCallbackHandler} from './payments/paytr/paytr_callback_handler.ts';
@@ -132,6 +137,24 @@ export const paytrApi = onRequest(
 
     await handler(request, response);
   },
+);
+
+const deleteUserDataHandler = createDeleteUserDataHandler({
+  deleteUserFirestoreData: (uid) =>
+    deleteUserFirestoreData(getFirestore(), uid),
+  logInfo: (message, context) => logger.info(message, context),
+  logError: (message, context) => logger.error(message, context),
+});
+
+export const deleteUserData = onCall(
+  {
+    region: functionsRegion,
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '256MiB',
+    maxInstances: 10,
+  },
+  async (request) => deleteUserDataHandler(request),
 );
 
 function isPaytrCallbackPath(path: string): boolean {
