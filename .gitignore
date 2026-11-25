@@ -52,3 +52,8 @@ watch-tar.ps1
 /functions/.env.*
 !/functions/.env.example
 /functions/.secret.local
+
+# Device logs, logcat dumps, and local Dart telemetry
+performance_logs/
+*.logcat*
+.dart_appdata/
