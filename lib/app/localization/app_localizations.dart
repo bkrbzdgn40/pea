@@ -514,6 +514,16 @@ class AppLocalizations {
   String get comingSoon => pick(tr: 'Yakında', en: 'Coming soon');
   String get completed => pick(tr: 'Tamamlandı', en: 'Completed');
 
+  // Bootstrap
+  String get bootstrapFailedTitle =>
+      pick(tr: 'Uygulama başlatılamadı', en: 'App could not start');
+  String get bootstrapFailedMessage => pick(
+    tr: 'Başlangıç servisleri hazırlanamadı. İnternet bağlantını kontrol edip tekrar dene.',
+    en: 'Startup services could not be initialized. Check your connection and try again.',
+  );
+  String get bootstrapRetrying =>
+      pick(tr: 'Uygulama yeniden başlatılıyor...', en: 'Restarting app...');
+
   // Authentication
   String get preparingSession =>
       pick(tr: 'Oturum hazırlanıyor...', en: 'Preparing session...');
