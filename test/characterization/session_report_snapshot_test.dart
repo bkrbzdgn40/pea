@@ -13,18 +13,16 @@ import '../replay/replay_harness.dart';
 import '../replay/synthetic_pose_fixture_builder.dart';
 import 'golden_json_support.dart';
 
-// Karakterizasyon kilitleri (`[1.6]`): SessionReport nesnesini ve Firestore'a
-// yazılan oturum/tekrar map'lerini BUGÜNKÜ haliyle (B-01 kapsamındaki 0.0 skor
-// değerleri dahil) korur.
-// Not: B-01'e ait sıfır değerleri kasıtlı olarak kilitlenmiştir;
-// bu davranış 2.1'de bilinçli olarak güncellenecek.
+// Karakterizasyon kilitleri (`[2.1]`): SessionReport nesnesini ve Firestore'a
+// yazılan oturum/tekrar map'lerini bilinmeyen/ölçülmemiş skorların `null`
+// olarak temsil edildiği güncel sözleşmeyle korur.
 void main() {
   const harness = ReplayHarness();
   const sessionMapper = WorkoutSessionFirestoreMapper();
   const repMapper = WorkoutRepFirestoreMapper();
 
   test(
-    'locks plank hold SessionReport and Firestore document including B-01 zeros',
+    'locks plank hold SessionReport and Firestore document with null B-01 scores',
     () async {
       final plankFrames = parseLandmarksJsonlFile(
         File(
@@ -39,16 +37,15 @@ void main() {
       final report = SessionReport.fromSession(session: session);
       final firestoreSessionDoc = sessionMapper.toDocument(session);
 
-      // B-01 sıfatıyla hold oturumunda üretilen 0.0 skor alanları korunur;
-      // bu davranış 2.1'de bilinçli olarak güncellenecek.
+      // [2.1]: hold oturumlarında B-01 sıfırları yerine `null` skorlar korunur.
       expect(report.isHoldSession, isTrue);
       expect(report.hasScoreData, isFalse);
-      expect(report.averageScore, 0.0);
-      expect(report.bestScore, 0.0);
-      expect(report.worstScore, 0.0);
-      expect(firestoreSessionDoc['averageScore'], 0.0);
-      expect(firestoreSessionDoc['bestScore'], 0.0);
-      expect(firestoreSessionDoc['worstScore'], 0.0);
+      expect(report.averageScore, isNull);
+      expect(report.bestScore, isNull);
+      expect(report.worstScore, isNull);
+      expect(firestoreSessionDoc['averageScore'], isNull);
+      expect(firestoreSessionDoc['bestScore'], isNull);
+      expect(firestoreSessionDoc['worstScore'], isNull);
 
       final roundTrippedSession = sessionMapper.fromDocument(
         firestoreSessionDoc,
@@ -110,11 +107,10 @@ void main() {
   );
 
   test(
-    'locks unscored 0-rep squat SessionReport and Firestore document including B-01 zeros',
+    'locks unscored 0-rep squat SessionReport and Firestore document with null B-01 scores',
     () async {
       // Sadece stabil nötr kareler -> 0 tekrar / skorlanmamış oturum;
-      // B-01 uyarınca skor alanları 0.0 olarak yazılır — bu davranış 2.1'de
-      // bilinçli olarak güncellenecek.
+      // [2.1]: skorlanmamış oturumlarda skor alanları `null` olarak yazılır.
       final neutralFrames = buildSyntheticSquatFrames(
         reps: 1,
       ).take(5).toList(growable: false);
@@ -131,12 +127,12 @@ void main() {
 
       expect(report.totalReps, 0);
       expect(report.hasScoreData, isFalse);
-      expect(report.averageScore, 0.0);
-      expect(report.bestScore, 0.0);
-      expect(report.worstScore, 0.0);
-      expect(firestoreSessionDoc['averageScore'], 0.0);
-      expect(firestoreSessionDoc['bestScore'], 0.0);
-      expect(firestoreSessionDoc['worstScore'], 0.0);
+      expect(report.averageScore, isNull);
+      expect(report.bestScore, isNull);
+      expect(report.worstScore, isNull);
+      expect(firestoreSessionDoc['averageScore'], isNull);
+      expect(firestoreSessionDoc['bestScore'], isNull);
+      expect(firestoreSessionDoc['worstScore'], isNull);
 
       expectMatchesGoldenJson(<String, Object?>{
         'sessionReport': _sessionReportToMap(report),
