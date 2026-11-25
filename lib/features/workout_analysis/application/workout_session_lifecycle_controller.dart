@@ -667,11 +667,11 @@ class WorkoutSessionLifecycleController
       totalReps: isHoldAnalysis
           ? finalState.repCount
           : _validOutcomeCount + _lowConfidenceOutcomeCount,
-      averageScore: isHoldAnalysis
-          ? 0
-          : (_scoredRepCount == 0 ? 0 : _repScoreSum / _scoredRepCount),
-      bestScore: isHoldAnalysis ? 0 : (_bestScore ?? 0),
-      worstScore: isHoldAnalysis ? 0 : (_worstRepScore() ?? 0),
+      averageScore: isHoldAnalysis || _scoredRepCount == 0
+          ? null
+          : _repScoreSum / _scoredRepCount,
+      bestScore: isHoldAnalysis ? null : _bestScore,
+      worstScore: isHoldAnalysis ? null : _worstRepScore(),
       validReps: isHoldAnalysis ? 0 : _validOutcomeCount,
       lowConfidenceReps: isHoldAnalysis ? 0 : _lowConfidenceOutcomeCount,
       invalidReps: isHoldAnalysis ? 0 : _invalidOutcomeCount,

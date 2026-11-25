@@ -1896,9 +1896,9 @@ void main() {
       expect(session.totalReps, 0);
       expect(session.validReps, 0);
       expect(session.invalidReps, 0);
-      expect(session.averageScore, 0);
-      expect(session.bestScore, 0);
-      expect(session.worstScore, 0);
+      expect(session.averageScore, isNull);
+      expect(session.bestScore, isNull);
+      expect(session.worstScore, isNull);
       expect(session.totalHoldSeconds, closeTo(5.0, 0.001));
       expect(session.bestHoldSeconds, closeTo(5.0, 0.001));
       expect(session.formBreakCount, 0);

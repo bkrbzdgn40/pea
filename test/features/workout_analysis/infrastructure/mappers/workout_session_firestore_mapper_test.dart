@@ -135,6 +135,9 @@ void main() {
 
       expect(document['exerciseType'], 'hollow_hold');
       expect(document['analysisKind'], 'hold');
+      expect(document['averageScore'], isNull);
+      expect(document['bestScore'], isNull);
+      expect(document['worstScore'], isNull);
       expect(restored.exerciseType, 'hollow_hold');
       expect(restored.analysisKind, 'hold');
       expect(restored.averageScore, isNull);
