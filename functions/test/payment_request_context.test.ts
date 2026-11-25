@@ -18,12 +18,29 @@ test('reads Firebase bearer tokens without accepting other schemes', () => {
   );
 });
 
-test('uses the first Cloud Functions forwarded client IP', () => {
+test('uses the rightmost Cloud Run/Functions X-Forwarded-For entry and ignores spoofed client prefixes', () => {
   assert.equal(
-    readClientIp('203.0.113.10, 10.0.0.1', '127.0.0.1'),
+    readClientIp('198.51.100.99, 203.0.113.10', '127.0.0.1'),
     '203.0.113.10',
   );
+  assert.equal(
+    readClientIp(['198.51.100.99, 192.0.2.5', '203.0.113.10'], '127.0.0.1'),
+    '203.0.113.10',
+  );
+  assert.equal(
+    readClientIp('203.0.113.10', '127.0.0.1'),
+    '203.0.113.10',
+  );
+});
+
+test('falls back to request.ip when X-Forwarded-For is absent or empty, and never falls back to spoofed earlier XFF entries', () => {
   assert.equal(readClientIp(undefined, '::ffff:192.0.2.44'), '192.0.2.44');
+  assert.throws(
+    () => readClientIp('198.51.100.99, invalid-ip', undefined),
+    (error) =>
+      error instanceof PaymentRequestContextError &&
+      error.code === 'invalid_client_ip',
+  );
 });
 
 test('uses a valid Cloud Trace ID or creates a fallback request ID', () => {
