@@ -52,3 +52,9 @@ watch-tar.ps1
 /functions/.env.*
 !/functions/.env.example
 /functions/.secret.local
+
+# Android release signing
+**/key.properties
+**/*.keystore
+**/*.jks
+**/*.p12
