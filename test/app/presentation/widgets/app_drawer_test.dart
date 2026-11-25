@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/app/localization/app_localizations.dart';
+import 'package:pose_estimation_app/app/navigation/app_destination_navigator.dart';
+import 'package:pose_estimation_app/app/navigation/app_routes.dart';
+import 'package:pose_estimation_app/app/navigation/market_feature_flag.dart';
 import 'package:pose_estimation_app/app/presentation/widgets/app_drawer.dart';
 import 'package:pose_estimation_app/app/theme/app_design_tokens.dart';
 import 'package:pose_estimation_app/features/challenges/domain/challenge_catalog.dart';
@@ -281,27 +284,77 @@ void main() {
     expect(find.text('Aktif hedefin yok'), findsOneWidget);
   });
 
-  testWidgets('market destination opens the local preview catalog', (
-    WidgetTester tester,
-  ) async {
-    final observer = _RootNavigationObserver();
+  testWidgets(
+    'hides market entry in drawer and disables /market route when MARKET_ENABLED is false',
+    (WidgetTester tester) async {
+      final observer = _RootNavigationObserver();
 
-    await pumpTestApp(
-      tester,
-      navigatorObservers: <NavigatorObserver>[observer],
-      locale: const Locale('tr'),
-      home: const _DrawerHost(currentPage: AppDestination.home),
-    );
-    await tester.pumpAndSettle();
+      await pumpTestApp(
+        tester,
+        navigatorObservers: <NavigatorObserver>[observer],
+        locale: const Locale('tr'),
+        home: const _DrawerHost(currentPage: AppDestination.home),
+      );
+      await tester.pumpAndSettle();
 
-    await _selectDrawerDestination(tester, 'Market');
+      await tester.tap(find.byIcon(Icons.menu).first);
+      await tester.pumpAndSettle();
 
-    expect(observer.lastNewRoute?.settings.name, '/market');
-    expect(find.byType(MarketScreen), findsOneWidget);
-    expect(find.text('Telefon Tripodu'), findsOneWidget);
-    expect(find.text('Antrenmanını destekleyen ekipmanlar'), findsNothing);
-    expect(find.text('8 örnek ürün'), findsNothing);
-  });
+      final drawerScrollable = find.descendant(
+        of: find.byType(Drawer),
+        matching: find.byType(Scrollable),
+      );
+      expect(drawerScrollable, findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ListTile, 'Ayarlar'),
+        180,
+        scrollable: drawerScrollable,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(ListTile, 'Market'), findsNothing);
+      expect(find.byIcon(Icons.storefront_rounded), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Ayarlar'), findsOneWidget);
+      expect(AppRoutes.builders.containsKey('/market'), isFalse);
+
+      final pushCountBefore = observer.pushCount;
+      final replaceCountBefore = observer.replaceCount;
+      AppDestinationNavigator.open(
+        tester.element(find.byType(Drawer)),
+        destination: AppDestination.market,
+        currentDestination: AppDestination.home,
+      );
+      await tester.pumpAndSettle();
+
+      expect(observer.pushCount, pushCountBefore);
+      expect(observer.replaceCount, replaceCountBefore);
+      expect(find.byType(MarketScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shows market entry in drawer and opens local preview catalog when MARKET_ENABLED is true',
+    (WidgetTester tester) async {
+      final observer = _RootNavigationObserver();
+
+      await pumpTestApp(
+        tester,
+        navigatorObservers: <NavigatorObserver>[observer],
+        locale: const Locale('tr'),
+        overrides: [marketEnabledProvider.overrideWithValue(true)],
+        home: const _DrawerHost(currentPage: AppDestination.home),
+      );
+      await tester.pumpAndSettle();
+
+      await _selectDrawerDestination(tester, 'Market');
+
+      expect(observer.lastNewRoute?.settings.name, '/market');
+      expect(find.byType(MarketScreen), findsOneWidget);
+      expect(find.text('Telefon Tripodu'), findsOneWidget);
+      expect(find.text('Antrenmanını destekleyen ekipmanlar'), findsNothing);
+      expect(find.text('8 örnek ürün'), findsNothing);
+    },
+  );
 
   testWidgets('home selection resets the complete root stack', (
     WidgetTester tester,

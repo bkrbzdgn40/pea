@@ -1,24 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../localization/app_localizations.dart';
 import '../../navigation/app_destination.dart';
 import '../../navigation/app_destination_navigator.dart';
+import '../../navigation/market_feature_flag.dart';
 import '../../theme/app_design_tokens.dart';
 import '../../theme/app_semantic_colors.dart';
 import 'app_surface_card.dart';
 
 export '../../navigation/app_destination.dart';
 
-class AppDrawer extends StatelessWidget {
+class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key, this.currentPage});
 
   final AppDestination? currentPage;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final localizations = AppLocalizations.of(context);
     final colors = context.semanticColors;
     final textTheme = Theme.of(context).textTheme;
+    final marketEnabled = ref.watch(marketEnabledProvider);
+    final destinations = AppDestination.visibleValues(
+      marketEnabled: marketEnabled,
+    );
 
     return Drawer(
       child: SafeArea(
@@ -95,11 +101,11 @@ class AppDrawer extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   child: ListView.separated(
                     padding: const EdgeInsets.all(AppSpacing.xs),
-                    itemCount: AppDestination.values.length,
+                    itemCount: destinations.length,
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: AppSpacing.xxs),
                     itemBuilder: (context, index) {
-                      final destination = AppDestination.values[index];
+                      final destination = destinations[index];
                       return _DrawerItem(
                         icon: destination.icon,
                         label: destination.label(localizations),
@@ -108,6 +114,7 @@ class AppDrawer extends StatelessWidget {
                           context,
                           destination: destination,
                           currentDestination: currentPage,
+                          marketEnabled: marketEnabled,
                         ),
                       );
                     },

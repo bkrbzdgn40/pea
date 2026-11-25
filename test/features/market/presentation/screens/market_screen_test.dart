@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pose_estimation_app/app/navigation/market_feature_flag.dart';
 import 'package:pose_estimation_app/features/market/application/repositories/market_catalog_repository.dart';
 import 'package:pose_estimation_app/features/market/domain/models/market_category.dart';
 import 'package:pose_estimation_app/features/market/domain/models/market_product.dart';
@@ -272,6 +273,7 @@ Future<void> _pumpMarketCatalog(
     locale: const Locale('tr'),
     configuration: configuration,
     overrides: [
+      marketEnabledProvider.overrideWithValue(true),
       marketCatalogRepositoryProvider.overrideWithValue(
         const _ImmediateMarketCatalogRepository(),
       ),
