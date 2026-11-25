@@ -288,15 +288,6 @@ class GoalsState {
   List<WorkoutGoal> get pausedGoals => goals
       .where((goal) => goal.status == WorkoutGoalStatus.paused)
       .toList(growable: false);
-
-  String get sourceMessage {
-    return switch (source) {
-      GoalsDataSource.real => 'Kullanıcı hedefleri',
-      GoalsDataSource.noUser => 'Kullanıcı oturumu bulunamadı',
-      GoalsDataSource.empty => 'Henüz hedef seçilmedi',
-      GoalsDataSource.error => 'Hedef verisi alınamadı',
-    };
-  }
 }
 
 enum GoalsDataSource { real, noUser, empty, error }

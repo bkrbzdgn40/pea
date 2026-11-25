@@ -47,16 +47,6 @@ class HomeDashboardData {
   }
 
   bool get hasRealData => source == HomeDashboardSource.real;
-
-  String get sourceMessage {
-    return switch (source) {
-      HomeDashboardSource.loading => 'Oturum verisi yükleniyor',
-      HomeDashboardSource.real => 'Gerçek oturum verisi',
-      HomeDashboardSource.noUser => 'Kullanıcı oturumu bulunamadı',
-      HomeDashboardSource.empty => 'Henüz oturum yok',
-      HomeDashboardSource.error => 'Oturum verisi alınamadı',
-    };
-  }
 }
 
 class ScoreTrendPoint {

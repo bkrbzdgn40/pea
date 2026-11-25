@@ -184,15 +184,6 @@ class AchievementsState {
   }
 
   int get medalCount => rewards.whereType<ChallengeMedalReward>().length;
-
-  String get sourceMessage {
-    return switch (source) {
-      AchievementsDataSource.real => 'Gerçek ödül verisi',
-      AchievementsDataSource.noUser => 'Kullanıcı oturumu bulunamadı',
-      AchievementsDataSource.empty => 'Henüz ödül yok',
-      AchievementsDataSource.error => 'Ödül verisi alınamadı',
-    };
-  }
 }
 
 enum AchievementsDataSource { real, noUser, empty, error }

@@ -104,6 +104,60 @@ void main() {
   });
 
   test(
+    'keeps averageScore goal currentValue null when only unscored sessions exist',
+    () async {
+      final now = DateTime.utc(2026, 8, 5, 12);
+      final repository = _MemoryGoalRepository(
+        goals: [
+          UserWorkoutGoal(
+            id: 'averageScore',
+            ownerId: 'user-1',
+            type: WorkoutGoalType.averageScore,
+            period: WorkoutGoalPeriod.allTime,
+            targetValue: 85,
+            status: WorkoutGoalStatus.active,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('user-1'),
+          workoutGoalRepositoryProvider.overrideWithValue(repository),
+          userSessionsSnapshotProvider.overrideWith(
+            (ref) async => UserSessionsSnapshot(
+              sessions: [
+                buildWorkoutSession(
+                  id: 'hold-only',
+                  startedAt: now,
+                  analysisKind: 'hold',
+                  exerciseType: 'plank',
+                  totalReps: 0,
+                  averageScore: null,
+                  bestScore: null,
+                  worstScore: null,
+                  preparationOutcome: PreparationOutcome.passed,
+                  measurementQuality: SessionMeasurementQuality.high,
+                  averageMeasurementConfidence: 0.94,
+                  measurementSampleCount: 10,
+                ),
+              ],
+              source: UserSessionsSnapshotSource.real,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final state = await container.read(goalsProvider.future);
+
+      expect(state.activeGoal?.currentValue, isNull);
+      expect(state.activeGoal?.isCompleted, isFalse);
+    },
+  );
+
+  test(
     'activating a goal pauses the previous goal and refreshes state',
     () async {
       final now = DateTime.utc(2026, 8, 5, 12);

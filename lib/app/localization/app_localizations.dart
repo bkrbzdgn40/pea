@@ -2528,6 +2528,8 @@ class AppLocalizations {
   );
   String repetitionProgress(int current, int target) =>
       pick(tr: '$current / $target tekrar', en: '$current / $target reps');
+  String openEndedRepetitionProgress(int current) =>
+      pick(tr: '$current tekrar', en: '$current reps');
   String get finalSetCompleted =>
       pick(tr: 'Son set tamamlandı.', en: 'Final set completed.');
   String get setCompletedContinue => pick(
