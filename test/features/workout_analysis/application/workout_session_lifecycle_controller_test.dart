@@ -50,7 +50,7 @@ void main() {
       expect(snapshot.lastObservedRepCount, 0);
       expect(snapshot.repScoreSum, 0);
       expect(snapshot.scoredRepCount, 0);
-      expect(snapshot.bestScore, 0);
+      expect(snapshot.bestScore, isNull);
       expect(snapshot.formWarningCount, 0);
       expect(snapshot.previousFormBad, isFalse);
       expect(snapshot.totalHoldSeconds, 0);

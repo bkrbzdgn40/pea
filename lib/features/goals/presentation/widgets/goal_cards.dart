@@ -28,9 +28,12 @@ class ActiveGoalCard extends StatelessWidget {
     final localizations = AppLocalizations.of(context);
     final colors = context.semanticColors;
     final unit = localizations.userGoalUnit(goal.typeId, fallback: goal.unit);
-    final remaining = (goal.targetValue - goal.currentValue)
-        .clamp(0, double.infinity)
-        .toDouble();
+    final currentValue = goal.currentValue;
+    final remaining = currentValue == null
+        ? null
+        : (goal.targetValue - currentValue)
+              .clamp(0, double.infinity)
+              .toDouble();
 
     return Container(
       key: const ValueKey<String>('active-goal-card'),
@@ -117,7 +120,7 @@ class ActiveGoalCard extends StatelessWidget {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: _formatValue(goal.currentValue),
+                            text: _formatValue(currentValue),
                             style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
                                   color: colors.foreground,
@@ -135,7 +138,7 @@ class ActiveGoalCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (goal.progressAvailable)
+                    if (goal.progressAvailable && remaining != null)
                       Text(
                         goal.isCompleted
                             ? localizations.goalCompleted
@@ -479,7 +482,10 @@ IconData _goalIcon(WorkoutGoalType type) {
   };
 }
 
-String _formatValue(double value) {
+String _formatValue(double? value) {
+  if (value == null || !value.isFinite) {
+    return '—';
+  }
   if (value == value.roundToDouble()) {
     return value.toInt().toString();
   }

@@ -120,7 +120,11 @@ class WorkoutSessionFirestoreMapper {
     return reps.where((rep) => rep.isValidatedAsInvalid).length;
   }
 
-  double _resolveWorstScore(WorkoutSession session) {
+  double? _resolveWorstScore(WorkoutSession session) {
+    if (session.isHoldSession) {
+      return null;
+    }
+
     final scoredReps = session.reps
         ?.where((rep) => !rep.isValidatedAsInvalid)
         .map((rep) => rep.score)

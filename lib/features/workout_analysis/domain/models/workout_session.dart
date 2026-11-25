@@ -12,9 +12,9 @@ class WorkoutSession {
     required this.endedAt,
     required this.durationSec,
     required this.totalReps,
-    required this.averageScore,
-    required this.bestScore,
-    this.worstScore = 0.0,
+    this.averageScore,
+    this.bestScore,
+    this.worstScore,
     this.validReps = 0,
     this.lowConfidenceReps = 0,
     this.invalidReps = 0,
@@ -66,9 +66,9 @@ class WorkoutSession {
   final DateTime endedAt;
   final int durationSec;
   final int totalReps;
-  final double averageScore;
-  final double bestScore;
-  final double worstScore;
+  final double? averageScore;
+  final double? bestScore;
+  final double? worstScore;
   final int validReps;
   final int lowConfidenceReps;
   final int invalidReps;
@@ -201,18 +201,32 @@ class WorkoutSession {
   }
 
   factory WorkoutSession.fromMap(Map<String, Object?> map) {
+    final analysisKind = _readStringOrDefault(map, 'analysisKind', 'rangeRep');
+    final isHoldSession = analysisKind == 'hold';
     return WorkoutSession(
       id: _readString(map, 'id'),
       ownerId: _readString(map, 'ownerId'),
       exerciseType: _readString(map, 'exerciseType'),
-      analysisKind: _readStringOrDefault(map, 'analysisKind', 'rangeRep'),
+      analysisKind: analysisKind,
       startedAt: _readDateTime(map, 'startedAt'),
       endedAt: _readDateTime(map, 'endedAt'),
       durationSec: _readIntWithFallback(map, 'durationSec', 'durationSeconds'),
       totalReps: _readInt(map, 'totalReps'),
-      averageScore: _readDouble(map, 'averageScore'),
-      bestScore: _readDouble(map, 'bestScore'),
-      worstScore: _readDoubleOrDefault(map, 'worstScore', 0),
+      averageScore: _readSessionScore(
+        map,
+        'averageScore',
+        isHoldSession: isHoldSession,
+      ),
+      bestScore: _readSessionScore(
+        map,
+        'bestScore',
+        isHoldSession: isHoldSession,
+      ),
+      worstScore: _readSessionScore(
+        map,
+        'worstScore',
+        isHoldSession: isHoldSession,
+      ),
       validReps: _readIntOrDefault(map, 'validReps', 0),
       lowConfidenceReps: _readIntOrDefault(map, 'lowConfidenceReps', 0),
       invalidReps: _readIntOrDefault(map, 'invalidReps', 0),
@@ -335,13 +349,19 @@ int _readIntWithFallbackOrDefault(
   throw FormatException('Expected number for "$key".');
 }
 
-double _readDouble(Map<String, Object?> map, String key) {
-  final value = map[key];
-  if (value is num) {
-    return value.toDouble();
+double? _readSessionScore(
+  Map<String, Object?> map,
+  String key, {
+  required bool isHoldSession,
+}) {
+  final value = _readNullableDouble(map, key);
+  if (value == null) {
+    return null;
   }
-
-  throw FormatException('Expected number for "$key".');
+  if (isHoldSession && value == 0) {
+    return null;
+  }
+  return value;
 }
 
 double _readDoubleOrDefault(

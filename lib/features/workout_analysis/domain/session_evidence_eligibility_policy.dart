@@ -44,7 +44,10 @@ class SessionEvidenceEligibilityPolicy {
   }
 
   bool _hasRangeRepScore(WorkoutSession session) {
-    return session.analysisKind == 'rangeRep' && session.averageScore > 0;
+    final averageScore = session.averageScore;
+    return session.analysisKind == 'rangeRep' &&
+        averageScore != null &&
+        averageScore > 0;
   }
 
   bool _hasTrustedOrLegacyEvidence(WorkoutSession session) {

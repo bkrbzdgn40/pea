@@ -17,9 +17,9 @@ class HomeDashboardData {
   });
 
   final int totalAnalyses;
-  final int averageScore;
+  final int? averageScore;
   final int thisWeekCount;
-  final int bestScore;
+  final int? bestScore;
   final List<ScoreTrendPoint> scoreTrend;
   final List<ExerciseDistributionItem> exerciseDistribution;
   final HomeDashboardSource source;
@@ -30,9 +30,9 @@ class HomeDashboardData {
   }) {
     return HomeDashboardData(
       totalAnalyses: 0,
-      averageScore: 0,
+      averageScore: null,
       thisWeekCount: 0,
-      bestScore: 0,
+      bestScore: null,
       scoreTrend: const <ScoreTrendPoint>[],
       exerciseDistribution: const <ExerciseDistributionItem>[],
       source: source,

@@ -38,9 +38,9 @@ HomeDashboardData _buildDashboardData(
 
   return HomeDashboardData(
     totalAnalyses: statistics.snapshotSessionCount,
-    averageScore: statistics.averageScore.round(),
+    averageScore: statistics.averageScore?.round(),
     thisWeekCount: statistics.currentWeekAnalysisCount,
-    bestScore: statistics.bestScore.round(),
+    bestScore: statistics.bestScore?.round(),
     scoreTrend: _buildScoreTrend(
       statistics.latestScoreSamples(),
       localizations,

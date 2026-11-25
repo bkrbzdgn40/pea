@@ -127,7 +127,7 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
                   type: definition.type,
                   statistics: statistics,
                 )
-              : 0.0;
+              : null;
           return WorkoutGoal(
             id: definition.id,
             title: '',
@@ -136,7 +136,9 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
             unit: '',
             description: '',
             isCompleted:
-                progressAvailable && currentValue >= definition.targetValue,
+                progressAvailable &&
+                currentValue != null &&
+                currentValue >= definition.targetValue,
             type: definition.type,
             status: definition.status,
             progressAvailable: progressAvailable,

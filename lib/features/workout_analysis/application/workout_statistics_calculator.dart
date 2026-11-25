@@ -20,13 +20,18 @@ class WorkoutStatisticsCalculator {
             .toList(growable: false)
           ..sort((left, right) => left.startedAt.compareTo(right.startedAt));
     final aggregateScoreSessions = sessions
-        .where(_evidencePolicy.contributesToScoreAggregates)
+        .where(
+          (session) =>
+              _evidencePolicy.contributesToScoreAggregates(session) &&
+              session.averageScore != null,
+        )
         .toList(growable: false);
-    final chronologicalScoreSamples = trendSessions
-        .map(
-          (session) => WorkoutScoreSample(
+    final chronologicalScoreSamples = <WorkoutScoreSample>[
+      for (final session in trendSessions)
+        if (session.averageScore case final score?)
+          WorkoutScoreSample(
             startedAt: session.startedAt,
-            score: session.averageScore,
+            score: score,
             preparationOutcome: session.preparationOutcome,
             measurementQuality: session.measurementQuality,
             averageMeasurementConfidence: session.averageMeasurementConfidence,
@@ -34,17 +39,22 @@ class WorkoutStatisticsCalculator {
             contributesToScoreAggregates: _evidencePolicy
                 .contributesToScoreAggregates(session),
           ),
-        )
-        .toList(growable: false);
+    ];
     final currentWeekSessions = _currentWeekSessions(sessions);
     final totalEligibleAverageScore = aggregateScoreSessions.fold<double>(
       0,
-      (total, session) => total + session.averageScore,
+      (total, session) => total + (session.averageScore ?? 0),
     );
-    final bestScore = aggregateScoreSessions.fold<double>(
-      0,
-      (best, session) => session.bestScore > best ? session.bestScore : best,
-    );
+    double? bestScore;
+    for (final session in aggregateScoreSessions) {
+      final candidate = session.bestScore;
+      if (candidate == null) {
+        continue;
+      }
+      if (bestScore == null || candidate > bestScore) {
+        bestScore = candidate;
+      }
+    }
     final exerciseSessionCounts = <String, int>{};
 
     for (final session in sessions) {
@@ -65,9 +75,11 @@ class WorkoutStatisticsCalculator {
       currentWeekRepCount: currentWeekSessions
           .where(_evidencePolicy.contributesToRepetitionVolume)
           .fold<int>(0, (total, session) => total + session.totalReps),
-      chronologicalScoreSamples: chronologicalScoreSamples,
+      chronologicalScoreSamples: List<WorkoutScoreSample>.unmodifiable(
+        chronologicalScoreSamples,
+      ),
       averageScore: aggregateScoreSessions.isEmpty
-          ? 0
+          ? null
           : totalEligibleAverageScore / aggregateScoreSessions.length,
       bestScore: bestScore,
       exerciseSessionCounts: exerciseSessionCounts,

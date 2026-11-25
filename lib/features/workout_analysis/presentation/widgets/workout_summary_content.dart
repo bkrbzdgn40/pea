@@ -879,11 +879,13 @@ String _summaryNextFocus(
     localizations,
     report,
   );
+  final averageScore = session.averageScore;
   final useStableFallback =
       !report.hasRepDetails &&
       !session.isHoldSession &&
       session.formWarningCount == 0 &&
-      session.averageScore >= 75;
+      averageScore != null &&
+      averageScore >= 75;
 
   if (recommendations.isEmpty || useStableFallback) {
     return localizations.summaryMaintainControl;

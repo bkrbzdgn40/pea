@@ -40,7 +40,7 @@ class WorkoutSessionLifecycleStateSnapshot {
   final int lastObservedRepCount;
   final double repScoreSum;
   final int scoredRepCount;
-  final double bestScore;
+  final double? bestScore;
   final int formWarningCount;
   final bool previousFormBad;
   final double totalHoldSeconds;
@@ -153,7 +153,7 @@ class WorkoutSessionLifecycleController
   int _invalidOutcomeCount = 0;
   double _repScoreSum = 0.0;
   int _scoredRepCount = 0;
-  double _bestScore = 0.0;
+  double? _bestScore;
   int _formWarningCount = 0;
   bool _previousFormBad = false;
   final List<WorkoutRep> _completedWorkoutReps = <WorkoutRep>[];
@@ -211,7 +211,7 @@ class WorkoutSessionLifecycleController
     _invalidOutcomeCount = 0;
     _repScoreSum = 0.0;
     _scoredRepCount = 0;
-    _bestScore = 0.0;
+    _bestScore = null;
     _formWarningCount = 0;
     _previousFormBad = false;
     _holdSessionCollector.reset();
@@ -249,7 +249,7 @@ class WorkoutSessionLifecycleController
         _repScoreSum += collectedScore;
         _scoredRepCount += 1;
 
-        if (collectedScore > _bestScore) {
+        if (_bestScore == null || collectedScore > _bestScore!) {
           _bestScore = collectedScore;
         }
       }
@@ -670,8 +670,8 @@ class WorkoutSessionLifecycleController
       averageScore: isHoldAnalysis
           ? 0
           : (_scoredRepCount == 0 ? 0 : _repScoreSum / _scoredRepCount),
-      bestScore: isHoldAnalysis ? 0 : _bestScore,
-      worstScore: isHoldAnalysis ? 0 : _worstRepScore(),
+      bestScore: isHoldAnalysis ? 0 : (_bestScore ?? 0),
+      worstScore: isHoldAnalysis ? 0 : (_worstRepScore() ?? 0),
       validReps: isHoldAnalysis ? 0 : _validOutcomeCount,
       lowConfidenceReps: isHoldAnalysis ? 0 : _lowConfidenceOutcomeCount,
       invalidReps: isHoldAnalysis ? 0 : _invalidOutcomeCount,
@@ -696,13 +696,13 @@ class WorkoutSessionLifecycleController
     return status == 'low confidence' ? 'lowConfidence' : status;
   }
 
-  double _worstRepScore() {
+  double? _worstRepScore() {
     final scoredReps = _completedWorkoutReps
         .map((rep) => rep.score)
         .whereType<double>()
         .toList(growable: false);
     if (scoredReps.isEmpty) {
-      return 0.0;
+      return null;
     }
 
     return scoredReps.reduce((value, next) => value < next ? value : next);
