@@ -1,6 +1,12 @@
+// ignore_for_file: depend_on_referenced_packages
+
+import 'package:camera/camera.dart';
+import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/feedback_delivery_controller.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/camera_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,4 +120,203 @@ void main() {
       'Camera measurement completed.',
     );
   });
+
+  test('WorkoutSettings equality and hashCode account for every field', () {
+    WorkoutSettings buildExplicit({
+      required AppLanguage language,
+      required WorkoutCameraPreference cameraPreference,
+      required WorkoutCameraQuality cameraQuality,
+      required bool voiceCoachEnabled,
+      required FeedbackFrequency feedbackFrequency,
+    }) {
+      return WorkoutSettings(
+        language: language,
+        cameraPreference: cameraPreference,
+        cameraQuality: cameraQuality,
+        voiceCoachEnabled: voiceCoachEnabled,
+        feedbackFrequency: feedbackFrequency,
+      );
+    }
+
+    final baseline = buildExplicit(
+      language: AppLanguage.turkish,
+      cameraPreference: WorkoutCameraPreference.front,
+      cameraQuality: WorkoutCameraQuality.low,
+      voiceCoachEnabled: true,
+      feedbackFrequency: FeedbackFrequency.normal,
+    );
+    final identicalCopy = buildExplicit(
+      language: AppLanguage.turkish,
+      cameraPreference: WorkoutCameraPreference.front,
+      cameraQuality: WorkoutCameraQuality.low,
+      voiceCoachEnabled: true,
+      feedbackFrequency: FeedbackFrequency.normal,
+    );
+
+    expect(identicalCopy, equals(baseline));
+    expect(identicalCopy.hashCode, equals(baseline.hashCode));
+
+    final singleFieldMutations = <String, WorkoutSettings>{
+      'language': baseline.copyWith(language: AppLanguage.english),
+      'cameraPreference': baseline.copyWith(
+        cameraPreference: WorkoutCameraPreference.back,
+      ),
+      'cameraQuality': baseline.copyWith(
+        cameraQuality: WorkoutCameraQuality.high,
+      ),
+      'voiceCoachEnabled': baseline.copyWith(voiceCoachEnabled: false),
+      'feedbackFrequency': baseline.copyWith(
+        feedbackFrequency: FeedbackFrequency.reduced,
+      ),
+    };
+
+    for (final entry in singleFieldMutations.entries) {
+      expect(
+        entry.value,
+        isNot(equals(baseline)),
+        reason: 'Changing ${entry.key} must break WorkoutSettings equality.',
+      );
+    }
+  });
+
+  test(
+    'cameraProvider does not rebuild when unrelated settings change via selectAsync',
+    () async {
+      const permissionChannel = MethodChannel(
+        'flutter.baseflow.com/permissions/methods',
+      );
+      final originalCameraPlatform = CameraPlatform.instance;
+      final fakeCameraPlatform = _FakeCameraPlatform();
+      CameraPlatform.instance = fakeCameraPlatform;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(permissionChannel, (call) async {
+            if (call.method == 'checkPermissionStatus') {
+              return 1; // PermissionStatus.granted
+            }
+            if (call.method == 'checkServiceStatus') {
+              return 1;
+            }
+            return 0;
+          });
+
+      final container = ProviderContainer();
+      addTearDown(() async {
+        container.dispose();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(permissionChannel, null);
+        CameraPlatform.instance = originalCameraPlatform;
+      });
+
+      final cameraBuilds = <AsyncValue<CameraController>>[];
+      final subscription = container.listen<AsyncValue<CameraController>>(
+        cameraProvider,
+        (_, next) => cameraBuilds.add(next),
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+
+      final initialController = await container.read(cameraProvider.future);
+      expect(fakeCameraPlatform.createCallCount, 1);
+
+      final settingsController = container.read(
+        settingsControllerProvider.notifier,
+      );
+      await settingsController.setLanguage(AppLanguage.english);
+      await settingsController.setVoiceCoachEnabled(false);
+      await settingsController.setFeedbackFrequency(FeedbackFrequency.frequent);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(fakeCameraPlatform.createCallCount, 1);
+      expect(
+        container.read(cameraProvider).requireValue,
+        same(initialController),
+      );
+
+      // Camera preference and quality changes DO trigger camera rebuilds.
+      await settingsController.setCameraPreference(
+        WorkoutCameraPreference.back,
+      );
+      final backController = await container.read(cameraProvider.future);
+      expect(fakeCameraPlatform.createCallCount, 2);
+      expect(backController, isNot(same(initialController)));
+      expect(
+        backController.description.lensDirection,
+        CameraLensDirection.back,
+      );
+
+      await settingsController.setCameraQuality(WorkoutCameraQuality.high);
+      final highQualityController = await container.read(cameraProvider.future);
+      expect(fakeCameraPlatform.createCallCount, 3);
+      expect(highQualityController, isNot(same(backController)));
+      expect(highQualityController.resolutionPreset, ResolutionPreset.high);
+    },
+  );
+}
+
+class _FakeCameraPlatform extends CameraPlatform {
+  int createCallCount = 0;
+
+  @override
+  Future<List<CameraDescription>> availableCameras() async {
+    return const <CameraDescription>[
+      CameraDescription(
+        name: 'front-cam',
+        lensDirection: CameraLensDirection.front,
+        sensorOrientation: 270,
+      ),
+      CameraDescription(
+        name: 'back-cam',
+        lensDirection: CameraLensDirection.back,
+        sensorOrientation: 90,
+      ),
+    ];
+  }
+
+  @override
+  Future<int> createCamera(
+    CameraDescription cameraDescription,
+    ResolutionPreset? resolutionPreset, {
+    bool enableAudio = false,
+  }) async {
+    createCallCount += 1;
+    return createCallCount;
+  }
+
+  @override
+  Future<int> createCameraWithSettings(
+    CameraDescription cameraDescription,
+    MediaSettings mediaSettings,
+  ) async {
+    createCallCount += 1;
+    return createCallCount;
+  }
+
+  @override
+  Future<void> initializeCamera(
+    int cameraId, {
+    ImageFormatGroup imageFormatGroup = ImageFormatGroup.unknown,
+  }) async {}
+
+  @override
+  Stream<CameraInitializedEvent> onCameraInitialized(int cameraId) {
+    return Stream<CameraInitializedEvent>.value(
+      CameraInitializedEvent(
+        cameraId,
+        640,
+        480,
+        ExposureMode.auto,
+        true,
+        FocusMode.auto,
+        true,
+      ),
+    );
+  }
+
+  @override
+  Stream<DeviceOrientationChangedEvent> onDeviceOrientationChanged() {
+    return const Stream<DeviceOrientationChangedEvent>.empty();
+  }
+
+  @override
+  Future<void> dispose(int cameraId) async {}
 }

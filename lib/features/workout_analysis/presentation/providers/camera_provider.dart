@@ -18,7 +18,14 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
 
   CameraController? controller;
   try {
-    final settings = await ref.watch(settingsControllerProvider.future);
+    final cameraSettings = await ref.watch(
+      settingsControllerProvider.selectAsync(
+        (settings) => (
+          cameraPreference: settings.cameraPreference,
+          cameraQuality: settings.cameraQuality,
+        ),
+      ),
+    );
     final cameras = await availableCameras();
 
     if (cameras.isEmpty) {
@@ -31,13 +38,13 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
     final selectedCamera = cameras.firstWhere(
       (camera) =>
           camera.lensDirection ==
-          _cameraLensDirection(settings.cameraPreference),
+          _cameraLensDirection(cameraSettings.cameraPreference),
       orElse: () => cameras.first,
     );
 
     final initializedController = CameraController(
       selectedCamera,
-      _resolutionPreset(settings.cameraQuality),
+      _resolutionPreset(cameraSettings.cameraQuality),
       enableAudio: false,
       imageFormatGroup: _cameraImageFormatGroup,
     );

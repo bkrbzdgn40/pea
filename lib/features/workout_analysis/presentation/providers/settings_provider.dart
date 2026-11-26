@@ -27,6 +27,7 @@ enum WorkoutCameraPreference { front, back }
 
 enum WorkoutCameraQuality { low, medium, high }
 
+@immutable
 class WorkoutSettings {
   const WorkoutSettings({
     this.language = AppLanguage.turkish,
@@ -57,6 +58,27 @@ class WorkoutSettings {
       feedbackFrequency: feedbackFrequency ?? this.feedbackFrequency,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is WorkoutSettings &&
+            runtimeType == other.runtimeType &&
+            language == other.language &&
+            cameraPreference == other.cameraPreference &&
+            cameraQuality == other.cameraQuality &&
+            voiceCoachEnabled == other.voiceCoachEnabled &&
+            feedbackFrequency == other.feedbackFrequency;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    language,
+    cameraPreference,
+    cameraQuality,
+    voiceCoachEnabled,
+    feedbackFrequency,
+  );
 }
 
 final runtimeWorkoutSettingsProvider = StateProvider<WorkoutSettings>(

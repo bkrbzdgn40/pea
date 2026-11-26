@@ -521,7 +521,11 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
       );
     }
 
-    final settings = ref.watch(runtimeWorkoutSettingsProvider);
+    final voiceCoachEnabled = ref.watch(
+      runtimeWorkoutSettingsProvider.select(
+        (settings) => settings.voiceCoachEnabled,
+      ),
+    );
     final configState = ref.watch(exerciseConfigProvider);
     final cameraState = ref.watch(cameraProvider);
     final definition = const ExerciseCatalog().definitionFor(activeExercise);
@@ -647,7 +651,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
           startPoseTitle: setupViewData.startPoseGuideTitle,
           startPoseHint: setupViewData.startPoseGuideHint,
           instructions: setupViewData.orderedInstructions,
-          voiceCoachEnabled: settings.voiceCoachEnabled,
+          voiceCoachEnabled: voiceCoachEnabled,
         ),
       );
     }
