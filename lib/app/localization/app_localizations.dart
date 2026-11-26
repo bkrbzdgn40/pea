@@ -1843,6 +1843,12 @@ class AppLocalizations {
     tr: 'Kamera başlatılamadı. Tekrar dene; sorun sürerse uygulamayı veya telefonu yeniden başlat.',
     en: 'The camera could not be started. Try again; if the problem continues, restart the app or device.',
   );
+  String get cameraLensFallbackMessage => pick(
+    tr: 'İstenen kamera yok, diğer kamera kullanılıyor.',
+    en: 'Requested camera is unavailable; using the other camera.',
+  );
+  String get cameraNotFoundMessage =>
+      pick(tr: 'Kamera bulunamadı.', en: 'No camera was found on this device.');
   String get viewResult => pick(tr: 'Sonucu Gör', en: 'View Result');
   String validSamples(int count) =>
       pick(tr: 'Geçerli örnek: $count', en: 'Valid samples: $count');
