@@ -44,14 +44,17 @@ class FramePosePipelineResult {
     this.selectedPose,
     this.selectedAssessment,
     this.didBecomeStableTracking = false,
+    this.conversionFailure,
     this.timings,
   });
 
   const FramePosePipelineResult.converterDrop({
+    InputImageConversionFailure? conversionFailure,
     FramePosePipelineTimings? timings,
   }) : this._(
          kind: FramePosePipelineResultKind.converterDrop,
          poseCount: null,
+         conversionFailure: conversionFailure,
          timings: timings,
        );
 
@@ -106,6 +109,7 @@ class FramePosePipelineResult {
   final Pose? selectedPose;
   final PoseQualityAssessment? selectedAssessment;
   final bool didBecomeStableTracking;
+  final InputImageConversionFailure? conversionFailure;
   final FramePosePipelineTimings? timings;
 
   bool get ranPoseDetection => poseCount != null;
@@ -128,7 +132,10 @@ class FramePosePipelineResult {
   FramePosePipelineResult withTimings(FramePosePipelineTimings timings) {
     return switch (kind) {
       FramePosePipelineResultKind.converterDrop =>
-        FramePosePipelineResult.converterDrop(timings: timings),
+        FramePosePipelineResult.converterDrop(
+          conversionFailure: conversionFailure,
+          timings: timings,
+        ),
       FramePosePipelineResultKind.noPose => FramePosePipelineResult.noPose(
         poseCount: poseCount!,
         timings: timings,
@@ -207,26 +214,29 @@ class WorkoutFramePosePipeline {
     required PoseQualityAssessor assessPose,
   }) async {
     if (!collectStageTimings) {
-      final inputImage = _inputImageConverter.convert(
+      final conversionResult = _inputImageConverter.convert(
         image,
         sensorOrientation: sensorOrientation,
         deviceOrientation: deviceOrientation,
         lensDirection: lensDirection,
       );
-      if (inputImage == null) {
-        return const FramePosePipelineResult.converterDrop();
+      switch (conversionResult) {
+        case InputImageConversionSuccess(:final inputImage):
+          return processInputImage(
+            inputImage: inputImage,
+            detector: detector,
+            assessPose: assessPose,
+          );
+        case final InputImageConversionFailure failure:
+          return FramePosePipelineResult.converterDrop(
+            conversionFailure: failure,
+          );
       }
-
-      return processInputImage(
-        inputImage: inputImage,
-        detector: detector,
-        assessPose: assessPose,
-      );
     }
 
     final totalStopwatch = Stopwatch()..start();
     final conversionStopwatch = Stopwatch()..start();
-    final inputImage = _inputImageConverter.convert(
+    final conversionResult = _inputImageConverter.convert(
       image,
       sensorOrientation: sensorOrientation,
       deviceOrientation: deviceOrientation,
@@ -234,23 +244,25 @@ class WorkoutFramePosePipeline {
     );
     conversionStopwatch.stop();
 
-    if (inputImage == null) {
-      totalStopwatch.stop();
-      return FramePosePipelineResult.converterDrop(
-        timings: FramePosePipelineTimings(
+    switch (conversionResult) {
+      case InputImageConversionSuccess(:final inputImage):
+        return _processInputImageProfiled(
+          inputImage: inputImage,
+          detector: detector,
+          assessPose: assessPose,
           conversionDuration: conversionStopwatch.elapsed,
-          totalDuration: totalStopwatch.elapsed,
-        ),
-      );
+          totalStopwatch: totalStopwatch,
+        );
+      case final InputImageConversionFailure failure:
+        totalStopwatch.stop();
+        return FramePosePipelineResult.converterDrop(
+          conversionFailure: failure,
+          timings: FramePosePipelineTimings(
+            conversionDuration: conversionStopwatch.elapsed,
+            totalDuration: totalStopwatch.elapsed,
+          ),
+        );
     }
-
-    return _processInputImageProfiled(
-      inputImage: inputImage,
-      detector: detector,
-      assessPose: assessPose,
-      conversionDuration: conversionStopwatch.elapsed,
-      totalStopwatch: totalStopwatch,
-    );
   }
 
   Future<FramePosePipelineResult> processInputImage({

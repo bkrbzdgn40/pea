@@ -1780,6 +1780,14 @@ class AppLocalizations {
     tr: 'Analiz art arda hata verdi. Yanlış yönlendirmeyi önlemek için değerlendirme durduruldu.',
     en: 'Analysis failed repeatedly. Evaluation was stopped to prevent unreliable guidance.',
   );
+  String get analysisUnsupportedCameraFormatTitle => pick(
+    tr: 'Kamera formatı desteklenmiyor',
+    en: 'Camera format not supported',
+  );
+  String get analysisUnsupportedCameraFormatMessage => pick(
+    tr: 'Bu cihazın kamera görüntü formatı canlı analiz için desteklenmiyor. Ayarlardan diğer kamerayı veya farklı bir kalite seçeneğini deneyebilirsin.',
+    en: 'This device’s camera image format is not supported for live analysis. Try switching cameras or changing camera quality in settings.',
+  );
 
   // Assessment surfaces
   String get assessmentMode =>

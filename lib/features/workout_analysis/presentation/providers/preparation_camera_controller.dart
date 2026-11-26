@@ -143,18 +143,19 @@ class PreparationCameraController
     }
 
     try {
-      final inputImage = _inputImageConverter.convert(
+      final conversionResult = _inputImageConverter.convert(
         image,
         sensorOrientation: sensorOrientation,
         deviceOrientation: deviceOrientation,
         lensDirection: lensDirection,
       );
-      if (inputImage == null) {
-        clear();
-        return;
+      switch (conversionResult) {
+        case InputImageConversionSuccess(:final inputImage):
+          await _processInputImage(inputImage);
+        case InputImageConversionFailure():
+          clear();
+          return;
       }
-
-      await _processInputImage(inputImage);
     } catch (_) {
       clear();
     } finally {

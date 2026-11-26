@@ -1,10 +1,18 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import 'package:pose_estimation_app/app/localization/app_localizations.dart';
+import 'package:pose_estimation_app/core/telemetry/non_fatal_reporter_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/feedback_delivery_controller.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_analysis_failure_policy.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/workout_frame_processor.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/workout_state.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
@@ -15,7 +23,9 @@ import 'package:pose_estimation_app/features/workout_analysis/presentation/provi
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/pose_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/workout_analysis_health_controller.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/workout_controller.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/widgets/live_analysis/workout_analysis_failure_overlay.dart';
 
+import '../../../../support/fake_non_fatal_reporter.dart';
 import '../../../../support/workout_analysis_test_support.dart';
 
 void main() {
@@ -187,6 +197,242 @@ void main() {
     );
     pending.complete(const <Pose>[]);
   });
+
+  testWidgets(
+    '3-plane YUV frames trigger unsupportedImageFormat overlay within 2s fake clock and rate-limit NonFatalReporter',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        final detector = _ControlledPoseDetector();
+        final clock = TestFakeClock();
+        final reporter = FakeNonFatalReporter();
+        final startTime = clock.now();
+        final harness = _buildHarness(
+          detector: detector,
+          clock: clock,
+          nonFatalReporter: reporter,
+        );
+
+        final threePlaneYuv = _fakeThreePlaneYuvImage();
+        for (var i = 0; i < 10; i++) {
+          clock.advance(const Duration(milliseconds: 200));
+          await harness.controller.processCameraImage(
+            threePlaneYuv,
+            90,
+            cameraLensDirection: CameraLensDirection.back,
+            deviceOrientation: DeviceOrientation.portraitUp,
+          );
+        }
+
+        final elapsed = clock.now().difference(startTime);
+        expect(elapsed, const Duration(seconds: 2));
+
+        final health = harness.container.read(
+          workoutAnalysisHealthControllerProvider,
+        );
+        expect(health.isBlocked, isTrue);
+        expect(
+          health.failureKind,
+          WorkoutAnalysisFailureKind.unsupportedImageFormat,
+        );
+        expect(detector.processCallCount, 0);
+
+        // Rate-limited per session: 10 frames produce only 1 format warning + 1 block event.
+        expect(reporter.codes, <String>[
+          'input_image_unsupported_format',
+          'analysis_blocked_unsupported_format',
+        ]);
+        for (final record in reporter.records) {
+          expect(record.event.metadata.values.whereType<Uint8List>(), isEmpty);
+        }
+        final formatMeta = reporter.records.first.event.metadata;
+        expect(formatMeta['reason'], 'multiPlaneYuv');
+        expect(formatMeta['plane_count'], 3);
+        expect(formatMeta['raw_format_code'], 35);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: harness.container,
+            child: const MaterialApp(
+              locale: Locale('tr'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(
+                body: Stack(
+                  children: <Widget>[WorkoutAnalysisFailureOverlay()],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Kamera formatı desteklenmiyor'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Bu cihazın kamera görüntü formatı canlı analiz için desteklenmiyor',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('workout-analysis-retry-button')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+        harness.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+
+  test(
+    'sporadic 3-plane YUV drops do not trigger false-positive overlay and preserve healthy NV21 tracking',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final detector = _ControlledPoseDetector();
+      final clock = TestFakeClock();
+      final reporter = FakeNonFatalReporter();
+      final harness = _buildHarness(
+        detector: detector,
+        clock: clock,
+        nonFatalReporter: reporter,
+      );
+      addTearDown(harness.dispose);
+
+      final validNv21 = _fakeValidNv21Image();
+      final threePlaneYuv = _fakeThreePlaneYuvImage();
+      final squatPose = buildSquatPose(angle: 170);
+
+      for (var frame = 0; frame < 15; frame++) {
+        clock.advance(const Duration(milliseconds: 200));
+        if (frame % 5 == 0) {
+          await harness.controller.processCameraImage(
+            threePlaneYuv,
+            90,
+            cameraLensDirection: CameraLensDirection.back,
+            deviceOrientation: DeviceOrientation.portraitUp,
+          );
+        } else {
+          detector.enqueuePoses(<Pose>[squatPose]);
+          await harness.controller.processCameraImage(
+            validNv21,
+            90,
+            cameraLensDirection: CameraLensDirection.back,
+            deviceOrientation: DeviceOrientation.portraitUp,
+          );
+        }
+      }
+
+      final health = harness.container.read(
+        workoutAnalysisHealthControllerProvider,
+      );
+      expect(health.isHealthy, isTrue);
+      expect(health.isBlocked, isFalse);
+      expect(detector.processCallCount, 12);
+      expect(
+        harness.container.read(workoutControllerProvider).landmarks,
+        isNotEmpty,
+      );
+      // Sporadic format drops only report the single rate-limited diagnostic, never a block.
+      expect(reporter.codes, <String>['input_image_unsupported_format']);
+    },
+  );
+
+  test(
+    'happy camera NV21 conversion path runs without non-fatal reports or policy blocks',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final detector = _ControlledPoseDetector();
+      final clock = TestFakeClock();
+      final reporter = FakeNonFatalReporter();
+      final harness = _buildHarness(
+        detector: detector,
+        clock: clock,
+        nonFatalReporter: reporter,
+      );
+      addTearDown(harness.dispose);
+
+      final validNv21 = _fakeValidNv21Image();
+      final pose = buildSquatPose(angle: 170);
+      for (var i = 0; i < 4; i++) {
+        clock.advance(const Duration(milliseconds: 150));
+        detector.enqueuePoses(<Pose>[pose]);
+        await harness.controller.processCameraImage(
+          validNv21,
+          90,
+          cameraLensDirection: CameraLensDirection.back,
+          deviceOrientation: DeviceOrientation.portraitUp,
+        );
+      }
+
+      expect(detector.processCallCount, 4);
+      expect(reporter.records, isEmpty);
+      expect(
+        harness.container
+            .read(workoutAnalysisHealthControllerProvider)
+            .isHealthy,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'unexpected converter exceptions surface via processingException failure policy and reporter',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final detector = _ControlledPoseDetector();
+      final clock = TestFakeClock();
+      final reporter = FakeNonFatalReporter();
+      final harness = _buildHarness(
+        detector: detector,
+        clock: clock,
+        nonFatalReporter: reporter,
+      );
+      addTearDown(harness.dispose);
+
+      final brokenImage = _ThrowingCameraImage(
+        StateError('corrupt native handle'),
+      );
+      for (var i = 0; i < 3; i++) {
+        clock.advance(const Duration(milliseconds: 150));
+        await harness.controller.processCameraImage(
+          brokenImage,
+          90,
+          cameraLensDirection: CameraLensDirection.back,
+          deviceOrientation: DeviceOrientation.portraitUp,
+        );
+      }
+
+      final health = harness.container.read(
+        workoutAnalysisHealthControllerProvider,
+      );
+      expect(health.isBlocked, isTrue);
+      expect(
+        health.failureKind,
+        WorkoutAnalysisFailureKind.processingException,
+      );
+      expect(
+        reporter.codes,
+        containsAll(<String>[
+          'input_image_converter_error',
+          'analysis_processing_exception',
+        ]),
+      );
+    },
+  );
 }
 
 _Harness _buildHarness({
@@ -195,6 +441,7 @@ _Harness _buildHarness({
   ExerciseType exerciseType = ExerciseType.squat,
   Duration poseDetectionTimeout = defaultWorkoutPoseDetectionTimeout,
   FeedbackDeliveryPort? feedbackDelivery,
+  FakeNonFatalReporter? nonFatalReporter,
 }) {
   final container = ProviderContainer(
     overrides: <Override>[
@@ -212,6 +459,8 @@ _Harness _buildHarness({
       feedbackDeliveryProvider.overrideWithValue(
         feedbackDelivery ?? const _NoopFeedbackDelivery(),
       ),
+      if (nonFatalReporter != null)
+        nonFatalReporterProvider.overrideWithValue(nonFatalReporter),
     ],
   );
   final subscription = container.listen<WorkoutState>(
@@ -314,4 +563,96 @@ class _NoopFeedbackDelivery implements FeedbackDeliveryPort {
 
   @override
   Future<void> stop() async {}
+}
+
+CameraImage _fakeValidNv21Image() {
+  return _FakeCameraImage(
+    width: 16,
+    height: 16,
+    format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
+    planes: <Plane>[
+      _FakePlane(bytes: Uint8List(16 * 16 * 3 ~/ 2), bytesPerRow: 16),
+    ],
+  );
+}
+
+CameraImage _fakeThreePlaneYuvImage() {
+  return _FakeCameraImage(
+    width: 16,
+    height: 16,
+    format: _FakeImageFormat(raw: 35, group: ImageFormatGroup.yuv420),
+    planes: <Plane>[
+      _FakePlane(bytes: Uint8List(256), bytesPerRow: 16),
+      _FakePlane(bytes: Uint8List(64), bytesPerRow: 8),
+      _FakePlane(bytes: Uint8List(64), bytesPerRow: 8),
+    ],
+  );
+}
+
+class _FakeCameraImage implements CameraImage {
+  _FakeCameraImage({
+    required this.width,
+    required this.height,
+    required this.format,
+    required this.planes,
+  });
+
+  @override
+  final int width;
+
+  @override
+  final int height;
+
+  @override
+  final ImageFormat format;
+
+  @override
+  final List<Plane> planes;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThrowingCameraImage implements CameraImage {
+  _ThrowingCameraImage(this.error);
+
+  final Object error;
+
+  @override
+  int get width => 16;
+
+  @override
+  int get height => 16;
+
+  @override
+  ImageFormat get format => throw error;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeImageFormat implements ImageFormat {
+  _FakeImageFormat({required this.raw, required this.group});
+
+  @override
+  final dynamic raw;
+
+  @override
+  final ImageFormatGroup group;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePlane implements Plane {
+  _FakePlane({required this.bytes, required this.bytesPerRow});
+
+  @override
+  final Uint8List bytes;
+
+  @override
+  final int bytesPerRow;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

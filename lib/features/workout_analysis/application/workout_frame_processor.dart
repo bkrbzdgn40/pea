@@ -8,6 +8,7 @@ import 'common_frame_pose_pipeline.dart';
 import 'engine_kind.dart';
 import 'exercise_metrics.dart';
 import 'exercise_metrics_extractor.dart';
+import 'input_image_conversion_result.dart';
 import 'pose_quality_policy.dart';
 import 'workout_analysis_runtime.dart';
 import 'workout_diagnostics.dart';
@@ -83,6 +84,8 @@ class WorkoutPoseDetectionTimeoutException implements Exception {
 class WorkoutFrameProcessingOutcome {
   const WorkoutFrameProcessingOutcome._({
     required this.status,
+    this.conversionFailure,
+    this.observedAt,
     this.error,
     this.stackTrace,
   });
@@ -99,11 +102,20 @@ class WorkoutFrameProcessingOutcome {
   const WorkoutFrameProcessingOutcome.paused()
     : this._(status: WorkoutFrameProcessingStatus.paused);
 
-  const WorkoutFrameProcessingOutcome.converterDrop()
-    : this._(status: WorkoutFrameProcessingStatus.converterDrop);
+  const WorkoutFrameProcessingOutcome.converterDrop({
+    InputImageConversionFailure? conversionFailure,
+    DateTime? observedAt,
+  }) : this._(
+         status: WorkoutFrameProcessingStatus.converterDrop,
+         conversionFailure: conversionFailure,
+         observedAt: observedAt,
+       );
 
-  const WorkoutFrameProcessingOutcome.analyzed()
-    : this._(status: WorkoutFrameProcessingStatus.analyzed);
+  const WorkoutFrameProcessingOutcome.analyzed({DateTime? observedAt})
+    : this._(
+        status: WorkoutFrameProcessingStatus.analyzed,
+        observedAt: observedAt,
+      );
 
   const WorkoutFrameProcessingOutcome.timedOut({
     required Object error,
@@ -124,6 +136,8 @@ class WorkoutFrameProcessingOutcome {
        );
 
   final WorkoutFrameProcessingStatus status;
+  final InputImageConversionFailure? conversionFailure;
+  final DateTime? observedAt;
   final Object? error;
   final StackTrace? stackTrace;
 }
@@ -378,7 +392,10 @@ class WorkoutFrameProcessor {
         _diagnostics.recordConverterDrop();
         _diagnostics.recordProcessingDuration(processingStopwatch.elapsed);
       }
-      return const WorkoutFrameProcessingOutcome.converterDrop();
+      return WorkoutFrameProcessingOutcome.converterDrop(
+        conversionFailure: result.conversionFailure,
+        observedAt: frameCapturedAt,
+      );
     }
 
     if (result.poseCount != null && _diagnosticsEnabled) {
@@ -401,7 +418,7 @@ class WorkoutFrameProcessor {
       _diagnostics.recordAnalysisCompleted();
       _diagnostics.recordProcessingDuration(processingStopwatch.elapsed);
     }
-    return const WorkoutFrameProcessingOutcome.analyzed();
+    return WorkoutFrameProcessingOutcome.analyzed(observedAt: frameCapturedAt);
   }
 
   void _updatePoseDiagnosticsFromPipelineResult(

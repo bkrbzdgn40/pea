@@ -20,11 +20,17 @@ class WorkoutAnalysisFailureOverlay extends ConsumerWidget {
     final isBlocked = health.isBlocked;
     final isTimeout =
         health.failureKind == WorkoutAnalysisFailureKind.poseDetectionTimeout;
+    final isUnsupportedFormat =
+        health.failureKind == WorkoutAnalysisFailureKind.unsupportedImageFormat;
     final title = isBlocked
-        ? localizations.analysisInterruptedTitle
+        ? isUnsupportedFormat
+              ? localizations.analysisUnsupportedCameraFormatTitle
+              : localizations.analysisInterruptedTitle
         : localizations.analysisRecoveringTitle;
     final message = isBlocked
-        ? isTimeout
+        ? isUnsupportedFormat
+              ? localizations.analysisUnsupportedCameraFormatMessage
+              : isTimeout
               ? localizations.analysisTimeoutMessage
               : localizations.analysisRepeatedFailureMessage
         : localizations.analysisRecoveringMessage;
