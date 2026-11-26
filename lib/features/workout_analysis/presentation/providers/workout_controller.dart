@@ -168,12 +168,14 @@ final workoutFrameProcessorFactoryProvider =
         required DateTime Function() clock,
         required WorkoutFrameProcessorCallbacks callbacks,
         required Duration poseDetectionTimeout,
+        WorkoutPoseDetectorFactory? createDetector,
       }) {
         return WorkoutFrameProcessor(
           runtime: runtime,
           clock: clock,
           callbacks: callbacks,
           poseDetectionTimeout: poseDetectionTimeout,
+          createDetector: createDetector,
         );
       };
     });
@@ -230,7 +232,11 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
   WorkoutState build() {
     // Rebuilding analysis dependencies starts a fresh analysis engine/filter
     // state. Riverpod can rerun build() on this same Notifier instance.
-    ref.watch(poseDetectorProvider);
+    ref.listen<PoseDetector>(
+      poseDetectorProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
     ref.watch(workoutAnalysisHealthControllerProvider.notifier);
     _clock = ref.watch(workoutClockProvider);
     _feedbackDelivery = ref.watch(feedbackDeliveryProvider);
@@ -276,6 +282,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       runtime: _runtime,
       clock: _clock,
       poseDetectionTimeout: ref.watch(workoutPoseDetectionTimeoutProvider),
+      createDetector: () {
+        ref.invalidate(poseDetectorProvider);
+        return ref.read(poseDetectorProvider);
+      },
       callbacks: WorkoutFrameProcessorCallbacks(
         onCameraFrameObserved: _recordCameraFrameObserved,
         onAnalysisFrameObserved: _recordAnalysisFrameObserved,
@@ -458,7 +468,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     ref.read(liveRangeRepOutcomeProvider.notifier).reset();
     ref.read(liveTrackingControllerProvider.notifier).reset();
     ref.read(workoutLiveMetricsProvider.notifier).reset();
-    ref.invalidate(poseDetectorProvider);
+    if (!_frameProcessor.consumeDetectorRefreshedFlag()) {
+      _frameProcessor.clearManagedDetector();
+      ref.invalidate(poseDetectorProvider);
+    }
   }
 
   void _recordCameraFrameObserved() {

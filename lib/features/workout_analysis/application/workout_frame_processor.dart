@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
@@ -14,16 +15,30 @@ import 'workout_diagnostics.dart';
 
 const Duration defaultWorkoutPoseDetectionTimeout = Duration(seconds: 4);
 
+typedef WorkoutPoseDetectorFactory = PoseDetector Function();
+
 typedef WorkoutFrameProcessorFactory =
     WorkoutFrameProcessor Function({
       required WorkoutAnalysisRuntime runtime,
       required DateTime Function() clock,
       required WorkoutFrameProcessorCallbacks callbacks,
       required Duration poseDetectionTimeout,
+      WorkoutPoseDetectorFactory? createDetector,
     });
 
 typedef WorkoutPoseDetectorReader = PoseDetector Function();
 typedef WorkoutPauseStateReader = bool Function();
+
+final Expando<bool> _closedPoseDetectors = Expando<bool>('closedPoseDetectors');
+
+/// Closes [detector] at most once across timeout recovery and provider disposal.
+Future<void> closePoseDetectorOnce(PoseDetector detector) async {
+  if (_closedPoseDetectors[detector] == true) {
+    return;
+  }
+  _closedPoseDetectors[detector] = true;
+  await detector.close();
+}
 
 /// Frame classification delivered to the exercise-specific coordinator path.
 enum WorkoutPoseFrameKind { noPose, rejected, pendingAcceptance, accepted }
@@ -142,12 +157,14 @@ class WorkoutFrameProcessor {
         const ExerciseMetricsExtractor(),
     PoseQualityPolicy poseQualityPolicy = const PoseQualityPolicy(),
     Duration poseDetectionTimeout = defaultWorkoutPoseDetectionTimeout,
+    WorkoutPoseDetectorFactory? createDetector,
   }) : _runtime = runtime,
        _clock = clock,
        _callbacks = callbacks,
        _metricsExtractor = metricsExtractor,
        _poseQualityPolicy = poseQualityPolicy,
-       _poseDetectionTimeout = poseDetectionTimeout {
+       _poseDetectionTimeout = poseDetectionTimeout,
+       _createDetector = createDetector {
     if (poseDetectionTimeout <= Duration.zero) {
       throw ArgumentError.value(
         poseDetectionTimeout,
@@ -163,7 +180,11 @@ class WorkoutFrameProcessor {
   final ExerciseMetricsExtractor _metricsExtractor;
   final PoseQualityPolicy _poseQualityPolicy;
   final Duration _poseDetectionTimeout;
+  final WorkoutPoseDetectorFactory? _createDetector;
 
+  PoseDetector? _managedDetector;
+  bool _detectorRefreshedSinceReset = false;
+  int _detectorEpoch = 0;
   bool _isSuspendedAfterTimeout = false;
   bool _hasTemporalCameraContext = false;
   int? _temporalSensorOrientation;
@@ -175,6 +196,23 @@ class WorkoutFrameProcessor {
       _runtime.diagnosticsReporter.accumulator;
   bool get _diagnosticsEnabled => _runtime.diagnosticsReporter.enabled;
   bool get isSuspendedAfterTimeout => _isSuspendedAfterTimeout;
+
+  PoseDetector _resolveActiveDetector(WorkoutPoseDetectorReader readDetector) {
+    return _managedDetector ?? readDetector();
+  }
+
+  /// Returns whether a replacement detector was created since the last reset.
+  bool consumeDetectorRefreshedFlag() {
+    final refreshed = _detectorRefreshedSinceReset;
+    _detectorRefreshedSinceReset = false;
+    return refreshed;
+  }
+
+  /// Drops any timeout-managed detector reference so the next frame reads fresh.
+  void clearManagedDetector() {
+    _managedDetector = null;
+    _detectorRefreshedSinceReset = false;
+  }
 
   void resetTemporalState() {
     _hasTemporalCameraContext = false;
@@ -236,6 +274,9 @@ class WorkoutFrameProcessor {
       _diagnostics.recordAnalysisAttempt();
     }
 
+    final activeEpoch = _detectorEpoch;
+    final activeDetector = _resolveActiveDetector(readDetector);
+
     try {
       final result = await _pipeline.processCameraFrame(
         image: image,
@@ -243,11 +284,14 @@ class WorkoutFrameProcessor {
         deviceOrientation: deviceOrientation,
         lensDirection: cameraLensDirection,
         detector: _PoseDetectorWithTimeout(
-          delegate: readDetector(),
+          delegate: activeDetector,
           timeout: _poseDetectionTimeout,
         ),
         assessPose: _poseQualityAssessor(),
       );
+      if (activeEpoch != _detectorEpoch) {
+        return const WorkoutFrameProcessingOutcome.blocked();
+      }
       if (isPaused()) {
         return const WorkoutFrameProcessingOutcome.paused();
       }
@@ -262,13 +306,10 @@ class WorkoutFrameProcessor {
         _diagnostics.recordProcessingDuration(processingStopwatch.elapsed);
       }
       if (error is WorkoutPoseDetectionTimeoutException) {
-        if (_diagnosticsEnabled) {
-          _diagnostics.recordAnalysisTimeout();
-        }
-        _isSuspendedAfterTimeout = true;
-        return WorkoutFrameProcessingOutcome.timedOut(
-          error: error,
-          stackTrace: stackTrace,
+        return await _handlePoseDetectionTimeout(
+          timedOutDetector: activeDetector,
+          timeoutError: error,
+          timeoutStackTrace: stackTrace,
         );
       }
       return WorkoutFrameProcessingOutcome.failed(
@@ -295,15 +336,21 @@ class WorkoutFrameProcessor {
       _diagnostics.recordAnalysisAttempt();
     }
 
+    final activeEpoch = _detectorEpoch;
+    final activeDetector = _resolveActiveDetector(readDetector);
+
     try {
       final result = await _pipeline.processInputImage(
         inputImage: inputImage,
         detector: _PoseDetectorWithTimeout(
-          delegate: readDetector(),
+          delegate: activeDetector,
           timeout: _poseDetectionTimeout,
         ),
         assessPose: _poseQualityAssessor(),
       );
+      if (activeEpoch != _detectorEpoch) {
+        return const WorkoutFrameProcessingOutcome.blocked();
+      }
       if (isPaused()) {
         return const WorkoutFrameProcessingOutcome.paused();
       }
@@ -318,13 +365,10 @@ class WorkoutFrameProcessor {
         _diagnostics.recordProcessingDuration(processingStopwatch.elapsed);
       }
       if (error is WorkoutPoseDetectionTimeoutException) {
-        if (_diagnosticsEnabled) {
-          _diagnostics.recordAnalysisTimeout();
-        }
-        _isSuspendedAfterTimeout = true;
-        return WorkoutFrameProcessingOutcome.timedOut(
-          error: error,
-          stackTrace: stackTrace,
+        return await _handlePoseDetectionTimeout(
+          timedOutDetector: activeDetector,
+          timeoutError: error,
+          timeoutStackTrace: stackTrace,
         );
       }
       return WorkoutFrameProcessingOutcome.failed(
@@ -332,6 +376,63 @@ class WorkoutFrameProcessor {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  Future<WorkoutFrameProcessingOutcome> _handlePoseDetectionTimeout({
+    required PoseDetector timedOutDetector,
+    required WorkoutPoseDetectionTimeoutException timeoutError,
+    required StackTrace timeoutStackTrace,
+  }) async {
+    if (_diagnosticsEnabled) {
+      _diagnostics.recordAnalysisTimeout();
+    }
+    _detectorEpoch++;
+
+    Object? closeError;
+    StackTrace? closeStackTrace;
+    try {
+      await closePoseDetectorOnce(timedOutDetector);
+    } catch (error, stackTrace) {
+      closeError = error;
+      closeStackTrace = stackTrace;
+      debugPrint('PoseDetector close failed after timeout: $error');
+      if (_diagnosticsEnabled) {
+        _diagnostics.recordAnalysisException();
+      }
+    }
+
+    if (_createDetector != null) {
+      try {
+        _managedDetector = _createDetector();
+        _detectorRefreshedSinceReset = true;
+      } catch (factoryError, factoryStackTrace) {
+        _managedDetector = null;
+        _detectorRefreshedSinceReset = false;
+        debugPrint(
+          'PoseDetector recreation failed after timeout: $factoryError',
+        );
+        if (_diagnosticsEnabled) {
+          _diagnostics.recordAnalysisException();
+        }
+        return WorkoutFrameProcessingOutcome.failed(
+          error: closeError ?? factoryError,
+          stackTrace: closeStackTrace ?? factoryStackTrace,
+        );
+      }
+    }
+
+    if (closeError != null) {
+      return WorkoutFrameProcessingOutcome.failed(
+        error: closeError,
+        stackTrace: closeStackTrace ?? timeoutStackTrace,
+      );
+    }
+
+    _isSuspendedAfterTimeout = true;
+    return WorkoutFrameProcessingOutcome.timedOut(
+      error: timeoutError,
+      stackTrace: timeoutStackTrace,
+    );
   }
 
   void _resetTemporalHistoryIfCameraContextChanged({
@@ -551,8 +652,14 @@ class _PoseDetectorWithTimeout implements PoseDetector {
 
   @override
   Future<List<Pose>> processImage(InputImage inputImage) async {
+    final detectionFuture = _delegate.processImage(inputImage);
+    // Attach an error handler so an abandoned native detection completing after
+    // timeout (or close) does not turn into an unhandled async Zone error.
+    unawaited(
+      detectionFuture.then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+    );
     try {
-      return await _delegate.processImage(inputImage).timeout(_timeout);
+      return await detectionFuture.timeout(_timeout);
     } on TimeoutException {
       throw WorkoutPoseDetectionTimeoutException(_timeout);
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
@@ -187,6 +188,217 @@ void main() {
     );
     pending.complete(const <Pose>[]);
   });
+
+  test(
+    'timeout closes detector once, creates replacement via factory, and preserves repCount across retry',
+    () async {
+      final createdDetectors = <_ControlledPoseDetector>[];
+      final clock = TestFakeClock();
+      final container = ProviderContainer(
+        overrides: <Override>[
+          activeAnalysisExerciseProvider.overrideWithValue(ExerciseType.squat),
+          exerciseConfigProvider.overrideWith((ref) => buildSquatConfig()),
+          poseDetectorFactoryProvider.overrideWithValue(() {
+            final detector = _ControlledPoseDetector();
+            createdDetectors.add(detector);
+            return detector;
+          }),
+          workoutClockProvider.overrideWithValue(clock.now),
+          workoutPoseDetectionTimeoutProvider.overrideWithValue(
+            const Duration(milliseconds: 10),
+          ),
+          feedbackDeliveryProvider.overrideWithValue(
+            const _NoopFeedbackDelivery(),
+          ),
+        ],
+      );
+      final subscription = container.listen<WorkoutState>(
+        workoutControllerProvider,
+        (previous, next) {},
+        fireImmediately: true,
+      );
+      final controller = container.read(workoutControllerProvider.notifier);
+
+      expect(createdDetectors, hasLength(1));
+      final detector1 = createdDetectors.single;
+
+      Future<void> pumpSquat(double angle, Duration advance) async {
+        detector1.enqueuePoses(<Pose>[buildSquatPose(angle: angle)]);
+        await controller.processInputImageForAnalysis(dummyInputImage());
+        clock.advance(advance);
+      }
+
+      // Complete 1 valid squat repetition on detector1.
+      for (var i = 0; i < 3; i++) {
+        await pumpSquat(170, const Duration(milliseconds: 120));
+      }
+      for (var i = 0; i < 6; i++) {
+        await pumpSquat(140, const Duration(milliseconds: 90));
+        if (container.read(workoutControllerProvider).currentPhase ==
+            'DESCENDING') {
+          break;
+        }
+      }
+      for (var i = 0; i < 6; i++) {
+        await pumpSquat(90, const Duration(milliseconds: 90));
+        if (container.read(workoutControllerProvider).currentPhase == 'PEAK') {
+          break;
+        }
+      }
+      for (var i = 0; i < 6; i++) {
+        await pumpSquat(110, const Duration(milliseconds: 90));
+        if (container.read(workoutControllerProvider).currentPhase ==
+            'ASCENDING') {
+          break;
+        }
+      }
+      for (var i = 0; i < 6; i++) {
+        await pumpSquat(170, const Duration(milliseconds: 120));
+        if (container.read(workoutControllerProvider).currentPhase ==
+            'NEUTRAL') {
+          break;
+        }
+      }
+
+      expect(container.read(workoutControllerProvider).repCount, 1);
+
+      final pendingLatePose = Completer<List<Pose>>();
+      detector1.enqueueFuture(pendingLatePose.future);
+      await expectLater(
+        controller.processInputImageForAnalysis(dummyInputImage()),
+        throwsA(isA<WorkoutPoseDetectionTimeoutException>()),
+      );
+
+      expect(detector1.closeCount, 1);
+      expect(createdDetectors, hasLength(2));
+      final detector2 = createdDetectors[1];
+      expect(detector2.processCallCount, 0);
+      expect(
+        container.read(workoutAnalysisHealthControllerProvider).status,
+        WorkoutAnalysisHealthStatus.blocked,
+      );
+      // Invalidating poseDetectorProvider must not rebuild WorkoutController.
+      expect(container.read(workoutControllerProvider).repCount, 1);
+
+      // Late completion from timed-out detector1 does not affect state/repCount.
+      pendingLatePose.complete(<Pose>[buildSquatPose(angle: 170)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(workoutControllerProvider).repCount, 1);
+      expect(detector2.processCallCount, 0);
+
+      // retryAnalysis reuses already-recreated detector2 without creating #3.
+      controller.retryAnalysis();
+      expect(createdDetectors, hasLength(2));
+      expect(
+        container.read(workoutAnalysisHealthControllerProvider).status,
+        WorkoutAnalysisHealthStatus.healthy,
+      );
+      expect(container.read(workoutControllerProvider).repCount, 1);
+
+      final detector1CallsBeforeRecovery = detector1.processCallCount;
+      detector2.enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+      await controller.processInputImageForAnalysis(dummyInputImage());
+      expect(detector2.processCallCount, 1);
+      expect(detector1.processCallCount, detector1CallsBeforeRecovery);
+
+      subscription.close();
+      container.dispose();
+      await Future<void>.delayed(Duration.zero);
+      expect(detector1.closeCount, 1);
+      expect(detector2.closeCount, 1);
+    },
+  );
+
+  test(
+    'detector close error on timeout surfaces via WorkoutController error path and switches detector',
+    () async {
+      final createdDetectors = <_ControlledPoseDetector>[];
+      final clock = TestFakeClock();
+      final container = ProviderContainer(
+        overrides: <Override>[
+          activeAnalysisExerciseProvider.overrideWithValue(ExerciseType.squat),
+          exerciseConfigProvider.overrideWith((ref) => buildSquatConfig()),
+          poseDetectorFactoryProvider.overrideWithValue(() {
+            final detector = _ControlledPoseDetector(
+              closeError: createdDetectors.isEmpty
+                  ? StateError('native close failed')
+                  : null,
+            );
+            createdDetectors.add(detector);
+            return detector;
+          }),
+          workoutClockProvider.overrideWithValue(clock.now),
+          workoutPoseDetectionTimeoutProvider.overrideWithValue(
+            const Duration(milliseconds: 10),
+          ),
+          feedbackDeliveryProvider.overrideWithValue(
+            const _NoopFeedbackDelivery(),
+          ),
+        ],
+      );
+      final subscription = container.listen<WorkoutState>(
+        workoutControllerProvider,
+        (previous, next) {},
+        fireImmediately: true,
+      );
+      addTearDown(() {
+        subscription.close();
+        container.dispose();
+      });
+      final controller = container.read(workoutControllerProvider.notifier);
+
+      final detector1 = createdDetectors.single;
+      final lateErrorCompleter = Completer<List<Pose>>();
+      detector1.enqueueFuture(lateErrorCompleter.future);
+
+      final loggedMessages = <String>[];
+      final originalDebugPrint = debugPrint;
+      Object? caughtError;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) {
+          loggedMessages.add(message);
+        }
+      };
+      try {
+        await controller.processInputImageForAnalysis(dummyInputImage());
+      } catch (error) {
+        caughtError = error;
+      } finally {
+        debugPrint = originalDebugPrint;
+      }
+
+      expect(
+        caughtError,
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'native close failed',
+        ),
+      );
+      expect(detector1.closeCount, 1);
+      expect(createdDetectors, hasLength(2));
+      expect(
+        loggedMessages,
+        contains(contains('PoseDetector close failed after timeout')),
+      );
+      expect(
+        container.read(workoutAnalysisHealthControllerProvider).status,
+        WorkoutAnalysisHealthStatus.recovering,
+      );
+
+      lateErrorCompleter.completeError(StateError('late native error'));
+      await Future<void>.delayed(Duration.zero);
+
+      final detector2 = createdDetectors[1];
+      detector2.enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+      await controller.processInputImageForAnalysis(dummyInputImage());
+      expect(detector2.processCallCount, 1);
+      expect(
+        container.read(workoutAnalysisHealthControllerProvider).status,
+        WorkoutAnalysisHealthStatus.healthy,
+      );
+    },
+  );
 }
 
 _Harness _buildHarness({
@@ -244,9 +456,13 @@ class _Harness {
 }
 
 class _ControlledPoseDetector implements PoseDetector {
+  _ControlledPoseDetector({this.closeError});
+
+  final Object? closeError;
   final Queue<Future<List<Pose>> Function()> _outcomes =
       Queue<Future<List<Pose>> Function()>();
   int processCallCount = 0;
+  int closeCount = 0;
 
   void enqueuePoses(List<Pose> poses) {
     _outcomes.add(() => Future<List<Pose>>.value(poses));
@@ -270,7 +486,12 @@ class _ControlledPoseDetector implements PoseDetector {
   }
 
   @override
-  Future<void> close() async {}
+  Future<void> close() async {
+    closeCount++;
+    if (closeError != null) {
+      throw closeError!;
+    }
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
