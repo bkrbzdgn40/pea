@@ -409,6 +409,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   void _handleConverterDropOutcome(WorkoutFrameProcessingOutcome outcome) {
     final failure = outcome.conversionFailure;
+    final isConversionError = failure is InputImageConversionError;
     if (failure is InputImageConversionError) {
       _nonFatalReporter.recordNonFatal(
         NonFatalEvent(
@@ -425,15 +426,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
         error: failure.error,
         stackTrace: failure.stackTrace,
       );
-      _handleAnalysisFailure(
-        WorkoutAnalysisFailureKind.processingException,
-        error: failure.error,
-        stackTrace: failure.stackTrace,
-      );
-      return;
-    }
-
-    if (failure is InputImageConversionUnsupportedFormat) {
+    } else if (failure is InputImageConversionUnsupportedFormat) {
       final diagnostics = failure.diagnostics;
       _nonFatalReporter.recordNonFatal(
         NonFatalEvent(
@@ -452,14 +445,19 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
     final decision = _analysisFailurePolicy.recordConverterDrop(
       now: outcome.observedAt,
+      isError: isConversionError,
     );
     if (decision == null) {
       return;
     }
 
+    final blockCode =
+        decision.kind == WorkoutAnalysisFailureKind.unsupportedImageFormat
+        ? 'analysis_blocked_unsupported_format'
+        : 'analysis_blocked_converter_error';
     _nonFatalReporter.recordNonFatal(
       NonFatalEvent(
-        code: 'analysis_blocked_unsupported_format',
+        code: blockCode,
         category: 'workout_analysis',
         metadata: <String, Object>{
           'exercise': _activeExercise.name,
@@ -475,8 +473,17 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
             'reason': failure.reason.name,
             ...failure.diagnostics.toMetadataMap(),
           },
+          if (failure is InputImageConversionError) ...<String, Object>{
+            'error_type': '${failure.error.runtimeType}',
+            if (failure.diagnostics != null)
+              ...failure.diagnostics!.toMetadataMap(),
+          },
         },
       ),
+      error: failure is InputImageConversionError ? failure.error : null,
+      stackTrace: failure is InputImageConversionError
+          ? failure.stackTrace
+          : null,
     );
     _applyAnalysisFailureDecision(decision);
   }

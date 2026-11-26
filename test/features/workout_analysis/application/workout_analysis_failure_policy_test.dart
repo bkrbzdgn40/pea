@@ -119,4 +119,61 @@ void main() {
       expect(policy.isBlocked, isFalse);
     }
   });
+
+  test(
+    'recordConverterDrop returns null when already blocked by another reason',
+    () {
+      final clock = TestFakeClock();
+      final timeoutPolicy = WorkoutAnalysisFailurePolicy(clock: clock.now);
+      final timeoutDecision = timeoutPolicy.recordFailure(
+        WorkoutAnalysisFailureKind.poseDetectionTimeout,
+      );
+      expect(timeoutDecision.isBlocked, isTrue);
+      expect(
+        timeoutDecision.kind,
+        WorkoutAnalysisFailureKind.poseDetectionTimeout,
+      );
+
+      for (var i = 0; i < 6; i++) {
+        clock.advance(const Duration(milliseconds: 150));
+        expect(timeoutPolicy.recordConverterDrop(), isNull);
+      }
+      expect(timeoutPolicy.isBlocked, isTrue);
+
+      final exceptionPolicy = WorkoutAnalysisFailurePolicy(
+        consecutiveFailureThreshold: 3,
+        clock: clock.now,
+      );
+      for (var i = 0; i < 3; i++) {
+        exceptionPolicy.recordFailure(
+          WorkoutAnalysisFailureKind.processingException,
+        );
+      }
+      expect(exceptionPolicy.isBlocked, isTrue);
+      for (var i = 0; i < 6; i++) {
+        clock.advance(const Duration(milliseconds: 150));
+        expect(exceptionPolicy.recordConverterDrop(), isNull);
+      }
+    },
+  );
+
+  test(
+    'error drops in converter window classify sustained block as processingException',
+    () {
+      final clock = TestFakeClock();
+      final policy = WorkoutAnalysisFailurePolicy(clock: clock.now);
+
+      for (var i = 0; i < 4; i++) {
+        clock.advance(const Duration(milliseconds: 200));
+        expect(policy.recordConverterDrop(isError: true), isNull);
+        expect(policy.isBlocked, isFalse);
+      }
+
+      clock.advance(const Duration(milliseconds: 200));
+      final decision = policy.recordConverterDrop(isError: true);
+      expect(decision, isNotNull);
+      expect(decision!.isBlocked, isTrue);
+      expect(decision.kind, WorkoutAnalysisFailureKind.processingException);
+    },
+  );
 }

@@ -388,7 +388,7 @@ void main() {
   );
 
   test(
-    'unexpected converter exceptions surface via processingException failure policy and reporter',
+    'single InputImageConversionError logs non-fatal without interrupting active rep session',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -396,20 +396,210 @@ void main() {
       final detector = _ControlledPoseDetector();
       final clock = TestFakeClock();
       final reporter = FakeNonFatalReporter();
+      final feedbackDelivery = _RecordingFeedbackDelivery();
       final harness = _buildHarness(
         detector: detector,
         clock: clock,
+        feedbackDelivery: feedbackDelivery,
         nonFatalReporter: reporter,
       );
       addTearDown(harness.dispose);
 
-      final brokenImage = _ThrowingCameraImage(
-        StateError('corrupt native handle'),
+      final healthTransitions = <WorkoutAnalysisHealthState>[];
+      final healthSub = harness.container.listen<WorkoutAnalysisHealthState>(
+        workoutAnalysisHealthControllerProvider,
+        (previous, next) => healthTransitions.add(next),
       );
+      addTearDown(healthSub.close);
+
+      final validNv21 = _fakeValidNv21Image();
+      // Stabilize and confirm neutral, then descend into PEAK of an active rep.
       for (var i = 0; i < 3; i++) {
-        clock.advance(const Duration(milliseconds: 150));
+        clock.advance(const Duration(milliseconds: 120));
+        detector.enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+        await harness.controller.processCameraImage(
+          validNv21,
+          90,
+          cameraLensDirection: CameraLensDirection.back,
+          deviceOrientation: DeviceOrientation.portraitUp,
+        );
+      }
+      await _driveCameraUntilPhase(
+        controller: harness.controller,
+        detector: detector,
+        clock: clock,
+        image: validNv21,
+        pose: buildSquatPose(angle: 140),
+        expectedPhase: 'DESCENDING',
+      );
+      await _driveCameraUntilPhase(
+        controller: harness.controller,
+        detector: detector,
+        clock: clock,
+        image: validNv21,
+        pose: buildSquatPose(angle: 90),
+        expectedPhase: 'PEAK',
+      );
+
+      final stopsBeforeError = feedbackDelivery.stopCount;
+      clock.advance(const Duration(milliseconds: 150));
+      await harness.controller.processCameraImage(
+        _ThrowingCameraImage(StateError('transient native buffer glitch')),
+        90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+      );
+
+      expect(reporter.codes, <String>['input_image_converter_error']);
+      expect(healthTransitions, isEmpty);
+      expect(
+        harness.container
+            .read(workoutAnalysisHealthControllerProvider)
+            .isHealthy,
+        isTrue,
+      );
+      expect(feedbackDelivery.stopCount, stopsBeforeError);
+
+      final duringErrorState = harness.container.read(
+        workoutControllerProvider,
+      );
+      expect(duringErrorState.currentPhase, 'PEAK');
+      expect(duringErrorState.landmarks, isNotNull);
+
+      // Completing the rep afterward still counts normally.
+      await _driveCameraUntilPhase(
+        controller: harness.controller,
+        detector: detector,
+        clock: clock,
+        image: validNv21,
+        pose: buildSquatPose(angle: 115),
+        expectedPhase: 'ASCENDING',
+      );
+      await _driveCameraUntilPhase(
+        controller: harness.controller,
+        detector: detector,
+        clock: clock,
+        image: validNv21,
+        pose: buildSquatPose(angle: 170),
+        expectedPhase: 'NEUTRAL',
+      );
+
+      expect(harness.container.read(workoutControllerProvider).repCount, 1);
+    },
+  );
+
+  testWidgets(
+    'sustained InputImageConversionError frames block via general processingException overlay copy',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        final detector = _ControlledPoseDetector();
+        final clock = TestFakeClock();
+        final reporter = FakeNonFatalReporter();
+        final harness = _buildHarness(
+          detector: detector,
+          clock: clock,
+          nonFatalReporter: reporter,
+        );
+
+        final brokenImage = _ThrowingCameraImage(
+          StateError('corrupt native handle'),
+        );
+        // First 4 errors remain healthy; 5th exceeds window threshold and blocks.
+        for (var i = 0; i < 4; i++) {
+          clock.advance(const Duration(milliseconds: 200));
+          await harness.controller.processCameraImage(
+            brokenImage,
+            90,
+            cameraLensDirection: CameraLensDirection.back,
+            deviceOrientation: DeviceOrientation.portraitUp,
+          );
+          expect(
+            harness.container
+                .read(workoutAnalysisHealthControllerProvider)
+                .isHealthy,
+            isTrue,
+          );
+        }
+
+        clock.advance(const Duration(milliseconds: 200));
         await harness.controller.processCameraImage(
           brokenImage,
+          90,
+          cameraLensDirection: CameraLensDirection.back,
+          deviceOrientation: DeviceOrientation.portraitUp,
+        );
+
+        final health = harness.container.read(
+          workoutAnalysisHealthControllerProvider,
+        );
+        expect(health.isBlocked, isTrue);
+        expect(
+          health.failureKind,
+          WorkoutAnalysisFailureKind.processingException,
+        );
+        expect(reporter.codes, <String>[
+          'input_image_converter_error',
+          'analysis_blocked_converter_error',
+        ]);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: harness.container,
+            child: const MaterialApp(
+              locale: Locale('tr'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: <LocalizationsDelegate<dynamic>>[
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: Scaffold(
+                body: Stack(
+                  children: <Widget>[WorkoutAnalysisFailureOverlay()],
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Analiz durduruldu'), findsOneWidget);
+        expect(find.text('Kamera formatı desteklenmiyor'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+        harness.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+
+  test(
+    'controller preserves existing timeout block when subsequent camera drops arrive',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final detector = _ControlledPoseDetector();
+      final pending = Completer<List<Pose>>();
+      detector.enqueueFuture(pending.future);
+      final clock = TestFakeClock();
+      final harness = _buildHarness(
+        detector: detector,
+        clock: clock,
+        poseDetectionTimeout: const Duration(milliseconds: 10),
+      );
+      addTearDown(harness.dispose);
+
+      await expectLater(
+        harness.controller.processInputImageForAnalysis(dummyInputImage()),
+        throwsA(isA<WorkoutPoseDetectionTimeoutException>()),
+      );
+      for (var i = 0; i < 6; i++) {
+        clock.advance(const Duration(milliseconds: 150));
+        await harness.controller.processCameraImage(
+          _fakeThreePlaneYuvImage(),
           90,
           cameraLensDirection: CameraLensDirection.back,
           deviceOrientation: DeviceOrientation.portraitUp,
@@ -422,16 +612,37 @@ void main() {
       expect(health.isBlocked, isTrue);
       expect(
         health.failureKind,
-        WorkoutAnalysisFailureKind.processingException,
+        WorkoutAnalysisFailureKind.poseDetectionTimeout,
       );
-      expect(
-        reporter.codes,
-        containsAll(<String>[
-          'input_image_converter_error',
-          'analysis_processing_exception',
-        ]),
-      );
+      pending.complete(const <Pose>[]);
     },
+  );
+}
+
+Future<void> _driveCameraUntilPhase({
+  required WorkoutController controller,
+  required _ControlledPoseDetector detector,
+  required TestFakeClock clock,
+  required CameraImage image,
+  required Pose pose,
+  required String expectedPhase,
+  int maxFrames = 12,
+}) async {
+  for (var index = 0; index < maxFrames; index++) {
+    clock.advance(const Duration(milliseconds: 120));
+    detector.enqueuePoses(<Pose>[pose]);
+    await controller.processCameraImage(
+      image,
+      90,
+      cameraLensDirection: CameraLensDirection.back,
+      deviceOrientation: DeviceOrientation.portraitUp,
+    );
+    if (controller.state.currentPhase == expectedPhase) {
+      return;
+    }
+  }
+  throw TestFailure(
+    'Expected phase $expectedPhase, got ${controller.state.currentPhase}',
   );
 }
 

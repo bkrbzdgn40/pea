@@ -47,7 +47,11 @@ class WorkoutAnalysisFailureDecision {
       disposition == WorkoutAnalysisFailureDisposition.blocked;
 }
 
-typedef _ConverterWindowSample = ({DateTime timestamp, bool isDrop});
+typedef _ConverterWindowSample = ({
+  DateTime timestamp,
+  bool isDrop,
+  bool isError,
+});
 
 /// Stateful circuit-breaker policy for the live pose-analysis pipeline.
 ///
@@ -139,24 +143,44 @@ class WorkoutAnalysisFailurePolicy {
 
   /// Records a camera-frame conversion drop and returns a blocking decision if
   /// the sliding-window drop rate exceeds [converterDropRateThreshold].
-  WorkoutAnalysisFailureDecision? recordConverterDrop({DateTime? now}) {
+  ///
+  /// Returns `null` when the policy is already blocked so an earlier blocking
+  /// reason (such as [WorkoutAnalysisFailureKind.poseDetectionTimeout]) is
+  /// preserved instead of being overwritten.
+  WorkoutAnalysisFailureDecision? recordConverterDrop({
+    DateTime? now,
+    bool isError = false,
+  }) {
+    if (_isBlocked) {
+      return null;
+    }
+
     final observedAt = now ?? _clock();
     _pruneConverterWindow(observedAt);
-    _converterSamples.add((timestamp: observedAt, isDrop: true));
+    _converterSamples.add((
+      timestamp: observedAt,
+      isDrop: true,
+      isError: isError,
+    ));
 
     final sampleCount = _converterSamples.length;
     final dropCount = _converterSamples.where((sample) => sample.isDrop).length;
+    final errorDropCount = _converterSamples
+        .where((sample) => sample.isDrop && sample.isError)
+        .length;
     final dropRate = dropCount / sampleCount;
 
-    if (!_isBlocked &&
-        (sampleCount < converterDropMinSamples ||
-            dropRate <= converterDropRateThreshold)) {
+    if (sampleCount < converterDropMinSamples ||
+        dropRate <= converterDropRateThreshold) {
       return null;
     }
 
     _isBlocked = true;
+    final kind = errorDropCount > 0
+        ? WorkoutAnalysisFailureKind.processingException
+        : WorkoutAnalysisFailureKind.unsupportedImageFormat;
     return WorkoutAnalysisFailureDecision(
-      kind: WorkoutAnalysisFailureKind.unsupportedImageFormat,
+      kind: kind,
       disposition: WorkoutAnalysisFailureDisposition.blocked,
       consecutiveFailureCount: dropCount,
       converterDropRate: dropRate,
@@ -169,7 +193,11 @@ class WorkoutAnalysisFailurePolicy {
   bool recordSuccess({DateTime? now}) {
     final observedAt = now ?? _clock();
     _pruneConverterWindow(observedAt);
-    _converterSamples.add((timestamp: observedAt, isDrop: false));
+    _converterSamples.add((
+      timestamp: observedAt,
+      isDrop: false,
+      isError: false,
+    ));
 
     final didRecover = _consecutiveFailureCount > 0 || _isBlocked;
     _consecutiveFailureCount = 0;
