@@ -31,8 +31,8 @@ const List<String> _requiredRangeRepExplicitKeys = <String>[
   'idealDescentSeconds',
   'idealAscentSeconds',
   'tempoToleranceRatio',
-  'formThreshold',
-  'targetMinAngle',
+  'formCheckEnabled',
+  'targetMinAngleEnabled',
   'tempoPenaltyPerSecond',
   'rangeRepSignals',
   'rangeRepPhaseQuality',
@@ -85,15 +85,6 @@ const List<_KnownConfigViolation> _knownViolations = <_KnownConfigViolation>[
     reason:
         'B-03: lateral_raise dar N-A eşik bandı (N=32, A=35; |N-A|=3° < 5°); '
         'Faz 2 [2.3] ile çözülecek.',
-  ),
-  _KnownConfigViolation(
-    assetPath: 'assets/config/exercises/hollow_hold.json',
-    checks: <ExerciseConfigSchemaCheck>{
-      ExerciseConfigSchemaCheck.noThresholdKeysInHold,
-    },
-    reason:
-        'B-16: hollow_hold.json içinde eski thresholdNeutral/Active/Peak '
-        'alanları duruyor; Faz 2 [2.2] ile temizlenecek.',
   ),
 ];
 
@@ -292,7 +283,7 @@ _SchemaAuditReport _runSchemaAudit({
       case EngineKind.alternatingRep:
         final contract = definition.analysisRangeRepContract;
 
-        // Check 3: explicit required range-rep keys.
+        // Check 3: explicit required range-rep keys and flag/threshold invariants.
         final missingOrNullKeys = _requiredRangeRepExplicitKeys
             .where(
               (String key) =>
@@ -306,6 +297,59 @@ _SchemaAuditReport _runSchemaAudit({
               check: ExerciseConfigSchemaCheck.explicitRangeRepKeys,
               message:
                   'Missing or null required range-rep keys: ${missingOrNullKeys.join(', ')}',
+            ),
+          );
+        }
+
+        final explicitFlagIssues = <String>[];
+        final formCheckEnabled = rawValue['formCheckEnabled'];
+        if (formCheckEnabled != null && formCheckEnabled is! bool) {
+          explicitFlagIssues.add('formCheckEnabled must be a bool');
+        } else if (formCheckEnabled == true) {
+          final formThreshold = rawValue['formThreshold'];
+          if (formThreshold is! num || formThreshold <= 0) {
+            explicitFlagIssues.add(
+              'formThreshold must be > 0 when formCheckEnabled is true',
+            );
+          }
+        } else if (formCheckEnabled == false) {
+          if (rawValue.containsKey('formThreshold')) {
+            explicitFlagIssues.add(
+              'formThreshold must be omitted (no 0 sentinel) when formCheckEnabled is false',
+            );
+          }
+        }
+
+        final targetMinAngleEnabled = rawValue['targetMinAngleEnabled'];
+        if (targetMinAngleEnabled != null && targetMinAngleEnabled is! bool) {
+          explicitFlagIssues.add('targetMinAngleEnabled must be a bool');
+        } else if (targetMinAngleEnabled == true) {
+          final targetMinAngle = rawValue['targetMinAngle'];
+          if (targetMinAngle is! num || targetMinAngle <= 0) {
+            explicitFlagIssues.add(
+              'targetMinAngle must be > 0 when targetMinAngleEnabled is true',
+            );
+          }
+        } else if (targetMinAngleEnabled == false) {
+          final targetMaxAngle = rawValue['targetMaxAngle'];
+          if (targetMaxAngle is! num || targetMaxAngle <= 0) {
+            explicitFlagIssues.add(
+              'targetMaxAngle must be > 0 when targetMinAngleEnabled is false',
+            );
+          }
+          if (rawValue.containsKey('targetMinAngle')) {
+            explicitFlagIssues.add(
+              'targetMinAngle must be omitted (no 0 sentinel) when targetMinAngleEnabled is false',
+            );
+          }
+        }
+
+        if (explicitFlagIssues.isNotEmpty) {
+          findings.add(
+            _SchemaFinding(
+              assetPath: assetPath,
+              check: ExerciseConfigSchemaCheck.explicitRangeRepKeys,
+              message: explicitFlagIssues.join('; '),
             ),
           );
         }
@@ -735,7 +779,7 @@ void main() {
     );
 
     test(
-      'full 9-check schema audit matches _knownViolations ratchet with 4 known violating configs',
+      'full 9-check schema audit matches _knownViolations ratchet with 3 known violating configs',
       () {
         final rawJsonByAssetPath = _loadRawJsonByAssetPath();
         final report = _runSchemaAudit(
@@ -745,7 +789,7 @@ void main() {
 
         expect(report.parsedCount, 34);
         expect(report.genericRepInitializedCount, 30);
-        expect(_knownViolations, hasLength(4));
+        expect(_knownViolations, hasLength(3));
         expect(
           _knownViolations
               .map((_KnownConfigViolation v) => v.assetPath)
@@ -754,10 +798,9 @@ void main() {
             'assets/config/exercises/calf_raise.json',
             'assets/config/exercises/standing_hip_extension.json',
             'assets/config/exercises/lateral_raise.json',
-            'assets/config/exercises/hollow_hold.json',
           },
         );
-        expect(report.checksByAssetPath.keys.toSet(), hasLength(4));
+        expect(report.checksByAssetPath.keys.toSet(), hasLength(3));
 
         _assertMatchesKnownViolations(
           report: report,
@@ -855,117 +898,146 @@ void main() {
       },
     );
 
-    test(
-      'negative: in-memory mutations verify the remaining schema audit checks',
-      () {
-        // 1. Orphan JSON asset triggers catalogAssetParity.
-        final withOrphan = _cloneJsonMapMap(_loadRawJsonByAssetPath());
-        withOrphan['assets/config/exercises/orphan.json'] = <String, dynamic>{
-          'name': 'Orphan',
-        };
-        final orphanReport = _runSchemaAudit(
-          definitions: catalog.definitions,
-          rawJsonByAssetPath: withOrphan,
-        );
-        expect(
-          orphanReport.findings.any(
-            (_SchemaFinding f) =>
-                f.assetPath == 'assets/config/exercises/orphan.json' &&
-                f.check == ExerciseConfigSchemaCheck.catalogAssetParity,
-          ),
-          isTrue,
-        );
+    test('negative: in-memory mutations verify the remaining schema audit checks', () {
+      // 1. Orphan JSON asset triggers catalogAssetParity.
+      final withOrphan = _cloneJsonMapMap(_loadRawJsonByAssetPath());
+      withOrphan['assets/config/exercises/orphan.json'] = <String, dynamic>{
+        'name': 'Orphan',
+      };
+      final orphanReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withOrphan,
+      );
+      expect(
+        orphanReport.findings.any(
+          (_SchemaFinding f) =>
+              f.assetPath == 'assets/config/exercises/orphan.json' &&
+              f.check == ExerciseConfigSchemaCheck.catalogAssetParity,
+        ),
+        isTrue,
+      );
 
-        // 2. Inverted thresholds trigger thresholdDirectionOrder and genericRepEngineInit.
-        final withInvertedThresholds = _cloneJsonMapMap(
-          _loadRawJsonByAssetPath(),
-        );
-        final squatInverted =
-            withInvertedThresholds['assets/config/exercises/squat.json']!
-                as Map<String, dynamic>;
-        squatInverted['thresholdNeutral'] = 90.0;
-        squatInverted['thresholdActive'] = 120.0;
-        squatInverted['thresholdPeak'] = 150.0;
-        final invertedReport = _runSchemaAudit(
-          definitions: catalog.definitions,
-          rawJsonByAssetPath: withInvertedThresholds,
-        );
-        expect(
-          invertedReport
-              .checksByAssetPath['assets/config/exercises/squat.json'],
-          containsAll(<ExerciseConfigSchemaCheck>{
-            ExerciseConfigSchemaCheck.thresholdDirectionOrder,
-            ExerciseConfigSchemaCheck.genericRepEngineInit,
-          }),
-        );
+      // 2. Inverted thresholds trigger thresholdDirectionOrder and genericRepEngineInit.
+      final withInvertedThresholds = _cloneJsonMapMap(
+        _loadRawJsonByAssetPath(),
+      );
+      final squatInverted =
+          withInvertedThresholds['assets/config/exercises/squat.json']!
+              as Map<String, dynamic>;
+      squatInverted['thresholdNeutral'] = 90.0;
+      squatInverted['thresholdActive'] = 120.0;
+      squatInverted['thresholdPeak'] = 150.0;
+      final invertedReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withInvertedThresholds,
+      );
+      expect(
+        invertedReport.checksByAssetPath['assets/config/exercises/squat.json'],
+        containsAll(<ExerciseConfigSchemaCheck>{
+          ExerciseConfigSchemaCheck.thresholdDirectionOrder,
+          ExerciseConfigSchemaCheck.genericRepEngineInit,
+        }),
+      );
 
-        // 3. Narrowed band + zero timing values trigger thresholdBandWidth and positiveTimingValues.
-        final withNarrowAndZeroTiming = _cloneJsonMapMap(
-          _loadRawJsonByAssetPath(),
-        );
-        final squatNarrow =
-            withNarrowAndZeroTiming['assets/config/exercises/squat.json']!
-                as Map<String, dynamic>;
-        squatNarrow['thresholdActive'] = 157.0;
-        (squatNarrow['rangeRepPhaseQuality']
-                as Map<String, dynamic>)['minDescendingMillis'] =
-            0;
-        final narrowReport = _runSchemaAudit(
-          definitions: catalog.definitions,
-          rawJsonByAssetPath: withNarrowAndZeroTiming,
-        );
-        expect(
-          narrowReport.checksByAssetPath['assets/config/exercises/squat.json'],
-          containsAll(<ExerciseConfigSchemaCheck>{
-            ExerciseConfigSchemaCheck.thresholdBandWidth,
-            ExerciseConfigSchemaCheck.positiveTimingValues,
-          }),
-        );
+      // 3. Narrowed band + zero timing values trigger thresholdBandWidth and positiveTimingValues.
+      final withNarrowAndZeroTiming = _cloneJsonMapMap(
+        _loadRawJsonByAssetPath(),
+      );
+      final squatNarrow =
+          withNarrowAndZeroTiming['assets/config/exercises/squat.json']!
+              as Map<String, dynamic>;
+      squatNarrow['thresholdActive'] = 157.0;
+      (squatNarrow['rangeRepPhaseQuality']
+              as Map<String, dynamic>)['minDescendingMillis'] =
+          0;
+      final narrowReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withNarrowAndZeroTiming,
+      );
+      expect(
+        narrowReport.checksByAssetPath['assets/config/exercises/squat.json'],
+        containsAll(<ExerciseConfigSchemaCheck>{
+          ExerciseConfigSchemaCheck.thresholdBandWidth,
+          ExerciseConfigSchemaCheck.positiveTimingValues,
+        }),
+      );
 
-        // 4. threshold* on hold config triggers noThresholdKeysInHold, and kneeMinAngle > kneeMaxAngle triggers minLessOrEqualMax.
-        final withHoldAndMinMaxErrors = _cloneJsonMapMap(
-          _loadRawJsonByAssetPath(),
-        );
-        final plankMap =
-            withHoldAndMinMaxErrors['assets/config/exercises/plank.json']!
-                as Map<String, dynamic>;
-        plankMap['thresholdPeak'] = 0.0;
-        final wallSitMap =
-            withHoldAndMinMaxErrors['assets/config/exercises/wall_sit.json']!
-                as Map<String, dynamic>;
-        (wallSitMap['wallSitPosture'] as Map<String, dynamic>)['kneeMinAngle'] =
-            140.0;
-        final holdMinMaxReport = _runSchemaAudit(
-          definitions: catalog.definitions,
-          rawJsonByAssetPath: withHoldAndMinMaxErrors,
-        );
-        expect(
-          holdMinMaxReport
-              .checksByAssetPath['assets/config/exercises/plank.json'],
-          contains(ExerciseConfigSchemaCheck.noThresholdKeysInHold),
-        );
-        expect(
-          holdMinMaxReport
-              .checksByAssetPath['assets/config/exercises/wall_sit.json'],
-          contains(ExerciseConfigSchemaCheck.minLessOrEqualMax),
-        );
+      // 4. threshold* on hold config triggers noThresholdKeysInHold, and kneeMinAngle > kneeMaxAngle triggers minLessOrEqualMax.
+      final withHoldAndMinMaxErrors = _cloneJsonMapMap(
+        _loadRawJsonByAssetPath(),
+      );
+      final plankMap =
+          withHoldAndMinMaxErrors['assets/config/exercises/plank.json']!
+              as Map<String, dynamic>;
+      plankMap['thresholdPeak'] = 0.0;
+      final wallSitMap =
+          withHoldAndMinMaxErrors['assets/config/exercises/wall_sit.json']!
+              as Map<String, dynamic>;
+      (wallSitMap['wallSitPosture'] as Map<String, dynamic>)['kneeMinAngle'] =
+          140.0;
+      final holdMinMaxReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withHoldAndMinMaxErrors,
+      );
+      expect(
+        holdMinMaxReport
+            .checksByAssetPath['assets/config/exercises/plank.json'],
+        contains(ExerciseConfigSchemaCheck.noThresholdKeysInHold),
+      );
+      expect(
+        holdMinMaxReport
+            .checksByAssetPath['assets/config/exercises/wall_sit.json'],
+        contains(ExerciseConfigSchemaCheck.minLessOrEqualMax),
+      );
 
-        // 5. Invalid landmark fails ExerciseConfig.fromMap -> fromMapParse.
-        final withBadLandmark = _cloneJsonMapMap(_loadRawJsonByAssetPath());
-        final squatBad =
-            withBadLandmark['assets/config/exercises/squat.json']!
-                as Map<String, dynamic>;
-        squatBad['primaryJoint'] = 'nonExistentLandmark';
-        final badParseReport = _runSchemaAudit(
-          definitions: catalog.definitions,
-          rawJsonByAssetPath: withBadLandmark,
-        );
-        expect(
-          badParseReport
-              .checksByAssetPath['assets/config/exercises/squat.json'],
-          contains(ExerciseConfigSchemaCheck.fromMapParse),
-        );
-      },
-    );
+      // 5. Invalid landmark fails ExerciseConfig.fromMap -> fromMapParse.
+      final withBadLandmark = _cloneJsonMapMap(_loadRawJsonByAssetPath());
+      final squatBad =
+          withBadLandmark['assets/config/exercises/squat.json']!
+              as Map<String, dynamic>;
+      squatBad['primaryJoint'] = 'nonExistentLandmark';
+      final badParseReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withBadLandmark,
+      );
+      expect(
+        badParseReport.checksByAssetPath['assets/config/exercises/squat.json'],
+        contains(ExerciseConfigSchemaCheck.fromMapParse),
+      );
+
+      // 6. Missing explicit flags or re-introduced 0 sentinels fail explicitRangeRepKeys.
+      final withSentinelRegressions = _cloneJsonMapMap(
+        _loadRawJsonByAssetPath(),
+      );
+      final squatNoFlag =
+          withSentinelRegressions['assets/config/exercises/squat.json']!
+              as Map<String, dynamic>;
+      squatNoFlag.remove('formCheckEnabled');
+      final crunchZeroForm =
+          withSentinelRegressions['assets/config/exercises/crunch.json']!
+              as Map<String, dynamic>;
+      crunchZeroForm['formThreshold'] = 0.0;
+      final lateralZeroTarget =
+          withSentinelRegressions['assets/config/exercises/lateral_raise.json']!
+              as Map<String, dynamic>;
+      lateralZeroTarget['targetMinAngle'] = 0.0;
+      final sentinelReport = _runSchemaAudit(
+        definitions: catalog.definitions,
+        rawJsonByAssetPath: withSentinelRegressions,
+      );
+      expect(
+        sentinelReport.checksByAssetPath['assets/config/exercises/squat.json'],
+        contains(ExerciseConfigSchemaCheck.explicitRangeRepKeys),
+      );
+      expect(
+        sentinelReport.checksByAssetPath['assets/config/exercises/crunch.json'],
+        contains(ExerciseConfigSchemaCheck.explicitRangeRepKeys),
+      );
+      expect(
+        sentinelReport
+            .checksByAssetPath['assets/config/exercises/lateral_raise.json'],
+        contains(ExerciseConfigSchemaCheck.explicitRangeRepKeys),
+      );
+    });
   });
 }
