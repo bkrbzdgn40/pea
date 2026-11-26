@@ -412,7 +412,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
         hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
       );
       final formThresholdResolution = _thresholdBookkeeper.resolve(
-        baseThreshold: _config.formThreshold,
+        baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
         sessionCalibrationBaseline:
             _calibrationProjector.sessionCalibrationBaseline,
         selectedRangeRepSide: _rangeRepSideLabel(
@@ -687,7 +687,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
     );
     final formThresholdResolution = _thresholdBookkeeper.resolve(
-      baseThreshold: _config.formThreshold,
+      baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
       sessionCalibrationBaseline:
           _calibrationProjector.sessionCalibrationBaseline,
       selectedRangeRepSide: selectedSideLabel,
@@ -706,6 +706,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       peakThreshold: _config.thresholdPeak,
     );
     final hasTechniqueViolation =
+        _config.formCheckEnabled &&
         usesLegacyFormMetricTechnique &&
         shouldEvaluateTechnique &&
         _techniqueEvaluator
@@ -1592,7 +1593,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       selectedRangeRepSide: selectedSideLabel,
     );
     final formThresholdResolution = _thresholdBookkeeper.resolve(
-      baseThreshold: _config.formThreshold,
+      baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
       sessionCalibrationBaseline:
           _calibrationProjector.sessionCalibrationBaseline,
       selectedRangeRepSide: preview.selectedRangeRepSide,

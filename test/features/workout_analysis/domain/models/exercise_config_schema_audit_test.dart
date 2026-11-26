@@ -775,16 +775,32 @@ void main() {
                 as Map<String, dynamic>;
         expect(squatMap.remove('thresholdPeak'), isNotNull);
 
-        // Proves ExerciseConfig.fromMap alone hides missing thresholdPeak via fallback 0.0,
-        // while the schema audit catches the omission.
-        final parsedWithFallback = ExerciseConfig.fromMap(squatMap);
-        expect(parsedWithFallback.thresholdPeak, 0.0);
+        // Both strict ExerciseConfig.fromMap and the schema audit catch missing
+        // required range-rep keys instead of silently falling back to 0.0.
+        expect(
+          () => ExerciseConfig.fromMap(squatMap),
+          throwsA(
+            isA<FormatException>().having(
+              (FormatException e) => e.message.toString(),
+              'message',
+              contains('ExerciseConfig.thresholdPeak'),
+            ),
+          ),
+        );
 
         final report = _runSchemaAudit(
           definitions: catalog.definitions,
           rawJsonByAssetPath: clonedAssets,
         );
 
+        expect(
+          report.findings.any(
+            (_SchemaFinding f) =>
+                f.assetPath == 'assets/config/exercises/squat.json' &&
+                f.check == ExerciseConfigSchemaCheck.fromMapParse,
+          ),
+          isTrue,
+        );
         expect(
           report.findings.any(
             (_SchemaFinding f) =>

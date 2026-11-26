@@ -3,10 +3,18 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/range_rep_rep_scoring_service.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/range_rep_threshold_resolver.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/analysis_frame.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_config.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/hold_contract.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/hold_side.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/range_rep_contract.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/range_rep_validation_result.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/session_calibration_baseline.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_diagnostics.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_engine.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_validation_policy.dart';
 
 void main() {
   group('ExerciseConfig.fromMap', () {
@@ -421,6 +429,12 @@ void main() {
         'thresholdNeutral': 160.0,
         'thresholdActive': 150.0,
         'thresholdPeak': 95.0,
+        'idealDescentSeconds': 1.5,
+        'idealAscentSeconds': 1.0,
+        'tempoToleranceRatio': 0.25,
+        'formThreshold': 45.0,
+        'targetMinAngle': 70.0,
+        'tempoPenaltyPerSecond': 20.0,
       });
 
       expect(config.rangeRepSignals, isNull);
@@ -529,6 +543,14 @@ void main() {
         'thresholdNeutral': 160.0,
         'thresholdActive': 150.0,
         'thresholdPeak': 95.0,
+        'idealDescentSeconds': 1.5,
+        'idealAscentSeconds': 1.0,
+        'tempoToleranceRatio': 0.25,
+        'formCheckEnabled': true,
+        'formThreshold': 45.0,
+        'targetMinAngleEnabled': true,
+        'targetMinAngle': 70.0,
+        'tempoPenaltyPerSecond': 20.0,
         'futureTopLevelKey': 'still-accepted',
       });
 
@@ -940,6 +962,391 @@ void main() {
             ),
           ),
         );
+      },
+    );
+
+    test(
+      'throws FormatException with key path when any required range-rep key is missing',
+      () {
+        Map<String, dynamic> validRangeRepMap() => <String, dynamic>{
+          'name': 'Squat',
+          'primaryJoint': 'leftKnee',
+          'joint1': 'leftHip',
+          'joint2': 'leftAnkle',
+          'thresholdNeutral': 160.0,
+          'thresholdActive': 150.0,
+          'thresholdPeak': 95.0,
+          'idealDescentSeconds': 1.5,
+          'idealAscentSeconds': 1.0,
+          'tempoToleranceRatio': 0.25,
+          'formCheckEnabled': true,
+          'formThreshold': 45.0,
+          'targetMinAngleEnabled': true,
+          'targetMinAngle': 70.0,
+          'tempoPenaltyPerSecond': 20.0,
+        };
+
+        const requiredKeys = <String>[
+          'thresholdNeutral',
+          'thresholdActive',
+          'thresholdPeak',
+          'idealDescentSeconds',
+          'idealAscentSeconds',
+          'tempoToleranceRatio',
+          'formThreshold',
+          'targetMinAngle',
+          'tempoPenaltyPerSecond',
+        ];
+
+        for (final key in requiredKeys) {
+          final mutated = validRangeRepMap()..remove(key);
+          expect(
+            () => ExerciseConfig.fromMap(mutated),
+            throwsA(
+              isA<FormatException>().having(
+                (FormatException error) => error.message.toString(),
+                'message',
+                contains('ExerciseConfig.$key'),
+              ),
+            ),
+            reason: 'missing $key must throw FormatException',
+          );
+        }
+
+        final missingTargetMaxMap = <String, dynamic>{
+          ...validRangeRepMap(),
+          'targetMinAngleEnabled': false,
+        }..remove('targetMinAngle');
+        expect(
+          () => ExerciseConfig.fromMap(missingTargetMaxMap),
+          throwsA(
+            isA<FormatException>().having(
+              (FormatException error) => error.message.toString(),
+              'message',
+              contains('ExerciseConfig.targetMaxAngle'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'rejects non-boolean flags and contradictory flag-threshold pairs',
+      () {
+        Map<String, dynamic> validRangeRepMap() => <String, dynamic>{
+          'name': 'Squat',
+          'primaryJoint': 'leftKnee',
+          'joint1': 'leftHip',
+          'joint2': 'leftAnkle',
+          'thresholdNeutral': 160.0,
+          'thresholdActive': 150.0,
+          'thresholdPeak': 95.0,
+          'idealDescentSeconds': 1.5,
+          'idealAscentSeconds': 1.0,
+          'tempoToleranceRatio': 0.25,
+          'formCheckEnabled': true,
+          'formThreshold': 45.0,
+          'targetMinAngleEnabled': true,
+          'targetMinAngle': 70.0,
+          'tempoPenaltyPerSecond': 20.0,
+        };
+
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'formCheckEnabled': 'yes',
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (FormatException e) => e.message.toString(),
+              'message',
+              contains('ExerciseConfig.formCheckEnabled must be a boolean.'),
+            ),
+          ),
+        );
+
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'targetMinAngleEnabled': 1,
+          }),
+          throwsA(
+            isA<FormatException>().having(
+              (FormatException e) => e.message.toString(),
+              'message',
+              contains(
+                'ExerciseConfig.targetMinAngleEnabled must be a boolean.',
+              ),
+            ),
+          ),
+        );
+
+        // Contradictions for formCheckEnabled:
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'formCheckEnabled': true,
+            'formThreshold': 0.0,
+          }),
+          throwsA(isA<FormatException>()),
+        );
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'formCheckEnabled': false,
+            'formThreshold': 45.0,
+          }),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Contradictions for targetMinAngleEnabled:
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'targetMinAngleEnabled': true,
+            'targetMinAngle': 0.0,
+          }),
+          throwsA(isA<FormatException>()),
+        );
+        expect(
+          () => ExerciseConfig.fromMap(<String, dynamic>{
+            ...validRangeRepMap(),
+            'targetMinAngleEnabled': false,
+            'targetMaxAngle': 120.0,
+            'targetMinAngle': 70.0,
+          }),
+          throwsA(isA<FormatException>()),
+        );
+        expect(
+          () => ExerciseConfig.fromMap(
+            <String, dynamic>{
+              ...validRangeRepMap(),
+              'targetMinAngleEnabled': false,
+              'targetMaxAngle': 0.0,
+            }..remove('targetMinAngle'),
+          ),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Legacy negative values rejected:
+        expect(
+          () => ExerciseConfig.fromMap(
+            validRangeRepMap()
+              ..remove('formCheckEnabled')
+              ..['formThreshold'] = -5.0,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+        expect(
+          () => ExerciseConfig.fromMap(
+            validRangeRepMap()
+              ..remove('targetMinAngleEnabled')
+              ..['targetMinAngle'] = -1.0,
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test(
+      'maps legacy JSON without explicit flags identically to legacy semantics',
+      () {
+        final legacyDisabledForm = ExerciseConfig.fromMap(<String, dynamic>{
+          'name': 'Legacy Crunch',
+          'primaryJoint': 'leftHip',
+          'joint1': 'leftShoulder',
+          'joint2': 'leftKnee',
+          'thresholdNeutral': 120.0,
+          'thresholdActive': 112.0,
+          'thresholdPeak': 108.0,
+          'idealDescentSeconds': 1.0,
+          'idealAscentSeconds': 1.2,
+          'tempoToleranceRatio': 0.25,
+          'formThreshold': 0.0,
+          'targetMinAngle': 105.0,
+          'tempoPenaltyPerSecond': 20.0,
+        });
+
+        expect(legacyDisabledForm.formCheckEnabled, isFalse);
+        expect(legacyDisabledForm.activeFormThreshold, isNull);
+        expect(legacyDisabledForm.formThreshold, 0.0);
+        expect(legacyDisabledForm.resolveFormThreshold(offset: 5.0), 0.0);
+        expect(legacyDisabledForm.targetMinAngleEnabled, isTrue);
+        expect(legacyDisabledForm.activeTargetMinAngle, 105.0);
+        expect(legacyDisabledForm.effectiveTargetMinAngle, 105.0);
+
+        final legacyIncreasingTargetMax =
+            ExerciseConfig.fromMap(<String, dynamic>{
+              'name': 'Legacy Lateral Raise',
+              'primaryJoint': 'leftShoulder',
+              'joint1': 'leftElbow',
+              'joint2': 'leftHip',
+              'thresholdNeutral': 32.0,
+              'thresholdActive': 35.0,
+              'thresholdPeak': 80.0,
+              'idealDescentSeconds': 1.0,
+              'idealAscentSeconds': 1.2,
+              'tempoToleranceRatio': 0.25,
+              'formThreshold': 145.0,
+              'targetMinAngle': 0.0,
+              'targetMaxAngle': 90.0,
+              'tempoPenaltyPerSecond': 20.0,
+            });
+
+        expect(legacyIncreasingTargetMax.formCheckEnabled, isTrue);
+        expect(legacyIncreasingTargetMax.activeFormThreshold, 145.0);
+        expect(legacyIncreasingTargetMax.targetMinAngleEnabled, isFalse);
+        expect(legacyIncreasingTargetMax.activeTargetMinAngle, isNull);
+        expect(legacyIncreasingTargetMax.effectiveTargetMinAngle, 0.0);
+        expect(legacyIncreasingTargetMax.targetMaxAngle, 90.0);
+      },
+    );
+
+    test(
+      'honors formCheckEnabled and targetMinAngleEnabled in runtime services',
+      () {
+        final baseMap = <String, dynamic>{
+          'name': 'Custom Exercise',
+          'primaryJoint': 'leftKnee',
+          'joint1': 'leftHip',
+          'joint2': 'leftAnkle',
+          'thresholdNeutral': 160.0,
+          'thresholdActive': 150.0,
+          'thresholdPeak': 95.0,
+          'idealDescentSeconds': 1.5,
+          'idealAscentSeconds': 1.0,
+          'tempoToleranceRatio': 0.25,
+          'formCheckEnabled': true,
+          'formThreshold': 45.0,
+          'targetMinAngleEnabled': true,
+          'targetMinAngle': 70.0,
+          'tempoPenaltyPerSecond': 20.0,
+        };
+
+        final formEnabledConfig = ExerciseConfig.fromMap(baseMap);
+        final formDisabledConfig = ExerciseConfig.fromMap(
+          <String, dynamic>{...baseMap, 'formCheckEnabled': false}
+            ..remove('formThreshold'),
+        );
+
+        expect(formEnabledConfig.resolveFormThreshold(offset: 5.0), 50.0);
+        expect(formDisabledConfig.resolveFormThreshold(offset: 5.0), 0.0);
+
+        final enabledEngine = RangeRepEngine(
+          config: formEnabledConfig,
+          initialNeutralConfirmationDuration: Duration.zero,
+        );
+        enabledEngine.update(
+          AnalysisFrame(primaryMetric: 162.0, formMetric: 50.0),
+        );
+        enabledEngine.update(
+          AnalysisFrame(primaryMetric: 145.0, formMetric: 30.0),
+        );
+        expect(enabledEngine.isFormBad, isTrue);
+
+        final disabledEngine = RangeRepEngine(
+          config: formDisabledConfig,
+          initialNeutralConfirmationDuration: Duration.zero,
+        );
+        disabledEngine.update(
+          AnalysisFrame(primaryMetric: 162.0, formMetric: 50.0),
+        );
+        disabledEngine.update(
+          AnalysisFrame(primaryMetric: 145.0, formMetric: 30.0),
+        );
+        expect(disabledEngine.isFormBad, isFalse);
+
+        const resolver = RangeRepThresholdResolver();
+        const baseline = SessionCalibrationBaseline(
+          analysisKind: 'rangeRep',
+          sampleCount: 5,
+          selectedSideLabel: 'left',
+          formMetricBaseline: 48.0,
+        );
+        final resolvedEnabled = resolver.resolve(
+          analysisKind: 'rangeRep',
+          config: formEnabledConfig,
+          baseThreshold: formEnabledConfig.formThreshold,
+          formThresholdCalibrationPolicy:
+              RangeRepFormThresholdCalibrationPolicy.enabled,
+          sessionCalibrationBaseline: baseline,
+          selectedRangeRepSide: 'left',
+        );
+        final resolvedDisabled = resolver.resolve(
+          analysisKind: 'rangeRep',
+          config: formDisabledConfig,
+          baseThreshold: formDisabledConfig.activeFormThreshold ?? 0.0,
+          formThresholdCalibrationPolicy:
+              RangeRepFormThresholdCalibrationPolicy.enabled,
+          sessionCalibrationBaseline: baseline,
+          selectedRangeRepSide: 'left',
+        );
+        expect(resolvedEnabled.decisionReason, 'measurement_correction_only');
+        expect(resolvedDisabled.decisionReason, 'form_check_disabled');
+
+        final decreasingConfig = formEnabledConfig;
+        final increasingConfig = ExerciseConfig.fromMap(<String, dynamic>{
+          'name': 'Custom Raising',
+          'primaryJoint': 'leftShoulder',
+          'joint1': 'leftElbow',
+          'joint2': 'leftHip',
+          'thresholdNeutral': 20.0,
+          'thresholdActive': 50.0,
+          'thresholdPeak': 120.0,
+          'idealDescentSeconds': 1.0,
+          'idealAscentSeconds': 1.2,
+          'tempoToleranceRatio': 0.25,
+          'formCheckEnabled': false,
+          'targetMinAngleEnabled': false,
+          'targetMaxAngle': 135.0,
+          'tempoPenaltyPerSecond': 20.0,
+        });
+
+        const scoringService = RangeRepRepScoringService();
+        final decScore = scoringService.score(
+          RangeRepRepScoringRequest(
+            completedRepCoreData: const RangeRepCompletedRepCoreData(
+              repIndex: 1,
+              minAngle: 70.0,
+              startAngle: 160.0,
+              primaryRom: 90.0,
+              worstFormMetric: 55.0,
+              descentDuration: Duration(milliseconds: 1500),
+              ascentDuration: Duration(milliseconds: 1000),
+              hadFormViolation: false,
+              completedPhaseSequence: true,
+            ),
+            postUpdateDiagnostics: const RangeRepDiagnosticsSnapshot(),
+            validationResult: RangeRepValidationResult.valid(),
+            config: decreasingConfig,
+            rangeRepContract: RangeRepContracts.squat,
+            rangeRepValidationConfig: const RangeRepValidationConfig(),
+          ),
+        );
+        final incScore = scoringService.score(
+          RangeRepRepScoringRequest(
+            completedRepCoreData: const RangeRepCompletedRepCoreData(
+              repIndex: 1,
+              minAngle: 135.0,
+              startAngle: 20.0,
+              primaryRom: 115.0,
+              worstFormMetric: 55.0,
+              descentDuration: Duration(milliseconds: 1000),
+              ascentDuration: Duration(milliseconds: 1200),
+              hadFormViolation: false,
+              completedPhaseSequence: true,
+            ),
+            postUpdateDiagnostics: const RangeRepDiagnosticsSnapshot(),
+            validationResult: RangeRepValidationResult.valid(),
+            config: increasingConfig,
+            rangeRepContract: RangeRepContracts.yRaise,
+            rangeRepValidationConfig: const RangeRepValidationConfig(
+              minAcceptableRomDelta: 60.0,
+            ),
+          ),
+        );
+        expect(decScore.finalScore, 100.0);
+        expect(incScore.finalScore, 100.0);
       },
     );
   });
