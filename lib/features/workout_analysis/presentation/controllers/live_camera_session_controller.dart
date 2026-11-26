@@ -15,6 +15,13 @@ import '../providers/live_pause_controller.dart';
 import '../providers/preparation_camera_controller.dart';
 import '../providers/workout_controller.dart';
 
+/// Coalesces rapid `inactive` <-> `resumed` focus transitions before restarting
+/// the image stream so transient OS interruptions neither double-start nor
+/// exceed the <1s resume target.
+const Duration defaultCameraLifecycleResumeDebounce = Duration(
+  milliseconds: 180,
+);
+
 /// Owns the live route's camera stream, recovery, and geometry lifecycle.
 ///
 /// The controller deliberately does not own navigation or workout-plan state.
@@ -32,6 +39,8 @@ class LiveCameraSessionController {
     required VoidCallback onPermissionRequired,
     CameraFocusStabilizer? cameraFocusStabilizer,
     CameraImageStreamCoordinator? imageStreamCoordinator,
+    Duration resumeDebounceDuration = defaultCameraLifecycleResumeDebounce,
+    Future<PermissionStatus> Function()? readCameraPermissionStatus,
   }) : _ref = ref,
        _isMounted = isMounted,
        _notifyStateChanged = notifyStateChanged,
@@ -44,7 +53,21 @@ class LiveCameraSessionController {
            cameraFocusStabilizer ??
            CameraFocusStabilizer(debugLabel: 'live-analysis'),
        _imageStreamCoordinator =
-           imageStreamCoordinator ?? CameraImageStreamCoordinator();
+           imageStreamCoordinator ?? CameraImageStreamCoordinator(),
+       _resumeDebounceDuration = resumeDebounceDuration,
+       _readCameraPermissionStatus =
+           readCameraPermissionStatus ?? _defaultReadCameraPermissionStatus {
+    if (_resumeDebounceDuration < Duration.zero) {
+      throw ArgumentError.value(
+        resumeDebounceDuration,
+        'resumeDebounceDuration',
+        'Must not be negative.',
+      );
+    }
+  }
+
+  static Future<PermissionStatus> _defaultReadCameraPermissionStatus() =>
+      Permission.camera.status;
 
   final WidgetRef _ref;
   final bool Function() _isMounted;
@@ -56,9 +79,12 @@ class LiveCameraSessionController {
   final VoidCallback _onPermissionRequired;
   final CameraFocusStabilizer _cameraFocusStabilizer;
   final CameraImageStreamCoordinator _imageStreamCoordinator;
+  final Duration _resumeDebounceDuration;
+  final Future<PermissionStatus> Function() _readCameraPermissionStatus;
 
   ProviderSubscription<AsyncValue<CameraController>>? _cameraSubscription;
   Timer? _recoveryTimer;
+  Timer? _resumeDebounceTimer;
   CameraController? _latestCameraController;
   CameraController? _observedCameraController;
   DeviceOrientation? _observedDeviceOrientation;
@@ -66,6 +92,7 @@ class LiveCameraSessionController {
   DeviceOrientation _displayDeviceOrientation = DeviceOrientation.portraitUp;
   bool _isRecoveringCamera = false;
   bool _isRecoveringCameraRefreshInFlight = false;
+  bool _requiresFullCameraRebuild = false;
   bool _ensureStartScheduled = false;
   bool _isDisposed = false;
 
@@ -81,16 +108,24 @@ class LiveCameraSessionController {
     _cameraSubscription = _ref.listenManual<AsyncValue<CameraController>>(
       cameraProvider,
       (_, next) {
-        next.whenData((controller) {
-          _latestCameraController = controller;
-          unawaited(
-            _cameraFocusStabilizer.lockForAnalysis(
-              controller,
-              settleDuration: const Duration(milliseconds: 900),
-            ),
-          );
-          _scheduleEnsureLatestStream();
-        });
+        if (next.isLoading || !next.hasValue) {
+          return;
+        }
+        final controller = next.requireValue;
+        _latestCameraController = controller;
+        _requiresFullCameraRebuild = false;
+        if (_isRecoveringCamera) {
+          _recoveryTimer?.cancel();
+          _isRecoveringCamera = false;
+          _notifyStateChanged();
+        }
+        unawaited(
+          _cameraFocusStabilizer.lockForAnalysis(
+            controller,
+            settleDuration: const Duration(milliseconds: 900),
+          ),
+        );
+        _scheduleEnsureLatestStream();
       },
       fireImmediately: true,
     );
@@ -105,20 +140,24 @@ class LiveCameraSessionController {
   }
 
   Future<void> handleAppLifecycleState(AppLifecycleState state) async {
-    if (_sessionLifecycle()?.isFinishing ?? false) {
+    if (_isDisposed || (_sessionLifecycle()?.isFinishing ?? false)) {
       return;
     }
 
     if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _cancelResumeDebounce();
+      _interruptForLifecyclePause();
+      _cameraFocusStabilizer.cancelPending();
+      await stopImageStream();
+      return;
+    }
+
+    if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      _ref
-          .read(workoutControllerProvider.notifier)
-          .handleLifecycleInterruption(reason: 'app lifecycle pause');
-      _ref
-          .read(livePauseControllerProvider.notifier)
-          .handleLifecycleInterruption();
-      unawaited(_setScreenAwake(false));
+      _cancelResumeDebounce();
+      _requiresFullCameraRebuild = true;
+      _interruptForLifecyclePause();
       markRecovering();
       _cameraFocusStabilizer.cancelPending();
       await stopImageStream();
@@ -126,16 +165,104 @@ class LiveCameraSessionController {
     }
 
     if (state == AppLifecycleState.resumed) {
-      if (_hasAnalysisSelection()) {
-        unawaited(_setScreenAwake(true));
-      }
-      await recoverIfAllowed();
+      _cancelResumeDebounce();
+      _resumeDebounceTimer = Timer(_resumeDebounceDuration, () {
+        _resumeDebounceTimer = null;
+        unawaited(_handleDebouncedResume());
+      });
     }
+  }
+
+  void _interruptForLifecyclePause() {
+    _ref
+        .read(workoutControllerProvider.notifier)
+        .handleLifecycleInterruption(reason: 'app lifecycle pause');
+    _ref
+        .read(livePauseControllerProvider.notifier)
+        .handleLifecycleInterruption();
+    unawaited(_setScreenAwake(false));
+  }
+
+  void _cancelResumeDebounce() {
+    _resumeDebounceTimer?.cancel();
+    _resumeDebounceTimer = null;
+  }
+
+  Future<void> _handleDebouncedResume() async {
+    if (_isDisposed ||
+        !_isMounted() ||
+        (_sessionLifecycle()?.isFinishing ?? false)) {
+      return;
+    }
+
+    if (!_hasAnalysisSelection()) {
+      return;
+    }
+
+    unawaited(_setScreenAwake(true));
+
+    if (_requiresFullCameraRebuild || _isRecoveringCamera) {
+      await recoverIfAllowed();
+      return;
+    }
+
+    final controller = _reusableHealthyController();
+    if (controller == null) {
+      await recoverIfAllowed();
+      return;
+    }
+
+    _latestCameraController = controller;
+    unawaited(
+      _cameraFocusStabilizer.lockForAnalysis(
+        controller,
+        settleDuration: const Duration(milliseconds: 900),
+      ),
+    );
+    _ensureImageStream(controller);
+    await _imageStreamCoordinator.waitForIdle();
+  }
+
+  CameraController? _reusableHealthyController() {
+    final cameraState = _ref.read(cameraProvider);
+    if (cameraState.isLoading || cameraState.hasError) {
+      return null;
+    }
+
+    final controller = cameraState.asData?.value;
+    if (controller == null) {
+      return null;
+    }
+
+    final value = safeControllerValue(controller);
+    if (value == null || !value.isInitialized || value.hasError) {
+      return null;
+    }
+
+    try {
+      void noopListener() {}
+      controller.addListener(noopListener);
+      controller.removeListener(noopListener);
+    } catch (_) {
+      return null;
+    }
+
+    return controller;
+  }
+
+  void _handleStreamStartFailure(Object error, StackTrace stackTrace) {
+    debugPrint(
+      'Live camera stream restart failed (${error.runtimeType}); '
+      'falling back to full camera rebuild.',
+    );
+    _requiresFullCameraRebuild = true;
+    unawaited(recoverIfAllowed());
   }
 
   Future<void> recoverIfAllowed() async {
     final sessionLifecycle = _sessionLifecycle();
-    if ((sessionLifecycle?.isFinishing ?? false) ||
+    if (_isDisposed ||
+        (sessionLifecycle?.isFinishing ?? false) ||
         _isRecoveringCameraRefreshInFlight) {
       return;
     }
@@ -150,27 +277,35 @@ class LiveCameraSessionController {
     markRecovering();
 
     try {
-      final status = await Permission.camera.status;
-      if (!_isMounted() || (sessionLifecycle?.isFinishing ?? false)) {
+      final status = await _readCameraPermissionStatus();
+      if (_isDisposed ||
+          !_isMounted() ||
+          (sessionLifecycle?.isFinishing ?? false)) {
         return;
       }
 
       if (!status.isGranted) {
         await stopImageStream();
-        if (!_isMounted() || (sessionLifecycle?.isFinishing ?? false)) {
+        if (_isDisposed ||
+            !_isMounted() ||
+            (sessionLifecycle?.isFinishing ?? false)) {
           return;
         }
 
+        _requiresFullCameraRebuild = false;
         _ref.invalidate(cameraProvider);
         _onPermissionRequired();
         return;
       }
 
       await stopImageStream();
-      if (!_isMounted() || (sessionLifecycle?.isFinishing ?? false)) {
+      if (_isDisposed ||
+          !_isMounted() ||
+          (sessionLifecycle?.isFinishing ?? false)) {
         return;
       }
 
+      _requiresFullCameraRebuild = false;
       _ref.invalidate(cameraProvider);
     } finally {
       _isRecoveringCameraRefreshInFlight = false;
@@ -178,7 +313,7 @@ class LiveCameraSessionController {
   }
 
   void markRecovering() {
-    if (!_isMounted()) {
+    if (_isDisposed || !_isMounted()) {
       return;
     }
 
@@ -190,7 +325,7 @@ class LiveCameraSessionController {
 
     _recoveryTimer?.cancel();
     _recoveryTimer = Timer(const Duration(seconds: 3), () {
-      if (!_isMounted() || !_isRecoveringCamera) {
+      if (_isDisposed || !_isMounted() || !_isRecoveringCamera) {
         return;
       }
       _isRecoveringCamera = false;
@@ -220,6 +355,7 @@ class LiveCameraSessionController {
       return;
     }
     _isDisposed = true;
+    _cancelResumeDebounce();
     _cameraSubscription?.close();
     _cameraSubscription = null;
     _recoveryTimer?.cancel();
@@ -282,6 +418,7 @@ class LiveCameraSessionController {
             );
       },
       onError: (_, _) => _markRecoveringAfterFrame(),
+      onStartError: _handleStreamStartFailure,
     );
   }
 

@@ -77,6 +77,7 @@ class CameraImageStreamCoordinator {
         _noMinimumFrameInterval,
     String debugLabel = 'camera',
     void Function(Object error, StackTrace stackTrace)? onError,
+    void Function(Object error, StackTrace stackTrace)? onStartError,
   }) {
     if (_isDisposed || !shouldStart()) {
       return;
@@ -107,6 +108,7 @@ class CameraImageStreamCoordinator {
         minimumFrameInterval: minimumFrameInterval,
         debugLabel: debugLabel,
         onError: onError,
+        onStartError: onStartError,
       ),
     );
   }
@@ -146,6 +148,7 @@ class CameraImageStreamCoordinator {
     required CameraImageStreamIntervalReader minimumFrameInterval,
     required String debugLabel,
     required void Function(Object error, StackTrace stackTrace)? onError,
+    required void Function(Object error, StackTrace stackTrace)? onStartError,
   }) async {
     try {
       if (!_isCurrentClaim(generation, controller, shouldStart)) {
@@ -208,7 +211,7 @@ class CameraImageStreamCoordinator {
       if (identical(_ownedController, controller)) {
         _ownedController = null;
       }
-      _notifyError(onError, error, stackTrace);
+      _notifyError(onStartError ?? onError, error, stackTrace);
     } finally {
       if (identical(_claimingController, controller)) {
         _claimingController = null;
