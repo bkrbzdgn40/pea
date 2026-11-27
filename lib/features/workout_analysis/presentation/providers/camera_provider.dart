@@ -7,6 +7,14 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'settings_provider.dart';
 
+/// Target hardware capture frame rate requested from the camera plugin.
+///
+/// Android Camera2/CameraX devices commonly expose `[15, 15]` as a standard
+/// fixed low-FPS AE range (`10`-`15` fps target in Roadmap 2.7), whereas lower
+/// values are often omitted and ignored. Platforms or devices that do not honor
+/// this setting fall back to the Dart `100 ms` analysis throttle.
+const int kWorkoutCameraTargetFps = 15;
+
 final cameraProvider = FutureProvider.autoDispose<CameraController>((
   ref,
 ) async {
@@ -46,9 +54,12 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
 
     final initializedController = CameraController(
       selectedCamera,
-      _resolutionPreset(cameraSettings.cameraQuality),
+      workoutCameraResolutionPreset(cameraSettings.cameraQuality),
       enableAudio: false,
-      imageFormatGroup: _cameraImageFormatGroup,
+      fps: kWorkoutCameraTargetFps,
+      imageFormatGroup: workoutCameraImageFormatGroupForPlatform(
+        defaultTargetPlatform,
+      ),
     );
     controller = initializedController;
 
@@ -81,7 +92,8 @@ CameraLensDirection _cameraLensDirection(WorkoutCameraPreference preference) {
   };
 }
 
-ResolutionPreset _resolutionPreset(WorkoutCameraQuality quality) {
+@visibleForTesting
+ResolutionPreset workoutCameraResolutionPreset(WorkoutCameraQuality quality) {
   return switch (quality) {
     WorkoutCameraQuality.low => ResolutionPreset.low,
     WorkoutCameraQuality.medium => ResolutionPreset.medium,
@@ -89,8 +101,11 @@ ResolutionPreset _resolutionPreset(WorkoutCameraQuality quality) {
   };
 }
 
-ImageFormatGroup get _cameraImageFormatGroup {
-  switch (defaultTargetPlatform) {
+@visibleForTesting
+ImageFormatGroup workoutCameraImageFormatGroupForPlatform(
+  TargetPlatform platform,
+) {
+  switch (platform) {
     case TargetPlatform.iOS:
       return ImageFormatGroup.bgra8888;
     case TargetPlatform.android:

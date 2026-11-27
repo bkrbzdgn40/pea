@@ -221,6 +221,12 @@ void main() {
 
       final initialController = await container.read(cameraProvider.future);
       expect(fakeCameraPlatform.createCallCount, 1);
+      expect(fakeCameraPlatform.createdMediaSettings, hasLength(1));
+      expect(
+        fakeCameraPlatform.createdMediaSettings.last.fps,
+        kWorkoutCameraTargetFps,
+      );
+      expect(fakeCameraPlatform.createdMediaSettings.last.enableAudio, isFalse);
 
       final settingsController = container.read(
         settingsControllerProvider.notifier,
@@ -247,12 +253,20 @@ void main() {
         backController.description.lensDirection,
         CameraLensDirection.back,
       );
+      expect(
+        fakeCameraPlatform.createdMediaSettings.last.fps,
+        kWorkoutCameraTargetFps,
+      );
 
       await settingsController.setCameraQuality(WorkoutCameraQuality.high);
       final highQualityController = await container.read(cameraProvider.future);
       expect(fakeCameraPlatform.createCallCount, 3);
       expect(highQualityController, isNot(same(backController)));
       expect(highQualityController.resolutionPreset, ResolutionPreset.high);
+      expect(
+        fakeCameraPlatform.createdMediaSettings.last.fps,
+        kWorkoutCameraTargetFps,
+      );
 
       await fakeCameraPlatform.waitForDisposals(2);
       expect(fakeCameraPlatform.disposedCameraIds, <int>[1, 2]);
@@ -263,6 +277,9 @@ void main() {
 class _FakeCameraPlatform extends CameraPlatform {
   int createCallCount = 0;
   final List<int> disposedCameraIds = <int>[];
+  final List<MediaSettings> createdMediaSettings = <MediaSettings>[];
+  final List<ImageFormatGroup> initializedImageFormatGroups =
+      <ImageFormatGroup>[];
   int? _expectedDisposeCount;
   Completer<void>? _disposalsCompleter;
 
@@ -278,6 +295,9 @@ class _FakeCameraPlatform extends CameraPlatform {
     }
     return completer.future;
   }
+
+  @override
+  bool supportsImageStreaming() => true;
 
   @override
   Future<List<CameraDescription>> availableCameras() async {
@@ -302,6 +322,12 @@ class _FakeCameraPlatform extends CameraPlatform {
     bool enableAudio = false,
   }) async {
     createCallCount += 1;
+    createdMediaSettings.add(
+      MediaSettings(
+        resolutionPreset: resolutionPreset,
+        enableAudio: enableAudio,
+      ),
+    );
     return createCallCount;
   }
 
@@ -311,6 +337,7 @@ class _FakeCameraPlatform extends CameraPlatform {
     MediaSettings mediaSettings,
   ) async {
     createCallCount += 1;
+    createdMediaSettings.add(mediaSettings);
     return createCallCount;
   }
 
@@ -318,7 +345,9 @@ class _FakeCameraPlatform extends CameraPlatform {
   Future<void> initializeCamera(
     int cameraId, {
     ImageFormatGroup imageFormatGroup = ImageFormatGroup.unknown,
-  }) async {}
+  }) async {
+    initializedImageFormatGroups.add(imageFormatGroup);
+  }
 
   @override
   Stream<CameraInitializedEvent> onCameraInitialized(int cameraId) {
@@ -333,6 +362,11 @@ class _FakeCameraPlatform extends CameraPlatform {
         true,
       ),
     );
+  }
+
+  @override
+  Stream<CameraErrorEvent> onCameraError(int cameraId) {
+    return Stream<CameraErrorEvent>.multi((_) {});
   }
 
   @override
