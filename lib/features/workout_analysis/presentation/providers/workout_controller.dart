@@ -230,8 +230,12 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   @override
   WorkoutState build() {
-    // Rebuilding analysis dependencies starts a fresh analysis engine/filter
-    // state. Riverpod can rerun build() on this same Notifier instance.
+    // Watched exercise and configuration dependencies rebuild this notifier
+    // with a fresh WorkoutAnalysisRuntime when the active exercise changes.
+    // poseDetectorProvider is intentionally retained via ref.listen rather than
+    // ref.watch so replacing a timed-out or retried PoseDetector does not
+    // rebuild WorkoutController or wipe in-session progress; retryAnalysis()
+    // explicitly resets stabilizer, temporal, filter, and failure-policy state.
     ref.listen<PoseDetector>(
       poseDetectorProvider,
       (_, _) {},
@@ -429,7 +433,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   void _interruptAnalysisForFailure(WorkoutAnalysisFailureKind kind) {
     _frameProcessor.resetTemporalState();
-    final reason = 'analysis ${kind.name}';
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis ${kind.name}');
+  }
+
+  void _interruptCoordinatorAndClearLiveOutput({required String reason}) {
     if (_engineKind == EngineKind.rangeRep) {
       final snapshot = _rangeRepCoordinatorOrThrow()
           .handleLifecycleInterruption(reason: reason);
@@ -462,8 +469,12 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
   void retryAnalysis() {
     _analysisFailurePolicy.reset();
     _frameProcessor.resetAfterFailure();
+    _lastExerciseMetrics = const ExerciseMetrics.noPose();
+    _liveMetricsRepCount = null;
+    _liveMetricsAlternatingRepCount = null;
     _feedbackDelivery.reset();
     _rangeRepTempoVoiceConfirmationPolicy.reset();
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis retry');
     ref.read(workoutAnalysisHealthControllerProvider.notifier).reset();
     ref.read(liveRangeRepOutcomeProvider.notifier).reset();
     ref.read(liveTrackingControllerProvider.notifier).reset();

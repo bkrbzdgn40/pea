@@ -652,6 +652,8 @@ class DefaultHoldCoordinator implements HoldCoordinator {
   }
 
   void _resetHoldMetricFilters() {
+    _primaryMetricFilter.reset();
+    _formMetricFilter.reset();
     for (final filter in _holdSignalFilters.values) {
       filter.reset();
     }

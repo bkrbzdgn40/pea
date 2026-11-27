@@ -216,6 +216,9 @@ class WorkoutFrameProcessor {
 
   void resetTemporalState() {
     _hasTemporalCameraContext = false;
+    _temporalSensorOrientation = null;
+    _temporalCameraLensDirection = null;
+    _temporalDeviceOrientation = null;
     _runtime.poseAcceptanceStabilizer.reset();
     _runtime.primaryMetricNormalizer?.reset();
     _runtime.rangeRepTemporalContinuityTracker?.reset();
@@ -223,6 +226,7 @@ class WorkoutFrameProcessor {
 
   void resetAfterFailure() {
     _isSuspendedAfterTimeout = false;
+    _pipeline.resetSchedulingState();
     resetTemporalState();
   }
 

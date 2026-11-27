@@ -198,6 +198,12 @@ class WorkoutFramePosePipeline {
     _isProcessing = false;
   }
 
+  void resetSchedulingState() {
+    if (!_isProcessing) {
+      _lastAnalysisStartedAt = null;
+    }
+  }
+
   Future<FramePosePipelineResult> processCameraFrame({
     required CameraImage image,
     required int sensorOrientation,

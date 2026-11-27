@@ -21,6 +21,7 @@ import 'package:pose_estimation_app/features/workout_analysis/domain/models/hold
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/range_rep_contract.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_analysis_engine.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_validation_policy.dart';
+import 'package:pose_estimation_app/features/workout_analysis/infrastructure/converters/input_image_converter.dart';
 
 import '../../../support/workout_analysis_test_support.dart';
 
@@ -578,6 +579,69 @@ void main() {
       expect(snapshot.analysisExceptionCount, 2);
     },
   );
+
+  test(
+    'resetAfterFailure clears camera throttle gate and temporal camera context',
+    () async {
+      final clock = TestFakeClock();
+      final pipeline = WorkoutFramePosePipeline(
+        inputImageConverter: const _FakeInputImageConverter(),
+        analysisFrameInterval: const Duration(milliseconds: 100),
+      );
+      final runtime = _buildRuntime(
+        clock: clock,
+        pipeline: pipeline,
+        diagnosticsEnabled: false,
+      );
+      final detector = TestQueuedPoseDetector()
+        ..enqueue(const <Pose>[])
+        ..enqueue(const <Pose>[]);
+      final processor = WorkoutFrameProcessor(
+        runtime: runtime,
+        clock: clock.now,
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {},
+        ),
+      );
+
+      final first = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(first.status, WorkoutFrameProcessingStatus.analyzed);
+
+      final throttled = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(throttled.status, WorkoutFrameProcessingStatus.throttledDrop);
+
+      processor.resetAfterFailure();
+
+      // Without advancing the clock, the cleared throttle gate lets the post-retry
+      // camera frame proceed immediately.
+      final postReset = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(postReset.status, WorkoutFrameProcessingStatus.analyzed);
+    },
+  );
 }
 
 WorkoutAnalysisRuntime _buildRuntime({
@@ -720,6 +784,20 @@ class _PendingPoseDetector implements PoseDetector {
 class _FakeCameraImage implements CameraImage {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeInputImageConverter implements InputImageConverter {
+  const _FakeInputImageConverter();
+
+  @override
+  InputImage? convert(
+    CameraImage image, {
+    required int sensorOrientation,
+    required DeviceOrientation? deviceOrientation,
+    required CameraLensDirection? lensDirection,
+  }) {
+    return dummyInputImage();
+  }
 }
 
 class _CloseTrackingPoseDetector implements PoseDetector {
