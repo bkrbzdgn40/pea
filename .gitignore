@@ -52,3 +52,8 @@ watch-tar.ps1
 /functions/.env.*
 !/functions/.env.example
 /functions/.secret.local
+
+# Performance & device logs (0.1 rule: never commit raw logcat/dumpsys dumps)
+performance_logs/
+*.logcat*
+.dart_appdata/
