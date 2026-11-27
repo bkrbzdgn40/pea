@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/setup_readiness_state.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/camera_lifecycle_recovery_coordinator.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/camera_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/exercise_config_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/preparation_camera_controller.dart';
@@ -679,6 +680,236 @@ void main() {
 
     expect(cameraController.stopImageStreamCallCount, 1);
   });
+
+  testWidgets(
+    'inactive -> resumed restarts stream after debounce without invalidating cameraProvider',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+
+      await pumpTestApp(
+        tester,
+        home: const PreparationScreen(),
+        overrides: <Override>[
+          selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
+          exerciseConfigProvider.overrideWith((ref) => buildSquatConfig()),
+          cameraProvider.overrideWith((ref) async {
+            cameraBuildCount += 1;
+            final controller = _FakeCameraController(
+              name: 'prep-cam-$cameraBuildCount',
+            );
+            createdControllers.add(controller);
+            ref.onDispose(controller.dispose);
+            return controller;
+          }),
+          preparationCameraControllerProvider.overrideWith(
+            () => _FakePreparationCameraController(),
+          ),
+          screenAwakeControllerProvider.overrideWithValue(
+            _buildNoopScreenAwakeController(),
+          ),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 1);
+      final firstController = createdControllers.single;
+      expect(firstController.startImageStreamCallCount, 1);
+      expect(firstController.value.isStreamingImages, isTrue);
+      expect(
+        find.byKey(const ValueKey<String>('preparation-start-gate-active')),
+        findsOneWidget,
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await tester.pump();
+
+      expect(firstController.stopImageStreamCallCount, 1);
+      expect(firstController.value.isStreamingImages, isFalse);
+      expect(cameraBuildCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(firstController.startImageStreamCallCount, 1);
+
+      await tester.pump(
+        defaultCameraLifecycleResumeDebounce - const Duration(milliseconds: 90),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 1);
+      expect(firstController.startImageStreamCallCount, 2);
+      expect(firstController.value.isStreamingImages, isTrue);
+      expect(
+        find.byKey(const ValueKey<String>('preparation-start-gate-active')),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'paused -> resumed and detached -> resumed rebuild cameraProvider after debounce',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+
+      await pumpTestApp(
+        tester,
+        home: const PreparationScreen(),
+        overrides: <Override>[
+          selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
+          exerciseConfigProvider.overrideWith((ref) => buildSquatConfig()),
+          cameraProvider.overrideWith((ref) async {
+            cameraBuildCount += 1;
+            final controller = _FakeCameraController(
+              name: 'prep-cam-$cameraBuildCount',
+            );
+            createdControllers.add(controller);
+            ref.onDispose(controller.dispose);
+            return controller;
+          }),
+          preparationCameraControllerProvider.overrideWith(
+            () => _FakePreparationCameraController(),
+          ),
+          screenAwakeControllerProvider.overrideWithValue(
+            _buildNoopScreenAwakeController(),
+          ),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(cameraBuildCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      await tester.pump();
+      expect(createdControllers[0].stopImageStreamCallCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(cameraBuildCount, 1);
+
+      await tester.pump(
+        defaultCameraLifecycleResumeDebounce - const Duration(milliseconds: 90),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 2);
+      expect(createdControllers[1].startImageStreamCallCount, 1);
+      expect(createdControllers[1].value.isStreamingImages, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      await tester.pump();
+      await tester.pump();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 3);
+      expect(createdControllers[2].startImageStreamCallCount, 1);
+      expect(createdControllers[2].value.isStreamingImages, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'inactive -> resumed falls back to full cameraProvider rebuild when startImageStream fails or controller is unhealthy',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+
+      await pumpTestApp(
+        tester,
+        home: const PreparationScreen(),
+        overrides: <Override>[
+          selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
+          exerciseConfigProvider.overrideWith((ref) => buildSquatConfig()),
+          cameraProvider.overrideWith((ref) async {
+            cameraBuildCount += 1;
+            final controller = _FakeCameraController(
+              name: 'prep-cam-$cameraBuildCount',
+              failOnStartCallNumber: cameraBuildCount == 1 ? 2 : null,
+            );
+            createdControllers.add(controller);
+            ref.onDispose(controller.dispose);
+            return controller;
+          }),
+          preparationCameraControllerProvider.overrideWith(
+            () => _FakePreparationCameraController(),
+          ),
+          screenAwakeControllerProvider.overrideWithValue(
+            _buildNoopScreenAwakeController(),
+          ),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(cameraBuildCount, 1);
+
+      // Case 1: startImageStream fails on stream restart.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 2);
+      expect(createdControllers[1].startImageStreamCallCount, 1);
+      expect(createdControllers[1].value.isStreamingImages, isTrue);
+
+      // Case 2: controller reports an error while inactive.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      createdControllers[1].value = createdControllers[1].value.copyWith(
+        errorDescription: 'camera lost',
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 3);
+      expect(createdControllers[2].startImageStreamCallCount, 1);
+      expect(createdControllers[2].value.isStreamingImages, isTrue);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
 }
 
 Future<void> _pumpPreparationGuideTransition(WidgetTester tester) async {
@@ -765,6 +996,7 @@ class _FakeCameraController extends CameraController {
   _FakeCameraController({
     String name = 'fake-camera',
     DeviceOrientation deviceOrientation = DeviceOrientation.portraitUp,
+    this.failOnStartCallNumber,
   }) : super(
          CameraDescription(
            name: name,
@@ -782,6 +1014,7 @@ class _FakeCameraController extends CameraController {
     );
   }
 
+  final int? failOnStartCallNumber;
   int startImageStreamCallCount = 0;
   int stopImageStreamCallCount = 0;
 
@@ -797,6 +1030,10 @@ class _FakeCameraController extends CameraController {
     void Function(CameraImage image) onLatestImageAvailable,
   ) async {
     startImageStreamCallCount += 1;
+    if (failOnStartCallNumber != null &&
+        startImageStreamCallCount == failOnStartCallNumber) {
+      throw CameraException('streamFailed', 'broken native stream');
+    }
     value = value.copyWith(isStreamingImages: true);
   }
 

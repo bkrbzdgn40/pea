@@ -443,6 +443,188 @@ void main() {
     expect(find.text('Sol diz bükülme açısı'), findsNothing);
     expect(find.text('Sağ diz bükülme açısı'), findsNothing);
   });
+
+  testWidgets(
+    'inactive -> resumed restarts stream after debounce without invalidating cameraProvider',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      final container = await _pumpLifecycleAssessmentScreen(
+        tester,
+        buildCameraController: () {
+          cameraBuildCount += 1;
+          final controller = _FakeCameraController(
+            name: 'assess-cam-$cameraBuildCount',
+            initialStreaming: false,
+          );
+          createdControllers.add(controller);
+          return controller;
+        },
+      );
+      addTearDown(() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      });
+
+      expect(cameraBuildCount, 1);
+      final firstController = createdControllers.single;
+      expect(firstController.startImageStreamCallCount, 1);
+      expect(firstController.value.isStreamingImages, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await tester.pump();
+
+      expect(firstController.stopImageStreamCallCount, 1);
+      expect(firstController.value.isStreamingImages, isFalse);
+      expect(cameraBuildCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(firstController.startImageStreamCallCount, 1);
+
+      await tester.pump(
+        defaultCameraLifecycleResumeDebounce - const Duration(milliseconds: 90),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 1);
+      expect(firstController.startImageStreamCallCount, 2);
+      expect(firstController.value.isStreamingImages, isTrue);
+    },
+  );
+
+  testWidgets(
+    'paused -> resumed and detached -> resumed rebuild cameraProvider after debounce',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      final container = await _pumpLifecycleAssessmentScreen(
+        tester,
+        buildCameraController: () {
+          cameraBuildCount += 1;
+          final controller = _FakeCameraController(
+            name: 'assess-cam-$cameraBuildCount',
+            initialStreaming: false,
+          );
+          createdControllers.add(controller);
+          return controller;
+        },
+      );
+      addTearDown(() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      });
+
+      expect(cameraBuildCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      await tester.pump();
+      expect(createdControllers[0].stopImageStreamCallCount, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(cameraBuildCount, 1);
+
+      await tester.pump(
+        defaultCameraLifecycleResumeDebounce - const Duration(milliseconds: 90),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 2);
+      expect(createdControllers[1].startImageStreamCallCount, 1);
+      expect(createdControllers[1].value.isStreamingImages, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      await tester.pump();
+      await tester.pump();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 3);
+      expect(createdControllers[2].startImageStreamCallCount, 1);
+      expect(createdControllers[2].value.isStreamingImages, isTrue);
+    },
+  );
+
+  testWidgets(
+    'inactive -> resumed falls back to full cameraProvider rebuild on startImageStream error or unhealthy controller',
+    (tester) async {
+      final createdControllers = <_FakeCameraController>[];
+      var cameraBuildCount = 0;
+      final container = await _pumpLifecycleAssessmentScreen(
+        tester,
+        buildCameraController: () {
+          cameraBuildCount += 1;
+          final controller = _FakeCameraController(
+            name: 'assess-cam-$cameraBuildCount',
+            initialStreaming: false,
+            failOnStartCallNumber: cameraBuildCount == 1 ? 2 : null,
+          );
+          createdControllers.add(controller);
+          return controller;
+        },
+      );
+      addTearDown(() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        container.dispose();
+        await tester.pump(const Duration(milliseconds: 1));
+      });
+
+      expect(cameraBuildCount, 1);
+
+      // Case 1: startImageStream fails during inactive -> resumed.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 2);
+      expect(createdControllers[1].startImageStreamCallCount, 1);
+      expect(createdControllers[1].value.isStreamingImages, isTrue);
+
+      // Case 2: controller reports an error while inactive.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      createdControllers[1].value = createdControllers[1].value.copyWith(
+        errorDescription: 'camera lost',
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(defaultCameraLifecycleResumeDebounce);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(cameraBuildCount, 3);
+      expect(createdControllers[2].startImageStreamCallCount, 1);
+      expect(createdControllers[2].value.isStreamingImages, isTrue);
+    },
+  );
 }
 
 class _ScreenHarness {
@@ -504,6 +686,58 @@ Future<_ScreenHarness> _pumpScreen(
   );
 }
 
+Future<ProviderContainer> _pumpLifecycleAssessmentScreen(
+  WidgetTester tester, {
+  required _FakeCameraController Function() buildCameraController,
+}) async {
+  const initialState = AssessmentLiveState(
+    snapshot: AssessmentSnapshot(
+      type: AssessmentType.squat,
+      phase: AssessmentPhase.active,
+      sampleCount: 0,
+      isReadyToComplete: false,
+      readinessProgress: 0,
+      result: null,
+    ),
+    feedbackMessage: 'Squat yap.',
+    progressMessage: 'Hareket ilerlemesi: %0',
+  );
+  final container = ProviderContainer(
+    overrides: <Override>[
+      selectedAssessmentProvider.overrideWith(
+        (ref) => const AssessmentSelection(type: AssessmentType.squat),
+      ),
+      assessmentLiveControllerProvider.overrideWith(
+        () => _FakeAssessmentLiveController(initialState),
+      ),
+      cameraProvider.overrideWith((ref) async {
+        final controller = buildCameraController();
+        ref.onDispose(controller.dispose);
+        return controller;
+      }),
+    ],
+  );
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: const Locale('tr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const AssessmentLiveScreen(),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  return container;
+}
+
 class _FakeAssessmentLiveController extends AssessmentLiveController {
   _FakeAssessmentLiveController(this.initialState);
 
@@ -545,23 +779,27 @@ class _FakeAssessmentLiveController extends AssessmentLiveController {
 }
 
 class _FakeCameraController extends CameraController {
-  _FakeCameraController()
-    : super(
-        const CameraDescription(
-          name: 'fake-camera',
-          lensDirection: CameraLensDirection.back,
-          sensorOrientation: 0,
-        ),
-        ResolutionPreset.medium,
-        enableAudio: false,
-      ) {
+  _FakeCameraController({
+    String name = 'fake-camera',
+    bool initialStreaming = true,
+    this.failOnStartCallNumber,
+  }) : super(
+         CameraDescription(
+           name: name,
+           lensDirection: CameraLensDirection.back,
+           sensorOrientation: 0,
+         ),
+         ResolutionPreset.medium,
+         enableAudio: false,
+       ) {
     value = value.copyWith(
       isInitialized: true,
       previewSize: const Size(640, 480),
-      isStreamingImages: true,
+      isStreamingImages: initialStreaming,
     );
   }
 
+  final int? failOnStartCallNumber;
   int startImageStreamCallCount = 0;
   int stopImageStreamCallCount = 0;
 
@@ -573,6 +811,10 @@ class _FakeCameraController extends CameraController {
     void Function(CameraImage image) onLatestImageAvailable,
   ) async {
     startImageStreamCallCount += 1;
+    if (failOnStartCallNumber != null &&
+        startImageStreamCallCount == failOnStartCallNumber) {
+      throw CameraException('streamFailed', 'broken native stream');
+    }
     value = value.copyWith(isStreamingImages: true);
   }
 
