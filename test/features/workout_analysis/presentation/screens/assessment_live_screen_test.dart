@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/app/localization/app_localizations.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/assessment_models.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/camera_lifecycle_recovery_coordinator.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/assessment_live_controller.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/camera_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/selected_assessment_provider.dart';
@@ -387,6 +388,7 @@ void main() {
     expect(harness.cameraController.value.isStreamingImages, isFalse);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(defaultCameraLifecycleResumeDebounce);
     await tester.pump();
     await tester.pump();
     await tester.pump();
