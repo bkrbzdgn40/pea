@@ -1,5 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/services.dart';
@@ -200,20 +202,22 @@ void main() {
           });
 
       final container = ProviderContainer();
-      addTearDown(() async {
-        container.dispose();
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(permissionChannel, null);
-        CameraPlatform.instance = originalCameraPlatform;
-      });
-
       final cameraBuilds = <AsyncValue<CameraController>>[];
       final subscription = container.listen<AsyncValue<CameraController>>(
         cameraProvider,
         (_, next) => cameraBuilds.add(next),
         fireImmediately: true,
       );
-      addTearDown(subscription.close);
+      addTearDown(() async {
+        subscription.close();
+        container.dispose();
+        await fakeCameraPlatform.waitForDisposals(
+          fakeCameraPlatform.createCallCount,
+        );
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(permissionChannel, null);
+        CameraPlatform.instance = originalCameraPlatform;
+      });
 
       final initialController = await container.read(cameraProvider.future);
       expect(fakeCameraPlatform.createCallCount, 1);
@@ -249,12 +253,31 @@ void main() {
       expect(fakeCameraPlatform.createCallCount, 3);
       expect(highQualityController, isNot(same(backController)));
       expect(highQualityController.resolutionPreset, ResolutionPreset.high);
+
+      await fakeCameraPlatform.waitForDisposals(2);
+      expect(fakeCameraPlatform.disposedCameraIds, <int>[1, 2]);
     },
   );
 }
 
 class _FakeCameraPlatform extends CameraPlatform {
   int createCallCount = 0;
+  final List<int> disposedCameraIds = <int>[];
+  int? _expectedDisposeCount;
+  Completer<void>? _disposalsCompleter;
+
+  Future<void> waitForDisposals(int expectedCount) {
+    if (disposedCameraIds.length >= expectedCount) {
+      return Future<void>.value();
+    }
+    _expectedDisposeCount = expectedCount;
+    var completer = _disposalsCompleter;
+    if (completer == null || completer.isCompleted) {
+      completer = Completer<void>();
+      _disposalsCompleter = completer;
+    }
+    return completer.future;
+  }
 
   @override
   Future<List<CameraDescription>> availableCameras() async {
@@ -318,5 +341,17 @@ class _FakeCameraPlatform extends CameraPlatform {
   }
 
   @override
-  Future<void> dispose(int cameraId) async {}
+  Future<void> dispose(int cameraId) async {
+    disposedCameraIds.add(cameraId);
+    final expected = _expectedDisposeCount;
+    final completer = _disposalsCompleter;
+    if (expected != null &&
+        completer != null &&
+        !completer.isCompleted &&
+        disposedCameraIds.length >= expected) {
+      _disposalsCompleter = null;
+      _expectedDisposeCount = null;
+      completer.complete();
+    }
+  }
 }
