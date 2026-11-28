@@ -41,7 +41,13 @@ Future<void> closePoseDetectorOnce(PoseDetector detector) async {
 }
 
 /// Frame classification delivered to the exercise-specific coordinator path.
-enum WorkoutPoseFrameKind { noPose, rejected, pendingAcceptance, accepted }
+enum WorkoutPoseFrameKind {
+  noPose,
+  rejected,
+  identityLockLost,
+  pendingAcceptance,
+  accepted,
+}
 
 class WorkoutDetectedPoseFrame {
   const WorkoutDetectedPoseFrame({
@@ -50,6 +56,7 @@ class WorkoutDetectedPoseFrame {
     this.didBecomeStableTracking = false,
     this.qualityAcceptedRangeRepSides,
     this.preferredRangeRepSide,
+    this.identityLockId,
   });
 
   final ExerciseMetrics metrics;
@@ -57,6 +64,7 @@ class WorkoutDetectedPoseFrame {
   final bool didBecomeStableTracking;
   final Set<RangeRepSide>? qualityAcceptedRangeRepSides;
   final RangeRepSide? preferredRangeRepSide;
+  final int? identityLockId;
 }
 
 class WorkoutFrameProcessorCallbacks {
@@ -220,6 +228,7 @@ class WorkoutFrameProcessor {
     _temporalCameraLensDirection = null;
     _temporalDeviceOrientation = null;
     _runtime.poseAcceptanceStabilizer.reset();
+    _pipeline.resetIdentityLock();
     _runtime.primaryMetricNormalizer?.reset();
     _runtime.rangeRepTemporalContinuityTracker?.reset();
   }
@@ -552,6 +561,15 @@ class WorkoutFrameProcessor {
           status: 'accepted_pending_stabilization',
         );
         return;
+      case FramePosePipelineResultKind.identityLockLost:
+        _diagnostics.recordRejectedPose(
+          rejectionReasonCode: 'identity_lock_lost',
+        );
+        _diagnostics.updatePoseQualityStatus(
+          status: 'identity_lock_lost',
+          lastRejectionReason: 'identity_lock_lost',
+        );
+        return;
       case FramePosePipelineResultKind.accepted:
         _diagnostics.updatePoseQualityStatus(status: 'accepted');
         return;
@@ -575,10 +593,16 @@ class WorkoutFrameProcessor {
           metrics: ExerciseMetrics.noPose(),
           kind: WorkoutPoseFrameKind.rejected,
         );
-      case FramePosePipelineResultKind.pendingAcceptance:
+      case FramePosePipelineResultKind.identityLockLost:
         return const WorkoutDetectedPoseFrame(
           metrics: ExerciseMetrics.noPose(),
+          kind: WorkoutPoseFrameKind.identityLockLost,
+        );
+      case FramePosePipelineResultKind.pendingAcceptance:
+        return WorkoutDetectedPoseFrame(
+          metrics: const ExerciseMetrics.noPose(),
           kind: WorkoutPoseFrameKind.pendingAcceptance,
+          identityLockId: result.identityLockId,
         );
       case FramePosePipelineResultKind.accepted:
         final selectedPose = result.selectedPose;
@@ -589,20 +613,22 @@ class WorkoutFrameProcessor {
           );
         }
 
-        final extractedMetrics = _metricsExtractor.extract(
-          selectedPose,
-          _runtime.config,
-          engineKind: _runtime.engineKind,
-          rangeRepContract: _runtime.rangeRepContract,
-          holdContract: _runtime.holdContract,
-          preparedContext: _runtime.preparedAnalysisContext,
-          poseQualityAssessment: selectedAssessment,
-          holdSide: _runtime.engineKind == EngineKind.hold
-              ? _runtime.requireHoldCoordinator().selectHoldSideForAcceptedPose(
-                  selectedAssessment,
-                )
-              : null,
-        );
+        final extractedMetrics = _metricsExtractor
+            .extract(
+              selectedPose,
+              _runtime.config,
+              engineKind: _runtime.engineKind,
+              rangeRepContract: _runtime.rangeRepContract,
+              holdContract: _runtime.holdContract,
+              preparedContext: _runtime.preparedAnalysisContext,
+              poseQualityAssessment: selectedAssessment,
+              holdSide: _runtime.engineKind == EngineKind.hold
+                  ? _runtime
+                        .requireHoldCoordinator()
+                        .selectHoldSideForAcceptedPose(selectedAssessment)
+                  : null,
+            )
+            .copyWith(identityLockId: result.identityLockId);
         final normalizedMetrics = _runtime.primaryMetricNormalizer?.normalize(
           pose: selectedPose,
           metrics: extractedMetrics,
@@ -623,6 +649,7 @@ class WorkoutFrameProcessor {
           qualityAcceptedRangeRepSides:
               selectedAssessment.acceptedRangeRepSides,
           preferredRangeRepSide: selectedAssessment.preferredRangeRepSide,
+          identityLockId: result.identityLockId,
         );
       case FramePosePipelineResultKind.converterDrop:
         throw StateError(

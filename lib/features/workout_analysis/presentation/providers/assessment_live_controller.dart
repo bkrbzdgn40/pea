@@ -131,6 +131,12 @@ class AssessmentLiveController
             ),
           );
           return;
+        case FramePosePipelineResultKind.identityLockLost:
+          _publishUnavailableInput(
+            capturedAt: now,
+            feedbackMessage: _poseQualityFeedback(null),
+          );
+          return;
         case FramePosePipelineResultKind.pendingAcceptance:
           _publishUnavailableInput(
             capturedAt: now,

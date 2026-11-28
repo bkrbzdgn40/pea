@@ -524,6 +524,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     switch (result.kind) {
       case FramePosePipelineResultKind.noPose:
       case FramePosePipelineResultKind.rejected:
+      case FramePosePipelineResultKind.identityLockLost:
         trackingController.recordInvalidFrame(now: now);
         break;
       case FramePosePipelineResultKind.pendingAcceptance:

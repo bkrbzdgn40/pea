@@ -289,6 +289,127 @@ void main() {
         ).invalidatesRangeRepTemporalHistory,
         isTrue,
       );
+      expect(
+        const FramePosePipelineResult.identityLockLost(
+          poseCount: 1,
+          selectedAssessment: null,
+        ).invalidatesRangeRepTemporalHistory,
+        isTrue,
+      );
     });
+
+    test(
+      'locks onto initial foreground pose and emits identityLockLost on person jump until steady reacquisition',
+      () async {
+        final pipeline = WorkoutFramePosePipeline();
+        final detector = TestQueuedPoseDetector();
+        const poseQualityPolicy = PoseQualityPolicy();
+        PoseQualityAssessment assessPose(Pose pose) {
+          return poseQualityPolicy.assess(
+            pose: pose,
+            config: buildSquatConfig(),
+            engineKind: EngineKind.rangeRep,
+            rangeRepContract: RangeRepContracts.squat,
+          );
+        }
+
+        Pose personAt({
+          required double xOffset,
+          required double yOffset,
+          required double scale,
+        }) {
+          return Pose(
+            landmarks: <PoseLandmarkType, PoseLandmark>{
+              PoseLandmarkType.leftShoulder: buildLandmark(
+                PoseLandmarkType.leftShoulder,
+                xOffset - (1.0 * scale),
+                yOffset + (1.0 * scale),
+              ),
+              PoseLandmarkType.leftHip: buildLandmark(
+                PoseLandmarkType.leftHip,
+                xOffset,
+                yOffset + (1.0 * scale),
+              ),
+              PoseLandmarkType.leftKnee: buildLandmark(
+                PoseLandmarkType.leftKnee,
+                xOffset,
+                yOffset,
+              ),
+              PoseLandmarkType.leftAnkle: buildLandmark(
+                PoseLandmarkType.leftAnkle,
+                xOffset,
+                yOffset - (1.0 * scale),
+              ),
+            },
+          );
+        }
+
+        final foreground = personAt(xOffset: 0.0, yOffset: 0.0, scale: 1.0);
+        final background = personAt(xOffset: 5.0, yOffset: 1.0, scale: 0.45);
+
+        // Two initial frames stabilize and lock onto foreground person (lockId 1).
+        detector.enqueue(<Pose>[foreground]);
+        final f0 = await pipeline.processInputImage(
+          inputImage: dummyInputImage(),
+          detector: detector,
+          assessPose: assessPose,
+        );
+        expect(f0.kind, FramePosePipelineResultKind.pendingAcceptance);
+        expect(f0.identityLockId, 1);
+
+        detector.enqueue(<Pose>[foreground]);
+        final f1 = await pipeline.processInputImage(
+          inputImage: dummyInputImage(),
+          detector: detector,
+          assessPose: assessPose,
+        );
+        expect(f1.kind, FramePosePipelineResultKind.accepted);
+        expect(f1.identityLockId, 1);
+
+        // Jump to distant smaller person -> immediate identityLockLost.
+        detector.enqueue(<Pose>[background]);
+        final jumped = await pipeline.processInputImage(
+          inputImage: dummyInputImage(),
+          detector: detector,
+          assessPose: assessPose,
+        );
+        expect(jumped.kind, FramePosePipelineResultKind.identityLockLost);
+        expect(jumped.invalidatesRangeRepTemporalHistory, isTrue);
+
+        // Steady frames 2..7 keep identityLockLost; frame 8 reacquires lockId 2
+        // as pendingAcceptance, frame 9 resumes accepted with lockId 2.
+        for (var i = 2; i <= 7; i++) {
+          detector.enqueue(<Pose>[background]);
+          final r = await pipeline.processInputImage(
+            inputImage: dummyInputImage(),
+            detector: detector,
+            assessPose: assessPose,
+          );
+          expect(r.kind, FramePosePipelineResultKind.identityLockLost);
+        }
+
+        detector.enqueue(<Pose>[background]);
+        final pendingReacquired = await pipeline.processInputImage(
+          inputImage: dummyInputImage(),
+          detector: detector,
+          assessPose: assessPose,
+        );
+        expect(
+          pendingReacquired.kind,
+          FramePosePipelineResultKind.pendingAcceptance,
+        );
+        expect(pendingReacquired.identityLockId, 2);
+
+        detector.enqueue(<Pose>[background]);
+        final acceptedReacquired = await pipeline.processInputImage(
+          inputImage: dummyInputImage(),
+          detector: detector,
+          assessPose: assessPose,
+        );
+        expect(acceptedReacquired.kind, FramePosePipelineResultKind.accepted);
+        expect(acceptedReacquired.didBecomeStableTracking, isTrue);
+        expect(acceptedReacquired.identityLockId, 2);
+      },
+    );
   });
 }
