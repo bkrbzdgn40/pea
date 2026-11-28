@@ -1,0 +1,11 @@
+{
+  "exercise": "squat",
+  "repCount": 0,
+  "holdSeconds": null,
+  "holdToleranceSeconds": 0.3,
+  "scoreRange": null,
+  "qualityLabels": [
+    "measurementQuality:unknown"
+  ],
+  "knownFailure": null
+}

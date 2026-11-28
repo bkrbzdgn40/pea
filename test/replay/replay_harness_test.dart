@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/models/live_tracking_state.dart';
 
 import 'replay_fixture_io.dart';
 import 'replay_harness.dart';
@@ -123,28 +124,156 @@ void main() {
     },
   );
 
-  test(
-    'committed synthetic fixtures match canonical generator output',
-    () async {
-      final committedSquat = parseLandmarksJsonlFile(
-        File('test/replay/fixtures/squat/synthetic_two_reps.landmarks.jsonl'),
-      );
-      expect(
-        encodeLandmarksJsonl(committedSquat),
-        encodeLandmarksJsonl(buildSyntheticSquatFrames()),
-      );
+  test('committed synthetic fixtures match canonical generator output', () async {
+    final committedSquat = parseLandmarksJsonlFile(
+      File('test/replay/fixtures/squat/synthetic_two_reps.landmarks.jsonl'),
+    );
+    expect(
+      encodeLandmarksJsonl(committedSquat),
+      encodeLandmarksJsonl(buildSyntheticSquatFrames()),
+    );
 
-      final committedPlank = parseLandmarksJsonlFile(
-        File(
-          'test/replay/fixtures/plank/synthetic_three_sec_hold.landmarks.jsonl',
-        ),
-      );
-      expect(
-        encodeLandmarksJsonl(committedPlank),
-        encodeLandmarksJsonl(buildSyntheticPlankFrames()),
-      );
-    },
-  );
+    final committedPlank = parseLandmarksJsonlFile(
+      File(
+        'test/replay/fixtures/plank/synthetic_three_sec_hold.landmarks.jsonl',
+      ),
+    );
+    expect(
+      encodeLandmarksJsonl(committedPlank),
+      encodeLandmarksJsonl(buildSyntheticPlankFrames()),
+    );
+
+    final committedTwoPersonBg = parseLandmarksJsonlFile(
+      File(
+        'test/replay/fixtures/squat/synthetic_two_person_background_squat.landmarks.jsonl',
+      ),
+    );
+    expect(
+      encodeLandmarksJsonl(committedTwoPersonBg),
+      encodeLandmarksJsonl(buildSyntheticTwoPersonBackgroundSquatFrames()),
+    );
+
+    final committedSwap = parseLandmarksJsonlFile(
+      File(
+        'test/replay/fixtures/squat/synthetic_two_person_swap.landmarks.jsonl',
+      ),
+    );
+    expect(
+      encodeLandmarksJsonl(committedSwap),
+      encodeLandmarksJsonl(buildSyntheticTwoPersonSwapFrames()),
+    );
+
+    final committedFastClose = parseLandmarksJsonlFile(
+      File(
+        'test/replay/fixtures/squat/synthetic_fast_close_squat.landmarks.jsonl',
+      ),
+    );
+    expect(
+      encodeLandmarksJsonl(committedFastClose),
+      encodeLandmarksJsonl(buildSyntheticFastCloseSquatFrames()),
+    );
+  });
+
+  group('[2.8] identity lock replay scenarios', () {
+    test(
+      'background person squatting in two-person multi-pose scene counts 0 reps without losing foreground lock',
+      () async {
+        final frames = parseLandmarksJsonlFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_two_person_background_squat.landmarks.jsonl',
+          ),
+        );
+        final expected = parseExpectedJsonFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_two_person_background_squat.expected.json',
+          ),
+          expectedExerciseId: ExerciseType.squat.id,
+        );
+        var identityLockLostCount = 0;
+
+        final result = await harness.run(
+          exerciseType: ExerciseType.squat,
+          frames: frames,
+          onTrackingPhase: (_, phase) {
+            if (phase == LiveTrackingPhase.identityLockLost) {
+              identityLockLostCount++;
+            }
+          },
+        );
+        final evaluation = harness.evaluate(result: result, expected: expected);
+
+        expect(evaluation.status, ReplayVerificationStatus.passed);
+        expect(result.repCount, 0);
+        expect(identityLockLostCount, 0);
+      },
+    );
+
+    test(
+      'two-person swap stream triggers identityLockLost and counts 0 reps',
+      () async {
+        final frames = parseLandmarksJsonlFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_two_person_swap.landmarks.jsonl',
+          ),
+        );
+        final expected = parseExpectedJsonFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_two_person_swap.expected.json',
+          ),
+          expectedExerciseId: ExerciseType.squat.id,
+        );
+        var identityLockLostCount = 0;
+
+        final result = await harness.run(
+          exerciseType: ExerciseType.squat,
+          frames: frames,
+          onTrackingPhase: (_, phase) {
+            if (phase == LiveTrackingPhase.identityLockLost) {
+              identityLockLostCount++;
+            }
+          },
+        );
+        final evaluation = harness.evaluate(result: result, expected: expected);
+
+        expect(evaluation.status, ReplayVerificationStatus.passed);
+        expect(result.repCount, 0);
+        expect(identityLockLostCount, greaterThan(0));
+      },
+    );
+
+    test(
+      'fast close single-person squats count exact reps without losing identity lock',
+      () async {
+        final frames = parseLandmarksJsonlFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_fast_close_squat.landmarks.jsonl',
+          ),
+        );
+        final expected = parseExpectedJsonFile(
+          File(
+            'test/replay/fixtures/squat/synthetic_fast_close_squat.expected.json',
+          ),
+          expectedExerciseId: ExerciseType.squat.id,
+        );
+        var identityLockLostCount = 0;
+
+        final result = await harness.run(
+          exerciseType: ExerciseType.squat,
+          frames: frames,
+          onTrackingPhase: (_, phase) {
+            if (phase == LiveTrackingPhase.identityLockLost) {
+              identityLockLostCount++;
+            }
+          },
+        );
+        final evaluation = harness.evaluate(result: result, expected: expected);
+
+        expect(evaluation.status, ReplayVerificationStatus.passed);
+        expect(result.repCount, 2);
+        expect(identityLockLostCount, 0);
+      },
+    );
+  });
 
   group('fixture validation errors', () {
     test('rejects malformed JSONL line with line number context', () {
@@ -225,6 +354,29 @@ void main() {
         ),
       );
     });
+
+    test(
+      'validates multi-pose JSONL frames and rejects ambiguous or empty poses',
+      () {
+        final multiLine =
+            '{"timestampMs":0,"poses":[${_dummy33LandmarksJson()},${_dummy33LandmarksJson()}]}\n';
+        final parsed = parseLandmarksJsonl(multiLine);
+        expect(parsed, hasLength(1));
+        expect(parsed.first.poses, hasLength(2));
+
+        final bothKeys =
+            '{"timestampMs":0,"landmarks":${_dummy33LandmarksJson()},"poses":[${_dummy33LandmarksJson()}]}\n';
+        expect(
+          () => parseLandmarksJsonl(bothKeys),
+          throwsA(isA<ReplayFixtureFormatException>()),
+        );
+
+        expect(
+          () => parseLandmarksJsonl('{"timestampMs":0,"poses":[]}\n'),
+          throwsA(isA<ReplayFixtureFormatException>()),
+        );
+      },
+    );
 
     test('rejects non-monotonic timestamps in JSONL stream', () {
       final l1 = '{"timestampMs":200,"landmarks":${_dummy33LandmarksJson()}}';

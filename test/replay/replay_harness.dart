@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/engine_kind.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/feedback_delivery_controller.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/repositories/session_repository.dart';
@@ -10,9 +9,11 @@ import 'package:pose_estimation_app/features/workout_analysis/domain/models/exer
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/session_measurement_evidence.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/workout_rep.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/workout_session.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/models/live_tracking_state.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/active_analysis_exercise_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/exercise_config_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/feedback_delivery_provider.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/live_tracking_controller.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/pose_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/workout_controller.dart';
 
@@ -38,6 +39,7 @@ class ReplayHarness {
     void Function(WorkoutState initialState)? onInitialState,
     void Function(int frameIndex, PoseFrame frame, WorkoutState state)?
     onFrameProcessed,
+    void Function(int frameIndex, LiveTrackingPhase phase)? onTrackingPhase,
   }) {
     final frames = parseLandmarksJsonlFile(fixtureCase.landmarksFile);
     return run(
@@ -47,6 +49,7 @@ class ReplayHarness {
       extraOverrides: extraOverrides,
       onInitialState: onInitialState,
       onFrameProcessed: onFrameProcessed,
+      onTrackingPhase: onTrackingPhase,
     );
   }
 
@@ -58,6 +61,7 @@ class ReplayHarness {
     void Function(WorkoutState initialState)? onInitialState,
     void Function(int frameIndex, PoseFrame frame, WorkoutState state)?
     onFrameProcessed,
+    void Function(int frameIndex, LiveTrackingPhase phase)? onTrackingPhase,
   }) async {
     if (frames.isEmpty) {
       throw ArgumentError.value(frames, 'frames', 'Must not be empty.');
@@ -112,12 +116,16 @@ class ReplayHarness {
         clock.setCurrent(
           defaultBaseTimeUtc.add(Duration(milliseconds: frame.timestampMs)),
         );
-        detector.enqueue(<Pose>[frame.toMlKitPose()]);
+        detector.enqueue(frame.toMlKitPoses());
         await controller.processInputImageForAnalysis(inputImage);
         onFrameProcessed?.call(
           frameIndex,
           frame,
           container.read(workoutControllerProvider),
+        );
+        onTrackingPhase?.call(
+          frameIndex,
+          container.read(liveTrackingControllerProvider).phase,
         );
       }
 

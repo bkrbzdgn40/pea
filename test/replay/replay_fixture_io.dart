@@ -6,7 +6,11 @@ import 'package:pose_estimation_app/features/workout_analysis/domain/models/exer
 
 import 'replay_models.dart';
 
-const Set<String> _allowedFrameKeys = <String>{'timestampMs', 'landmarks'};
+const Set<String> _allowedFrameKeys = <String>{
+  'timestampMs',
+  'landmarks',
+  'poses',
+};
 
 const Set<String> _allowedExpectedKeys = <String>{
   'exercise',
@@ -159,10 +163,18 @@ List<PoseFrame> parseLandmarksJsonl(String rawContent, {String? sourcePath}) {
         lineNumber: lineNumber,
       );
     }
-    if (!decoded.containsKey('timestampMs') ||
-        !decoded.containsKey('landmarks')) {
+    if (!decoded.containsKey('timestampMs')) {
       throw ReplayFixtureFormatException(
-        'Frame object must include both "timestampMs" and "landmarks".',
+        'Frame object must include "timestampMs".',
+        sourcePath: sourcePath,
+        lineNumber: lineNumber,
+      );
+    }
+    final hasLandmarks = decoded.containsKey('landmarks');
+    final hasPoses = decoded.containsKey('poses');
+    if (hasLandmarks == hasPoses) {
+      throw ReplayFixtureFormatException(
+        'Frame object must include exactly one of "landmarks" or "poses".',
         sourcePath: sourcePath,
         lineNumber: lineNumber,
       );
@@ -186,92 +198,141 @@ List<PoseFrame> parseLandmarksJsonl(String rawContent, {String? sourcePath}) {
     }
     previousTimestampMs = rawTimestamp;
 
-    final rawLandmarks = decoded['landmarks'];
-    if (rawLandmarks is! List<Object?>) {
-      throw ReplayFixtureFormatException(
-        '"landmarks" must be a JSON array of $kBlazePoseLandmarkCount points.',
+    if (hasLandmarks) {
+      final samples = _parsePoseLandmarks(
+        decoded['landmarks'],
         sourcePath: sourcePath,
         lineNumber: lineNumber,
       );
-    }
-    if (rawLandmarks.length != kBlazePoseLandmarkCount) {
-      throw ReplayFixtureFormatException(
-        'Expected $kBlazePoseLandmarkCount landmarks, got ${rawLandmarks.length}.',
-        sourcePath: sourcePath,
-        lineNumber: lineNumber,
-      );
+      frames.add(PoseFrame(timestampMs: rawTimestamp, landmarks: samples));
+      continue;
     }
 
-    final samples = <LandmarkSample>[];
-    for (var lmIndex = 0; lmIndex < kBlazePoseLandmarkCount; lmIndex++) {
-      final rawPoint = rawLandmarks[lmIndex];
-      final landmarkName = PoseLandmarkType.values[lmIndex].name;
-      if (rawPoint is! List<Object?> || rawPoint.length != 4) {
-        throw ReplayFixtureFormatException(
-          'Landmark #$lmIndex ($landmarkName) must be [x, y, z, likelihood].',
-          sourcePath: sourcePath,
-          lineNumber: lineNumber,
-        );
-      }
-      final x = _readFiniteDouble(
-        rawPoint[0],
-        field: 'x',
-        landmarkIndex: lmIndex,
-        landmarkName: landmarkName,
+    final rawPoses = decoded['poses'];
+    if (rawPoses is! List<Object?> || rawPoses.isEmpty) {
+      throw ReplayFixtureFormatException(
+        '"poses" must be a non-empty JSON array of $kBlazePoseLandmarkCount-point lists.',
         sourcePath: sourcePath,
         lineNumber: lineNumber,
       );
-      final y = _readFiniteDouble(
-        rawPoint[1],
-        field: 'y',
-        landmarkIndex: lmIndex,
-        landmarkName: landmarkName,
-        sourcePath: sourcePath,
-        lineNumber: lineNumber,
-      );
-      final z = _readFiniteDouble(
-        rawPoint[2],
-        field: 'z',
-        landmarkIndex: lmIndex,
-        landmarkName: landmarkName,
-        sourcePath: sourcePath,
-        lineNumber: lineNumber,
-      );
-      final likelihood = _readFiniteDouble(
-        rawPoint[3],
-        field: 'likelihood',
-        landmarkIndex: lmIndex,
-        landmarkName: landmarkName,
-        sourcePath: sourcePath,
-        lineNumber: lineNumber,
-      );
-      if (likelihood < 0.0 || likelihood > 1.0) {
-        throw ReplayFixtureFormatException(
-          'Landmark #$lmIndex ($landmarkName) likelihood $likelihood is outside [0.0, 1.0].',
-          sourcePath: sourcePath,
-          lineNumber: lineNumber,
-        );
-      }
-      samples.add(LandmarkSample(x: x, y: y, z: z, likelihood: likelihood));
     }
-
-    frames.add(PoseFrame(timestampMs: rawTimestamp, landmarks: samples));
+    final parsedPoses = <List<LandmarkSample>>[
+      for (final rawPose in rawPoses)
+        _parsePoseLandmarks(
+          rawPose,
+          sourcePath: sourcePath,
+          lineNumber: lineNumber,
+        ),
+    ];
+    frames.add(
+      PoseFrame.multiPose(timestampMs: rawTimestamp, poses: parsedPoses),
+    );
   }
 
   return List<PoseFrame>.unmodifiable(frames);
 }
 
+List<LandmarkSample> _parsePoseLandmarks(
+  Object? rawLandmarks, {
+  required String? sourcePath,
+  required int lineNumber,
+}) {
+  if (rawLandmarks is! List<Object?>) {
+    throw ReplayFixtureFormatException(
+      '"landmarks" must be a JSON array of $kBlazePoseLandmarkCount points.',
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+  }
+  if (rawLandmarks.length != kBlazePoseLandmarkCount) {
+    throw ReplayFixtureFormatException(
+      'Expected $kBlazePoseLandmarkCount landmarks, got ${rawLandmarks.length}.',
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+  }
+
+  final samples = <LandmarkSample>[];
+  for (var lmIndex = 0; lmIndex < kBlazePoseLandmarkCount; lmIndex++) {
+    final rawPoint = rawLandmarks[lmIndex];
+    final landmarkName = PoseLandmarkType.values[lmIndex].name;
+    if (rawPoint is! List<Object?> || rawPoint.length != 4) {
+      throw ReplayFixtureFormatException(
+        'Landmark #$lmIndex ($landmarkName) must be [x, y, z, likelihood].',
+        sourcePath: sourcePath,
+        lineNumber: lineNumber,
+      );
+    }
+    final x = _readFiniteDouble(
+      rawPoint[0],
+      field: 'x',
+      landmarkIndex: lmIndex,
+      landmarkName: landmarkName,
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+    final y = _readFiniteDouble(
+      rawPoint[1],
+      field: 'y',
+      landmarkIndex: lmIndex,
+      landmarkName: landmarkName,
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+    final z = _readFiniteDouble(
+      rawPoint[2],
+      field: 'z',
+      landmarkIndex: lmIndex,
+      landmarkName: landmarkName,
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+    final likelihood = _readFiniteDouble(
+      rawPoint[3],
+      field: 'likelihood',
+      landmarkIndex: lmIndex,
+      landmarkName: landmarkName,
+      sourcePath: sourcePath,
+      lineNumber: lineNumber,
+    );
+    if (likelihood < 0.0 || likelihood > 1.0) {
+      throw ReplayFixtureFormatException(
+        'Landmark #$lmIndex ($landmarkName) likelihood $likelihood is outside [0.0, 1.0].',
+        sourcePath: sourcePath,
+        lineNumber: lineNumber,
+      );
+    }
+    samples.add(LandmarkSample(x: x, y: y, z: z, likelihood: likelihood));
+  }
+  return samples;
+}
+
 String encodeLandmarksJsonl(Iterable<PoseFrame> frames) {
   final buffer = StringBuffer();
   for (final frame in frames) {
-    buffer.writeln(
-      jsonEncode(<String, Object?>{
-        'timestampMs': frame.timestampMs,
-        'landmarks': frame.landmarks
-            .map((sample) => sample.toJsonList())
-            .toList(growable: false),
-      }),
-    );
+    if (frame.poses.length == 1) {
+      buffer.writeln(
+        jsonEncode(<String, Object?>{
+          'timestampMs': frame.timestampMs,
+          'landmarks': frame.landmarks
+              .map((sample) => sample.toJsonList())
+              .toList(growable: false),
+        }),
+      );
+    } else {
+      buffer.writeln(
+        jsonEncode(<String, Object?>{
+          'timestampMs': frame.timestampMs,
+          'poses': frame.poses
+              .map(
+                (pose) => pose
+                    .map((sample) => sample.toJsonList())
+                    .toList(growable: false),
+              )
+              .toList(growable: false),
+        }),
+      );
+    }
   }
   return buffer.toString();
 }

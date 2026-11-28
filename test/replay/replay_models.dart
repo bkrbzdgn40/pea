@@ -63,14 +63,41 @@ class LandmarkSample {
   }
 }
 
-/// One timestamped pose frame containing strictly 33 landmarks and zero image
-/// or pixel bytes.
+/// One timestamped pose frame containing 1+ BlazePose 33-landmark poses and zero
+/// image or pixel bytes.
 @immutable
 class PoseFrame {
   PoseFrame({
     required this.timestampMs,
     required List<LandmarkSample> landmarks,
-  }) : landmarks = List<LandmarkSample>.unmodifiable(landmarks) {
+  }) : _poses = List<List<LandmarkSample>>.unmodifiable(<List<LandmarkSample>>[
+         _validatePoseLandmarks(landmarks),
+       ]) {
+    _validateTimestamp(timestampMs);
+  }
+
+  PoseFrame.multiPose({
+    required this.timestampMs,
+    required List<List<LandmarkSample>> poses,
+  }) : _poses = List<List<LandmarkSample>>.unmodifiable(
+         _validateMultiPoses(poses),
+       ) {
+    _validateTimestamp(timestampMs);
+  }
+
+  final int timestampMs;
+  final List<List<LandmarkSample>> _poses;
+
+  List<LandmarkSample> get landmarks => _poses.first;
+
+  List<List<LandmarkSample>> get poses => _poses;
+
+  Pose toMlKitPose() => _landmarksToMlKitPose(landmarks);
+
+  List<Pose> toMlKitPoses() =>
+      _poses.map(_landmarksToMlKitPose).toList(growable: false);
+
+  static void _validateTimestamp(int timestampMs) {
     if (timestampMs < 0) {
       throw ArgumentError.value(
         timestampMs,
@@ -78,19 +105,35 @@ class PoseFrame {
         'Must be non-negative.',
       );
     }
-    if (this.landmarks.length != kBlazePoseLandmarkCount) {
+  }
+
+  static List<LandmarkSample> _validatePoseLandmarks(
+    List<LandmarkSample> landmarks,
+  ) {
+    if (landmarks.length != kBlazePoseLandmarkCount) {
       throw ArgumentError.value(
-        this.landmarks.length,
+        landmarks.length,
         'landmarks',
         'Expected exactly $kBlazePoseLandmarkCount BlazePose landmarks.',
       );
     }
+    return List<LandmarkSample>.unmodifiable(landmarks);
   }
 
-  final int timestampMs;
-  final List<LandmarkSample> landmarks;
+  static List<List<LandmarkSample>> _validateMultiPoses(
+    List<List<LandmarkSample>> poses,
+  ) {
+    if (poses.isEmpty) {
+      throw ArgumentError.value(
+        poses,
+        'poses',
+        'Must contain at least 1 pose.',
+      );
+    }
+    return poses.map(_validatePoseLandmarks).toList(growable: false);
+  }
 
-  Pose toMlKitPose() {
+  static Pose _landmarksToMlKitPose(List<LandmarkSample> landmarks) {
     assert(PoseLandmarkType.values.length == kBlazePoseLandmarkCount);
     final mapped = <PoseLandmarkType, PoseLandmark>{};
     for (var index = 0; index < kBlazePoseLandmarkCount; index++) {
