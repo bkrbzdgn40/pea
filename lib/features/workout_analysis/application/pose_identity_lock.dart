@@ -592,12 +592,9 @@ class PoseIdentityLock {
               config.reacquisitionMaxCenterDriftRatio &&
           comparison.scaleRatio <= config.reacquisitionMaxScaleRatio;
       if (isSteady) {
+        // Keep the initial reacquisition anchor fixed until confirmation so
+        // an intruder slowly squatting frame-by-frame cannot drag the anchor.
         _reacquisitionConsistentFrames += 1;
-        _reacquisitionAnchor = PoseTorsoSignature.updateLockedSignature(
-          locked: anchor,
-          matched: signature,
-          alpha: config.anchorSmoothingAlpha,
-        );
       } else {
         _reacquisitionAnchor = signature;
         _reacquisitionConsistentFrames = 1;

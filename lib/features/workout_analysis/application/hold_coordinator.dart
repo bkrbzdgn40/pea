@@ -201,6 +201,7 @@ class DefaultHoldCoordinator implements HoldCoordinator {
 
   HoldSide? _selectedHoldSide;
   HoldSide? _briefGapFrozenHoldSide;
+  int? _activeIdentityLockId;
   bool _hasAcceptedPoseForAnalysis = false;
   HoldCoordinatorStateSnapshot? _lastPublishedStateSnapshot;
 
@@ -303,6 +304,7 @@ class DefaultHoldCoordinator implements HoldCoordinator {
   HoldCoordinatorStateSnapshot handleLifecycleInterruption({String? reason}) {
     final publishedState = currentStateSnapshot();
     _engine.interrupt(reason: reason);
+    _activeIdentityLockId = null;
     _hasAcceptedPoseForAnalysis = false;
     _resetHoldMetricFilters();
     _resetExerciseSpecificTechnique();
@@ -370,6 +372,19 @@ class DefaultHoldCoordinator implements HoldCoordinator {
     required ExerciseMetrics metrics,
     required bool didBecomeStableTracking,
   }) {
+    final incomingIdentityLockId = metrics.identityLockId;
+    if (incomingIdentityLockId != null) {
+      if (_activeIdentityLockId != null &&
+          _activeIdentityLockId != incomingIdentityLockId) {
+        _engine.interrupt(reason: 'identity_lock_changed');
+        _resetHoldMetricFilters();
+        _resetExerciseSpecificTechnique();
+        _resetHoldSideSelection();
+        _hasAcceptedPoseForAnalysis = false;
+      }
+      _activeIdentityLockId = incomingIdentityLockId;
+    }
+
     final publishedState = currentStateSnapshot();
     final preUpdateHoldDiagnostics = _holdDiagnosticsSnapshot();
     final shouldRecordPoseReacquisition =

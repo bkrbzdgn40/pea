@@ -477,5 +477,40 @@ void main() {
         expect(afterReset.lockId, 3);
       },
     );
+
+    test(
+      'intruder drifting steadily by 0.15x scale per frame never reacquires identity lock',
+      () {
+        final lock = PoseIdentityLock();
+        final foreground = _buildPersonPose(
+          shoulderMidX: 0.50,
+          shoulderMidY: 0.25,
+          torsoHeight: 0.32,
+        );
+        expect(
+          lock.resolve(<PoseIdentityCandidate<String>>[
+            _candidate(id: 'fg', pose: foreground),
+          ]).lockId,
+          1,
+        );
+
+        // Background intruder squats steadily by 0.15 * 0.20 = 0.03 per frame
+        // across 10 frames; fixed reacquisition anchor catches cumulative drift
+        // before 8 frames complete, preventing anchor-dragging hijacks.
+        const intruderScale = 0.20;
+        for (var i = 0; i < 10; i++) {
+          final intruder = _buildPersonPose(
+            shoulderMidX: 0.12,
+            shoulderMidY: 0.25 + (i * 0.15 * intruderScale),
+            torsoHeight: intruderScale,
+          );
+          final res = lock.resolve(<PoseIdentityCandidate<String>>[
+            _candidate(id: 'intruder_$i', pose: intruder),
+          ]);
+          expect(res.kind, PoseIdentityResolutionKind.lockLost);
+          expect(lock.status, PoseIdentityLockStatus.lockLost);
+        }
+      },
+    );
   });
 }

@@ -32,6 +32,7 @@ class HoldEngine
   final StabilityEngine<HoldSignal> _stabilityEngine;
 
   HoldPhase _phase = HoldPhase.ready;
+  int? _activeIdentityLockId;
   DateTime? _holdStartedAt;
   double _currentHoldSeconds = 0.0;
   double _bestHoldSeconds = 0.0;
@@ -103,6 +104,20 @@ class HoldEngine
   void update(AnalysisFrame frame) {
     final now = _now();
     _lastVisibleFrameAt = now;
+    final incomingIdentityLockId = frame.identityLockId;
+    if (incomingIdentityLockId != null) {
+      if (_activeIdentityLockId != null &&
+          _activeIdentityLockId != incomingIdentityLockId) {
+        // Break active hold immediately on identity switch so elapsed time
+        // cannot accumulate across different locked persons.
+        _stopActiveHoldIfNeeded();
+        _misalignmentStartedAt = null;
+        _visibilityGapWindow.reset();
+        _phase = HoldPhase.ready;
+      }
+      _activeIdentityLockId = incomingIdentityLockId;
+    }
+
     final evaluation = _posturePolicy.evaluate(
       frame.holdSignalValues,
       isHolding: _phase == HoldPhase.holding,
@@ -239,6 +254,11 @@ class HoldEngine
     );
   }
 
+  /// Stops any active hold immediately when scene identity lock is lost.
+  void handleIdentityLockLost() {
+    interrupt(reason: 'identity_lock_lost');
+  }
+
   @override
   void interrupt({String? reason}) {
     if (_phase == HoldPhase.holding) {
@@ -248,6 +268,7 @@ class HoldEngine
       _stabilityEngine.abandonWindow();
     }
 
+    _activeIdentityLockId = null;
     _holdStartedAt = null;
     _currentHoldSeconds = 0.0;
     _misalignmentStartedAt = null;
@@ -261,6 +282,7 @@ class HoldEngine
   @override
   void reset() {
     _phase = HoldPhase.ready;
+    _activeIdentityLockId = null;
     _holdStartedAt = null;
     _currentHoldSeconds = 0.0;
     _bestHoldSeconds = 0.0;

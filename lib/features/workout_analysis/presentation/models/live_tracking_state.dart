@@ -2,6 +2,7 @@ enum LiveTrackingPhase {
   tracking,
   temporarilyLost,
   repositionRequired,
+  identityLockLost,
   reacquiring,
 }
 

@@ -524,8 +524,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     switch (result.kind) {
       case FramePosePipelineResultKind.noPose:
       case FramePosePipelineResultKind.rejected:
-      case FramePosePipelineResultKind.identityLockLost:
         trackingController.recordInvalidFrame(now: now);
+        break;
+      case FramePosePipelineResultKind.identityLockLost:
+        trackingController.recordIdentityLockLost(now: now);
         break;
       case FramePosePipelineResultKind.pendingAcceptance:
         trackingController.recordPendingAcceptance(now: now);
@@ -654,6 +656,21 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     required WorkoutPoseFrameKind frameKind,
     required bool didBecomeStableTracking,
   }) {
+    if (frameKind == WorkoutPoseFrameKind.identityLockLost) {
+      final snapshot = _holdCoordinatorOrThrow().handleLifecycleInterruption(
+        reason: 'identity_lock_lost',
+      );
+      _publishHoldState(snapshot, isMeasurementFrameAccepted: false);
+      state = state.copyWith(landmarks: null);
+      _applyHoldDiagnosticsUpdate(
+        const HoldCoordinatorDiagnosticsUpdate(
+          visibilityStatus: 'identity_lock_lost',
+        ),
+      );
+      _updateDiagnosticsFromState();
+      return;
+    }
+
     final result = _holdCoordinatorOrThrow().processFrame(
       metrics: metrics,
       now: now,
@@ -1055,6 +1072,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     ref.read(liveTrackingControllerProvider.notifier).reset();
     if (_engineKind == EngineKind.rangeRep) {
       _poseAcceptanceStabilizer.reset();
+      _runtime.framePosePipeline.resetIdentityLock();
       _primaryMetricNormalizer?.reset();
       _rangeRepTemporalContinuityTracker?.reset();
       _publishRangeRepState(
@@ -1071,6 +1089,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     }
 
     _poseAcceptanceStabilizer.reset();
+    _runtime.framePosePipeline.resetIdentityLock();
     _publishHoldState(
       _holdCoordinatorOrThrow().handleLifecycleInterruption(
         reason: reason ?? 'lifecycle interruption',
