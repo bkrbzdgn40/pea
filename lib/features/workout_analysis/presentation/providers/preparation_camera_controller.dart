@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
+import '../../application/common_frame_pose_pipeline.dart';
 import '../../application/preparation_frame_assessment_evaluator.dart';
 import '../../domain/models/setup_camera_view_orientation.dart';
 import '../../domain/models/setup_framing_geometry.dart';
@@ -122,7 +123,7 @@ class PreparationCameraController
 
   final InputImageConverter _inputImageConverter = const InputImageConverter();
   bool _isProcessing = false;
-  DateTime? _lastAnalysisStartedAt;
+  DateTime? _nextAllowedAnalysisAt;
 
   @override
   PreparationCameraState build() {
@@ -182,13 +183,20 @@ class PreparationCameraController
   }
 
   bool _beginFrame(DateTime now) {
-    if (_isProcessing ||
-        (_lastAnalysisStartedAt != null &&
-            now.difference(_lastAnalysisStartedAt!) < _analysisFrameInterval)) {
+    if (_isProcessing) {
       return false;
     }
 
-    _lastAnalysisStartedAt = now;
+    final nextDeadline = computeNextFrameDeadline(
+      nextAllowedAt: _nextAllowedAnalysisAt,
+      now: now,
+      interval: _analysisFrameInterval,
+    );
+    if (nextDeadline == null) {
+      return false;
+    }
+
+    _nextAllowedAnalysisAt = nextDeadline;
     _isProcessing = true;
     return true;
   }

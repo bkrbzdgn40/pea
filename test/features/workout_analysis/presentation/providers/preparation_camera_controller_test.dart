@@ -343,6 +343,49 @@ void main() {
     );
     expect(selectPreparationPreviewPose(const <Pose>[]), isNull);
   });
+
+  test(
+    'uses deadline pacing for ~10 fps at 15 fps source without post-pause bursts',
+    () async {
+      final detector = _CountingPoseDetector();
+      final container = ProviderContainer(
+        overrides: <Override>[
+          preparationPoseDetectorProvider.overrideWith((ref) => detector),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen<PreparationCameraState>(
+        preparationCameraControllerProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+
+      final controller = container.read(
+        preparationCameraControllerProvider.notifier,
+      );
+      final start = DateTime.utc(2030, 1, 1, 12);
+
+      // 3 seconds at 15 fps -> 45 frames -> 30 analyzed (~10 fps).
+      for (var i = 0; i < 45; i += 1) {
+        await controller.processInputImageForPreview(
+          dummyInputImage(),
+          capturedAt: start.add(Duration(microseconds: 66667 * i)),
+        );
+      }
+      expect(detector.processImageCallCount, 30);
+
+      // Pause 5 seconds, then send 30 fps burst: no catch-up burst occurs.
+      final resumedAt = start.add(const Duration(seconds: 8));
+      for (var i = 0; i < 3; i += 1) {
+        await controller.processInputImageForPreview(
+          dummyInputImage(),
+          capturedAt: resumedAt.add(Duration(microseconds: 33333 * i)),
+        );
+      }
+      expect(detector.processImageCallCount, 31);
+    },
+  );
 }
 
 Pose _pose(List<PoseLandmark> landmarks) {
@@ -387,6 +430,22 @@ class _FailingPoseDetector implements PoseDetector {
   Future<List<Pose>> processImage(InputImage inputImage) async {
     processImageCallCount += 1;
     throw StateError('The live-analysis detector must not be used.');
+  }
+
+  @override
+  Future<void> close() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CountingPoseDetector implements PoseDetector {
+  int processImageCallCount = 0;
+
+  @override
+  Future<List<Pose>> processImage(InputImage inputImage) async {
+    processImageCallCount += 1;
+    return const <Pose>[];
   }
 
   @override

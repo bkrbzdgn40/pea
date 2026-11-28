@@ -42,6 +42,151 @@ void main() {
     );
 
     test(
+      'deadline pacing sustains ~10 fps on 15/30 fps sources and passes all frames under 10 fps',
+      () {
+        int runStream({
+          required Duration period,
+          required int frameCount,
+          List<int> jitterOffsetsMs = const <int>[0],
+        }) {
+          final pipeline = WorkoutFramePosePipeline();
+          final origin = DateTime.utc(2030, 1, 1, 12);
+          var accepted = 0;
+
+          for (var i = 0; i < frameCount; i += 1) {
+            final nominal = origin.add(period * i);
+            final jitterMs = jitterOffsetsMs[i % jitterOffsetsMs.length];
+            final now = nominal.add(Duration(milliseconds: jitterMs));
+            if (pipeline.prepareCameraFrame(now: now) ==
+                FrameProcessingGateDecision.proceed) {
+              accepted += 1;
+              pipeline.finishCameraFrame();
+            }
+          }
+          return accepted;
+        }
+
+        // Steady 15 fps (66.667 ms) over 10 s -> 150 callbacks, 100 accepted (~10 fps).
+        final steady15 = runStream(
+          period: const Duration(microseconds: 66667),
+          frameCount: 150,
+        );
+        expect(steady15, 100);
+
+        // Steady 30 fps (33.333 ms) over 10 s -> 300 callbacks, 100 accepted (~10 fps).
+        final steady30 = runStream(
+          period: const Duration(microseconds: 33333),
+          frameCount: 300,
+        );
+        expect(steady30, 100);
+
+        // Steady 8 fps (125 ms) over 10 s -> every frame accepted, zero interval drops.
+        final steady8 = runStream(
+          period: const Duration(milliseconds: 125),
+          frameCount: 80,
+        );
+        expect(steady8, 80);
+
+        const jitterMs = <int>[-10, -4, 0, 6, 10, -7, 3, 8, -5, 0];
+
+        // 15 fps with +-10 ms jitter over 10 s keeps ~10 fps average.
+        final jittered15 = runStream(
+          period: const Duration(microseconds: 66667),
+          frameCount: 150,
+          jitterOffsetsMs: jitterMs,
+        );
+        expect(jittered15, inInclusiveRange(95, 105));
+
+        // 30 fps with +-10 ms jitter over 10 s keeps ~10 fps average.
+        final jittered30 = runStream(
+          period: const Duration(microseconds: 33333),
+          frameCount: 300,
+          jitterOffsetsMs: jitterMs,
+        );
+        expect(jittered30, inInclusiveRange(95, 105));
+
+        // 8 fps with +-10 ms jitter over 10 s still keeps every frame (>= 105 ms apart).
+        final jittered8 = runStream(
+          period: const Duration(milliseconds: 125),
+          frameCount: 80,
+          jitterOffsetsMs: jitterMs,
+        );
+        expect(jittered8, 80);
+      },
+    );
+
+    test(
+      'clamps deadline after a long pause so resuming does not burst frames',
+      () {
+        for (final period in const <Duration>[
+          Duration(microseconds: 33333),
+          Duration(microseconds: 66667),
+        ]) {
+          final pipeline = WorkoutFramePosePipeline();
+          var timestamp = DateTime.utc(2030, 1, 1, 12);
+
+          expect(
+            pipeline.prepareCameraFrame(now: timestamp),
+            FrameProcessingGateDecision.proceed,
+          );
+          pipeline.finishCameraFrame();
+
+          // Stall for 5 seconds, then resume for 1 second.
+          timestamp = timestamp.add(const Duration(seconds: 5));
+          final decisions = <FrameProcessingGateDecision>[];
+          for (var i = 0; i < 30; i += 1) {
+            final current = timestamp.add(period * i);
+            if (current.difference(timestamp) >= const Duration(seconds: 1)) {
+              break;
+            }
+            final decision = pipeline.prepareCameraFrame(now: current);
+            decisions.add(decision);
+            if (decision == FrameProcessingGateDecision.proceed) {
+              pipeline.finishCameraFrame();
+            }
+          }
+
+          expect(decisions.first, FrameProcessingGateDecision.proceed);
+          expect(decisions[1], FrameProcessingGateDecision.throttledDrop);
+          final acceptedAfterResume = decisions
+              .where((d) => d == FrameProcessingGateDecision.proceed)
+              .length;
+          expect(acceptedAfterResume, lessThanOrEqualTo(10));
+        }
+      },
+    );
+
+    test('resetSchedulingState clears the deadline only when idle', () {
+      final pipeline = WorkoutFramePosePipeline();
+      final clock = TestFakeClock();
+
+      expect(
+        pipeline.prepareCameraFrame(now: clock.now()),
+        FrameProcessingGateDecision.proceed,
+      );
+
+      // Calling while processing leaves active/scheduling state protected.
+      clock.advance(const Duration(milliseconds: 40));
+      pipeline.resetSchedulingState();
+      expect(
+        pipeline.prepareCameraFrame(now: clock.now()),
+        FrameProcessingGateDecision.reentrantDrop,
+      );
+
+      // Once idle, resetSchedulingState allows the very next frame immediately.
+      pipeline.finishCameraFrame();
+      expect(
+        pipeline.prepareCameraFrame(now: clock.now()),
+        FrameProcessingGateDecision.throttledDrop,
+      );
+      pipeline.resetSchedulingState();
+      expect(
+        pipeline.prepareCameraFrame(now: clock.now()),
+        FrameProcessingGateDecision.proceed,
+      );
+    });
+
+    test(
       'processInputImage keeps the first accepted frame pending and then accepts the best candidate',
       () async {
         final pipeline = WorkoutFramePosePipeline();

@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 
+import '../application/common_frame_pose_pipeline.dart';
+
 /// Processes one camera image without retaining a queue of native buffers.
 typedef CameraImageStreamFrameHandler =
     FutureOr<void> Function(CameraImage image, CameraController controller);
 
 typedef CameraImageStreamIntervalReader = Duration Function();
+
+typedef CameraImageStreamElapsedMicrosReader = int Function();
 
 Duration _noMinimumFrameInterval() => Duration.zero;
 
@@ -26,18 +30,21 @@ class CameraImageStreamCoordinator {
   CameraImageStreamCoordinator({
     this.frameDrainTimeout = const Duration(seconds: 2),
     this.performanceLogInterval = const Duration(seconds: 5),
+    @visibleForTesting CameraImageStreamElapsedMicrosReader? elapsedMicrosClock,
   }) : assert(frameDrainTimeout > Duration.zero),
-       assert(performanceLogInterval > Duration.zero);
+       assert(performanceLogInterval > Duration.zero),
+       _elapsedMicrosClock = elapsedMicrosClock;
 
   final Duration frameDrainTimeout;
   final Duration performanceLogInterval;
+  final CameraImageStreamElapsedMicrosReader? _elapsedMicrosClock;
 
   Future<void> _operation = Future<void>.value();
   Future<void>? _inFlightFrame;
   CameraController? _claimingController;
   CameraController? _ownedController;
   Stopwatch? _streamClock;
-  int? _lastForwardedFrameAtMicros;
+  int? _nextAllowedFrameAtMicros;
   _CameraFrameWindow? _frameWindow;
   var _generation = 0;
   var _isAcceptingFrames = false;
@@ -246,18 +253,22 @@ class CameraImageStreamCoordinator {
       return;
     }
 
-    final nowMicros = _streamClock?.elapsedMicroseconds ?? 0;
-    final lastForwardedAtMicros = _lastForwardedFrameAtMicros;
+    final nowMicros =
+        _elapsedMicrosClock?.call() ?? _streamClock?.elapsedMicroseconds ?? 0;
     final interval = minimumFrameInterval();
     assert(!interval.isNegative, 'minimumFrameInterval must not be negative.');
-    if (lastForwardedAtMicros != null &&
-        nowMicros - lastForwardedAtMicros < interval.inMicroseconds) {
+    final nextDeadlineMicros = computeNextFrameDeadlineMicros(
+      nextAllowedMicros: _nextAllowedFrameAtMicros,
+      nowMicros: nowMicros,
+      intervalMicros: interval.inMicroseconds,
+    );
+    if (nextDeadlineMicros == null) {
       window?.recordIntervalDrop();
       _maybeLogFrameWindow();
       return;
     }
 
-    _lastForwardedFrameAtMicros = nowMicros;
+    _nextAllowedFrameAtMicros = nextDeadlineMicros;
     window?.recordForwarded();
 
     late final Future<void> guardedFrame;
@@ -331,14 +342,14 @@ class CameraImageStreamCoordinator {
 
   void _beginAcceptingFrames(String debugLabel) {
     _isAcceptingFrames = true;
-    _lastForwardedFrameAtMicros = null;
+    _nextAllowedFrameAtMicros = null;
     _streamClock = Stopwatch()..start();
     _frameWindow = _CameraFrameWindow(debugLabel: debugLabel);
   }
 
   void _stopAcceptingFrames() {
     _isAcceptingFrames = false;
-    _lastForwardedFrameAtMicros = null;
+    _nextAllowedFrameAtMicros = null;
   }
 
   void _maybeLogFrameWindow() {

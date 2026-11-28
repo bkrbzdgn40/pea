@@ -18,6 +18,50 @@ enum FramePosePipelineResultKind {
 
 typedef PoseQualityAssessor = PoseQualityAssessment Function(Pose pose);
 
+/// Computes the next allowed timestamp in microseconds for deadline-based frame
+/// pacing with step [intervalMicros].
+///
+/// Returns `null` when [nowMicros] precedes [nextAllowedMicros]. When allowed,
+/// the next deadline advances from [nextAllowedMicros] to preserve the average
+/// target cadence across sub-interval camera periods (e.g. ~10 fps from a
+/// 15 fps source), or resets to `nowMicros + intervalMicros` when stalled by at
+/// least one full interval so pauses never trigger catch-up bursts.
+int? computeNextFrameDeadlineMicros({
+  required int? nextAllowedMicros,
+  required int nowMicros,
+  required int intervalMicros,
+}) {
+  if (intervalMicros <= 0) {
+    return nowMicros;
+  }
+  if (nextAllowedMicros != null && nowMicros < nextAllowedMicros) {
+    return null;
+  }
+  final baseline =
+      (nextAllowedMicros == null ||
+          nowMicros - nextAllowedMicros >= intervalMicros)
+      ? nowMicros
+      : nextAllowedMicros;
+  return baseline + intervalMicros;
+}
+
+/// Computes the next allowed [DateTime] deadline for deadline-based pacing.
+DateTime? computeNextFrameDeadline({
+  required DateTime? nextAllowedAt,
+  required DateTime now,
+  required Duration interval,
+}) {
+  final nextMicros = computeNextFrameDeadlineMicros(
+    nextAllowedMicros: nextAllowedAt?.microsecondsSinceEpoch,
+    nowMicros: now.microsecondsSinceEpoch,
+    intervalMicros: interval.inMicroseconds,
+  );
+  if (nextMicros == null) {
+    return null;
+  }
+  return DateTime.fromMicrosecondsSinceEpoch(nextMicros, isUtc: now.isUtc);
+}
+
 /// Debug/profile-only timing data for one frame-pose pipeline execution.
 ///
 /// A null stage means that stage did not run. Camera conversion is absent when
@@ -177,19 +221,23 @@ class WorkoutFramePosePipeline {
   final bool collectStageTimings;
 
   bool _isProcessing = false;
-  DateTime? _lastAnalysisStartedAt;
+  DateTime? _nextAllowedAnalysisAt;
 
   FrameProcessingGateDecision prepareCameraFrame({required DateTime now}) {
     if (_isProcessing) {
       return FrameProcessingGateDecision.reentrantDrop;
     }
 
-    if (_lastAnalysisStartedAt != null &&
-        now.difference(_lastAnalysisStartedAt!) < analysisFrameInterval) {
+    final nextDeadline = computeNextFrameDeadline(
+      nextAllowedAt: _nextAllowedAnalysisAt,
+      now: now,
+      interval: analysisFrameInterval,
+    );
+    if (nextDeadline == null) {
       return FrameProcessingGateDecision.throttledDrop;
     }
 
-    _lastAnalysisStartedAt = now;
+    _nextAllowedAnalysisAt = nextDeadline;
     _isProcessing = true;
     return FrameProcessingGateDecision.proceed;
   }
@@ -200,7 +248,7 @@ class WorkoutFramePosePipeline {
 
   void resetSchedulingState() {
     if (!_isProcessing) {
-      _lastAnalysisStartedAt = null;
+      _nextAllowedAnalysisAt = null;
     }
   }
 
