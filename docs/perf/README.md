@@ -74,6 +74,23 @@ dart run tool/long_session_profile.dart \
   - `GC / dakika` değerinde baz ölçüme kıyasla en az `%50` düşüş (`<= 55.7 GC/dk`; hedef belirgin daha düşük).
   - `Analiz fps p50 >= 8` (`forwardedFps.p50 >= 8.0`).
 
+### Ön Ölçüm (Karanlık Sahne, Kısmi)
+
+Referans cihaz üzerinde (`TECNO CK6n`, `debug` build, hazırlık ekranı, aynı karanlık sahne, 60–120 sn `adb logcat --pid`) alınan kısmi karşılaştırma:
+
+| Yapılandırma | GC / Dakika | GC Başına LOS / Ayrım | `cameraFps` | `forwardedFps` | Gözlem |
+| --- | --- | --- | --- | --- | --- |
+| `2.6` (`camera 0.10.6` / `camera_android`) | `71 / dk` | `~30–40` LOS (`~5 MB`) | `13.0` | `~6.5` | Camera2 `ImageStreamReader` tek NV21 `byte[]` ayırması. |
+| `2.7` ilk deneme (`camera 0.11.4` / `camera_android_camerax 0.6.30`) | `~130 / dk` | `~90` LOS (`~8 MB`) | `13–14` | `~6.6` | CameraX `PlaneProxy` eager 3 düzlem kopyası + `ImageProxyUtils` çift kopya nedeniyle Java frame churn ~3× arttı. |
+
+- **Drop dağılımı:** `busyDrop` (`~25–35 / 5 sn`) `intervalDrop`'tan baskın gözlenmiştir; analiz hızı bu cihazda ML Kit dedektör gecikmesi (`~150 ms`) ile sınırlıdır.
+- **Uygulanan düzeltme:** Android'de `pubspec.yaml` üzerinden açıkça `camera_android` (`^0.10.10+18`, çözülen `0.10.11+1`) seçildi ve sabit aralık kontrolü deadline tabanlı pacing ile değiştirildi (`15 fps` kaynakta üst tavan `~7.5 fps` yerine `~10 fps` ortalama hedef).
+
+### Kalan Riskler
+
+1. **Dedektör gecikmesi sınırı:** Referans cihazda (`TECNO CK6n`) `busyDrop` baskındır (`~150 ms` ML Kit dedektör gecikmesi). `profile` (AOT) build'de 15 dakikalık koşuda da `forwardedFps.p50 < 8.0` kalırsa dedektör çözünürlüğü, model modu veya ön ısıtma (Roadmap `[2.7]` Yapılacaklar 3) değerlendirilmelidir.
+2. **Aydınlık sahnede kaynak FPS (`camera_android` kısıtı):** `camera_android` `MediaSettings.fps` değerini yalnızca video kaydında uygular; görüntü akışında Android kamera aydınlık sahnede `24–30 fps` üretmeye devam eder (iOS `camera_avfoundation` `15 fps` uygular). Buna bağlı Java GC yükü aydınlık sahne profile ölçümünde tekrar doğrulanmalıdır.
+
 ---
 
 ## 5. Boş Sonuç Şablonu
