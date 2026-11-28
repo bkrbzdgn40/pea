@@ -9,10 +9,13 @@ import 'settings_provider.dart';
 
 /// Target hardware capture frame rate requested from the camera plugin.
 ///
-/// Android Camera2/CameraX devices commonly expose `[15, 15]` as a standard
-/// fixed low-FPS AE range (`10`-`15` fps target in Roadmap 2.7), whereas lower
-/// values are often omitted and ignored. Platforms or devices that do not honor
-/// this setting fall back to the Dart `100 ms` analysis throttle.
+/// On iOS (`camera_avfoundation`), `fps` caps capture at ~15 fps in hardware.
+/// On Android, `pubspec.yaml` explicitly selects `camera_android` (Camera2)
+/// instead of CameraX (`camera_android_camerax`) to avoid per-frame eager
+/// `PlaneProxy` + `ImageProxyUtils` LOS byte-array allocations. Because
+/// `camera_android` applies `MediaSettings.fps` only during video recording,
+/// Android live image streaming relies on the Dart `100 ms` deadline throttle as
+/// its pacing fallback.
 const int kWorkoutCameraTargetFps = 15;
 
 final cameraProvider = FutureProvider.autoDispose<CameraController>((
