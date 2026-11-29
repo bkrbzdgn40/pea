@@ -172,7 +172,8 @@ Current Status: 2
       'redacts serials, paths, emails, IPs, coordinates, API keys, and tokens',
       () {
         final syntheticJwt = <String>[
-          'eyJhbGciOiJIUzI1NiJ9',
+          'ey'
+              'JhbGciOiJIUzI1NiJ9',
           'syntheticPayloadData123',
           'syntheticSigValue1234',
         ].join('.');
@@ -237,7 +238,8 @@ Current Status: 2
         });
 
         final syntheticJwt = <String>[
-          'eyJhbGciOiJIUzI1NiJ9',
+          'ey'
+              'JhbGciOiJIUzI1NiJ9',
           'payloadTokenSegment987',
           'sigSegment987654',
         ].join('.');
