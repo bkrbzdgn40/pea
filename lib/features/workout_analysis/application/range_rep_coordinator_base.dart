@@ -285,6 +285,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
 
   RangeRepSide? _selectedRangeRepSide;
   RangeRepSide? _briefGapFrozenRangeRepSide;
+  int? _activeIdentityLockId;
   bool _hasAcceptedPoseForAnalysis = false;
   bool _isLifecycleNeutralReacquisitionPending = false;
   List<PoseLandmark>? _lastPublishedLandmarks;
@@ -353,6 +354,53 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
         frameAssessment: frameAssessment,
         preUpdateDiagnostics: preUpdateDiagnostics,
       );
+    }
+
+    final incomingIdentityLockId = metrics.identityLockId;
+    if (incomingIdentityLockId != null) {
+      if (_activeIdentityLockId != null &&
+          _activeIdentityLockId != incomingIdentityLockId) {
+        final selectedSideLabel = _rangeRepSideLabel(
+          _briefGapFrozenRangeRepSide ?? _selectedRangeRepSide,
+        );
+        _visibilityPolicy.reset();
+        _resetVisibilityResyncState(
+          reason: 'identity_lock_changed',
+          resetVisibilityPolicy: false,
+        );
+        _activeIdentityLockId = incomingIdentityLockId;
+        final feedbackDirective = _coordinatorFeedbackDirective();
+        return RangeRepCoordinatorFrameResult(
+          stateSnapshot: _buildBlockedStateSnapshot(
+            metrics: effectiveMetrics,
+            frameAssessment: frameAssessment,
+            freezeSmoothedPreview: true,
+            feedbackDirective: feedbackDirective,
+            currentPhase: _phaseForLifecycleReacquisition(
+              feedbackDirective: feedbackDirective,
+              fallback: _engine.phaseLabel,
+            ),
+            visibilityAssessment: const RangeRepVisibilityAssessment(
+              invalidFrameStreak: 0,
+              invalidDuration: Duration.zero,
+              didStartInvalidRun: false,
+              isInBriefOcclusion: false,
+              shouldResync: true,
+              hasResyncedCurrentRun: true,
+              resyncReason: 'identity_lock_changed',
+            ),
+            selectedSideLabel: selectedSideLabel,
+          ),
+          diagnosticsUpdate: RangeRepCoordinatorDiagnosticsUpdate(
+            visibilityStatus: 'hard_resync',
+            selectedSideLabel: _currentSelectedSideLabelForDiagnostics(),
+            hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
+            recordResync: true,
+          ),
+          shouldResetPoseAcceptance: true,
+        );
+      }
+      _activeIdentityLockId = incomingIdentityLockId;
     }
 
     if (visibilityRunActive && _hasAcceptedPoseForAnalysis) {
@@ -1565,6 +1613,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
     _resetSideSensitiveFilters();
     _selectedRangeRepSide = null;
     _briefGapFrozenRangeRepSide = null;
+    _activeIdentityLockId = null;
     _movementSideSelector.reset();
     _sideStabilizer.reset();
     _outcomeTracker.resetRepContext();

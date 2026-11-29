@@ -42,7 +42,10 @@ dependencies:
   webview_flutter: 4.9.0
 
   # Canlı Kamera Akışı ve İzinler
-  camera: ^0.10.5+8
+  camera: ^0.11.4
+  # CameraX allocates multiple full-frame LOS buffers per image via eager PlaneProxy copying;
+  # opt into Camera2 (camera_android) on Android to preserve single-buffer NV21 streaming.
+  camera_android: ^0.10.10+18
   permission_handler: ^11.3.1
   wakelock_plus: ^1.4.0
   shared_preferences: ^2.3.2

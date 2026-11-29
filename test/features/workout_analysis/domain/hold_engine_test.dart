@@ -706,6 +706,55 @@ void main() {
         expect(engine.diagnosticsSnapshot.bestHoldSeconds, closeTo(2.0, 0.001));
       },
     );
+
+    test(
+      'stops accumulating hold duration when identity lock is lost or changes',
+      () {
+        final clock = _TestClock();
+        final engine = _plankEngine(now: clock.now);
+
+        engine.update(_holdFrame(identityLockId: 1));
+        clock.advance(const Duration(seconds: 3));
+        engine.update(_holdFrame(identityLockId: 1));
+        expect(engine.diagnosticsSnapshot.isHolding, isTrue);
+        expect(
+          engine.diagnosticsSnapshot.currentHoldSeconds,
+          closeTo(3.0, 1e-6),
+        );
+        expect(engine.diagnosticsSnapshot.bestHoldSeconds, closeTo(3.0, 1e-6));
+
+        // Explicit lock loss immediately interrupts and freezes best hold.
+        clock.advance(const Duration(seconds: 2));
+        engine.handleIdentityLockLost();
+        expect(engine.diagnosticsSnapshot.isHolding, isFalse);
+        expect(engine.diagnosticsSnapshot.phase, HoldPhase.ready);
+        expect(engine.diagnosticsSnapshot.currentHoldSeconds, 0.0);
+        expect(engine.diagnosticsSnapshot.bestHoldSeconds, closeTo(3.0, 1e-6));
+
+        // Direct identityLockId jump during an active hold cannot carry time across.
+        engine.update(_holdFrame(identityLockId: 1));
+        clock.advance(const Duration(seconds: 4));
+        engine.update(_holdFrame(identityLockId: 1));
+        expect(
+          engine.diagnosticsSnapshot.currentHoldSeconds,
+          closeTo(4.0, 1e-6),
+        );
+
+        clock.advance(const Duration(seconds: 5));
+        engine.update(_holdFrame(identityLockId: 2));
+        expect(engine.diagnosticsSnapshot.isHolding, isTrue);
+        expect(engine.diagnosticsSnapshot.currentHoldSeconds, 0.0);
+        expect(engine.diagnosticsSnapshot.bestHoldSeconds, closeTo(4.0, 1e-6));
+
+        clock.advance(const Duration(seconds: 1));
+        engine.update(_holdFrame(identityLockId: 2));
+        expect(
+          engine.diagnosticsSnapshot.currentHoldSeconds,
+          closeTo(1.0, 1e-6),
+        );
+        expect(engine.diagnosticsSnapshot.bestHoldSeconds, closeTo(4.0, 1e-6));
+      },
+    );
   });
 }
 
@@ -811,6 +860,7 @@ AnalysisFrame _holdFrame({
   double? bodyLineAngle = 170.0,
   double? armSupportAngle = 90.0,
   double? legExtensionAngle = 170.0,
+  int? identityLockId,
 }) {
   return AnalysisFrame(
     primaryMetric: bodyLineAngle ?? 170.0,
@@ -818,6 +868,7 @@ AnalysisFrame _holdFrame({
     bodyLineAngle: bodyLineAngle,
     armSupportAngle: armSupportAngle,
     legExtensionAngle: legExtensionAngle,
+    identityLockId: identityLockId,
   );
 }
 

@@ -208,7 +208,8 @@ Color _stageToneColor({
       RangeRepOutcomeTone.invalid => AppColors.invalid,
     };
   }
-  if (trackingPhase == LiveTrackingPhase.repositionRequired) {
+  if (trackingPhase == LiveTrackingPhase.repositionRequired ||
+      trackingPhase == LiveTrackingPhase.identityLockLost) {
     return AppColors.invalid;
   }
   if (trackingPhase != LiveTrackingPhase.tracking || isFormBad) {

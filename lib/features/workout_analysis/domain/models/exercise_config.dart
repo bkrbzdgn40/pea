@@ -962,7 +962,7 @@ class _StrictConfigMapReader {
   }
 
   double requiredDouble(String key) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       throw FormatException('${_childPath(key)} must be a number.');
     }
@@ -992,7 +992,7 @@ class _StrictConfigMapReader {
   }
 
   int requiredInt(String key) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       throw FormatException('${_childPath(key)} must be an integer.');
     }

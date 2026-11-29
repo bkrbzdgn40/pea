@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
@@ -20,6 +21,7 @@ import 'package:pose_estimation_app/features/workout_analysis/domain/models/hold
 import 'package:pose_estimation_app/features/workout_analysis/domain/models/range_rep_contract.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_analysis_engine.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/range_rep_validation_policy.dart';
+import 'package:pose_estimation_app/features/workout_analysis/infrastructure/converters/input_image_converter.dart';
 
 import '../../../support/workout_analysis_test_support.dart';
 
@@ -403,6 +405,245 @@ void main() {
   );
 
   test(
+    'timeout closes old detector once, creates replacement, and ignores late results and errors',
+    () async {
+      final clock = TestFakeClock();
+      final pendingLatePose = Completer<List<Pose>>();
+      final timedOutDetector = _CloseTrackingPoseDetector()
+        ..enqueueFuture(pendingLatePose.future);
+      final replacementDetector = _CloseTrackingPoseDetector()
+        ..enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+      var factoryCalls = 0;
+      final detectedKinds = <WorkoutPoseFrameKind>[];
+      final runtime = _buildRuntime(clock: clock, diagnosticsEnabled: true);
+      final processor = WorkoutFrameProcessor(
+        runtime: runtime,
+        clock: clock.now,
+        poseDetectionTimeout: const Duration(milliseconds: 10),
+        createDetector: () {
+          factoryCalls++;
+          return replacementDetector;
+        },
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {
+            detectedKinds.add(frame.kind);
+          },
+        ),
+      );
+
+      final timedOut = await processor.processInputImage(
+        inputImage: dummyInputImage(),
+        readDetector: () => timedOutDetector,
+        isPaused: () => false,
+      );
+
+      expect(timedOut.status, WorkoutFrameProcessingStatus.timedOut);
+      expect(timedOutDetector.closeCount, 1);
+      expect(factoryCalls, 1);
+      expect(processor.consumeDetectorRefreshedFlag(), isTrue);
+      expect(processor.consumeDetectorRefreshedFlag(), isFalse);
+
+      // Idempotent guard should never invoke native close() twice.
+      await closePoseDetectorOnce(timedOutDetector);
+      expect(timedOutDetector.closeCount, 1);
+
+      // Late result on the closed detector must not reach callbacks.
+      pendingLatePose.complete(<Pose>[buildSquatPose(angle: 90)]);
+      await Future<void>.delayed(Duration.zero);
+      expect(detectedKinds, isEmpty);
+
+      processor.resetAfterFailure();
+      final recovery = await processor.processInputImage(
+        inputImage: dummyInputImage(),
+        // Even if the caller's reader still points at the old instance,
+        // the processor uses its freshly created replacement detector.
+        readDetector: () => timedOutDetector,
+        isPaused: () => false,
+      );
+      expect(recovery.status, WorkoutFrameProcessingStatus.analyzed);
+      expect(timedOutDetector.processCallCount, 1);
+      expect(replacementDetector.processCallCount, 1);
+
+      // Also verify late errors from a timed-out detector after timeout do not
+      // trigger unhandled async Zone errors.
+      final pendingLateError = Completer<List<Pose>>();
+      replacementDetector.enqueueFuture(pendingLateError.future);
+      final thirdDetector = _CloseTrackingPoseDetector()
+        ..enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+      final processorWithLateError = WorkoutFrameProcessor(
+        runtime: _buildRuntime(clock: clock, diagnosticsEnabled: false),
+        clock: clock.now,
+        poseDetectionTimeout: const Duration(milliseconds: 10),
+        createDetector: () => thirdDetector,
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {},
+        ),
+      );
+      final timedOut2 = await processorWithLateError.processInputImage(
+        inputImage: dummyInputImage(),
+        readDetector: () => replacementDetector,
+        isPaused: () => false,
+      );
+      expect(timedOut2.status, WorkoutFrameProcessingStatus.timedOut);
+      expect(replacementDetector.closeCount, 1);
+      pendingLateError.completeError(StateError('late native error'));
+      await Future<void>.delayed(Duration.zero);
+    },
+  );
+
+  test(
+    'camera path surfaces detector close failure via failed outcome and still uses replacement detector',
+    () async {
+      final clock = TestFakeClock();
+      final pendingPose = Completer<List<Pose>>();
+      final failingCloseDetector = _CloseTrackingPoseDetector(
+        closeError: StateError('close failure'),
+      )..enqueueFuture(pendingPose.future);
+      final replacementDetector = _CloseTrackingPoseDetector()
+        ..enqueuePoses(<Pose>[buildSquatPose(angle: 170)]);
+      final runtime = _buildRuntime(
+        clock: clock,
+        pipeline: _DetectorCallingFramePosePipeline(),
+        diagnosticsEnabled: true,
+      );
+      final processor = WorkoutFrameProcessor(
+        runtime: runtime,
+        clock: clock.now,
+        poseDetectionTimeout: const Duration(milliseconds: 10),
+        createDetector: () => replacementDetector,
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {},
+        ),
+      );
+
+      final loggedMessages = <String>[];
+      final originalDebugPrint = debugPrint;
+      late final WorkoutFrameProcessingOutcome outcome;
+      debugPrint = (String? message, {int? wrapWidth}) {
+        if (message != null) {
+          loggedMessages.add(message);
+        }
+      };
+      try {
+        outcome = await processor.processCameraImage(
+          image: _FakeCameraImage(),
+          sensorOrientation: 0,
+          cameraLensDirection: null,
+          deviceOrientation: null,
+          readDetector: () => failingCloseDetector,
+          isPaused: () => false,
+        );
+      } finally {
+        debugPrint = originalDebugPrint;
+      }
+
+      expect(outcome.status, WorkoutFrameProcessingStatus.failed);
+      expect(
+        outcome.error,
+        isA<StateError>().having((e) => e.message, 'message', 'close failure'),
+      );
+      expect(failingCloseDetector.closeCount, 1);
+      expect(processor.isSuspendedAfterTimeout, isFalse);
+      expect(
+        loggedMessages,
+        contains(contains('PoseDetector close failed after timeout')),
+      );
+
+      pendingPose.complete(const <Pose>[]);
+      await Future<void>.delayed(Duration.zero);
+
+      clock.advance(const Duration(milliseconds: 100));
+      final nextOutcome = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 0,
+        cameraLensDirection: null,
+        deviceOrientation: null,
+        readDetector: () => failingCloseDetector,
+        isPaused: () => false,
+      );
+      expect(nextOutcome.status, WorkoutFrameProcessingStatus.analyzed);
+      expect(replacementDetector.processCallCount, 1);
+      expect(failingCloseDetector.processCallCount, 1);
+
+      final snapshot = runtime.diagnosticsReporter.snapshot(now: clock.now());
+      expect(snapshot.analysisTimeoutCount, 1);
+      expect(snapshot.analysisExceptionCount, 2);
+    },
+  );
+
+  test(
+    'resetAfterFailure clears camera throttle gate and temporal camera context',
+    () async {
+      final clock = TestFakeClock();
+      final pipeline = WorkoutFramePosePipeline(
+        inputImageConverter: const _FakeInputImageConverter(),
+        analysisFrameInterval: const Duration(milliseconds: 100),
+      );
+      final runtime = _buildRuntime(
+        clock: clock,
+        pipeline: pipeline,
+        diagnosticsEnabled: false,
+      );
+      final detector = TestQueuedPoseDetector()
+        ..enqueue(const <Pose>[])
+        ..enqueue(const <Pose>[]);
+      final processor = WorkoutFrameProcessor(
+        runtime: runtime,
+        clock: clock.now,
+        callbacks: WorkoutFrameProcessorCallbacks(
+          onCameraFrameObserved: () {},
+          onAnalysisFrameObserved: () {},
+          onTrackingResult: (result, observedAt) {},
+          onDetectedPoseFrame: (frame, observedAt) {},
+        ),
+      );
+
+      final first = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(first.status, WorkoutFrameProcessingStatus.analyzed);
+
+      final throttled = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(throttled.status, WorkoutFrameProcessingStatus.throttledDrop);
+
+      processor.resetAfterFailure();
+
+      // Without advancing the clock, the cleared throttle gate lets the post-retry
+      // camera frame proceed immediately.
+      final postReset = await processor.processCameraImage(
+        image: _FakeCameraImage(),
+        sensorOrientation: 90,
+        cameraLensDirection: CameraLensDirection.back,
+        deviceOrientation: DeviceOrientation.portraitUp,
+        readDetector: () => detector,
+        isPaused: () => false,
+      );
+      expect(postReset.status, WorkoutFrameProcessingStatus.analyzed);
+    },
+  );
+
+  test(
     'records elapsed processing duration using injected processingStopwatchFactory',
     () async {
       final clock = TestFakeClock();
@@ -637,6 +878,58 @@ class _PendingPoseDetector implements PoseDetector {
 }
 
 class _FakeCameraImage implements CameraImage {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeInputImageConverter implements InputImageConverter {
+  const _FakeInputImageConverter();
+
+  @override
+  InputImageConversionResult convert(
+    CameraImage image, {
+    required int sensorOrientation,
+    required DeviceOrientation? deviceOrientation,
+    required CameraLensDirection? lensDirection,
+  }) {
+    return InputImageConversionSuccess(dummyInputImage());
+  }
+}
+
+class _CloseTrackingPoseDetector implements PoseDetector {
+  _CloseTrackingPoseDetector({this.closeError});
+
+  final Object? closeError;
+  final List<Future<List<Pose>> Function()> _outcomes =
+      <Future<List<Pose>> Function()>[];
+  int processCallCount = 0;
+  int closeCount = 0;
+
+  void enqueuePoses(List<Pose> poses) {
+    _outcomes.add(() => Future<List<Pose>>.value(poses));
+  }
+
+  void enqueueFuture(Future<List<Pose>> outcome) {
+    _outcomes.add(() => outcome);
+  }
+
+  @override
+  Future<List<Pose>> processImage(InputImage inputImage) {
+    processCallCount++;
+    if (_outcomes.isEmpty) {
+      throw StateError('No queued detector outcome.');
+    }
+    return _outcomes.removeAt(0)();
+  }
+
+  @override
+  Future<void> close() async {
+    closeCount++;
+    if (closeError != null) {
+      throw closeError!;
+    }
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

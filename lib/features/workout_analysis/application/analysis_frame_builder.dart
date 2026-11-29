@@ -25,6 +25,7 @@ class WorkoutAnalysisFrameBuilder {
         metrics.holdSignalValues,
         holdSignalFilters,
       ),
+      identityLockId: metrics.identityLockId,
     );
   }
 

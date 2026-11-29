@@ -2595,6 +2595,12 @@ class AppLocalizations {
     tr: 'Kısa süre sabit kal. Analiz güvenli olduğunda devam edecek.',
     en: 'Hold still briefly. Analysis will resume when tracking is stable.',
   );
+  String get liveTrackingSinglePersonTitle =>
+      pick(tr: 'Kadrajda tek kişi kalın', en: 'Stay alone in frame');
+  String get liveTrackingSinglePersonMessage => pick(
+    tr: 'Kişi takibi kayboldu. Sayım ve süre duraklatıldı; tek kişi sabit kalınca devam edecek.',
+    en: 'Person lock was lost. Counting and timing are paused; stay alone and steady in frame to resume.',
+  );
   String get pauseWorkout => pick(tr: 'Duraklat', en: 'Pause');
   String get resumeWorkout => pick(tr: 'Devam Et', en: 'Resume');
   String get returnToPause =>

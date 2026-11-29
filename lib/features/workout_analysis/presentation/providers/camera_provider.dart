@@ -10,12 +10,24 @@ import 'settings_provider.dart';
 
 export '../models/workout_camera_selection_state.dart';
 
+/// Target hardware capture frame rate requested from the camera plugin.
+///
+/// On iOS (`camera_avfoundation`), `fps` caps capture at ~15 fps in hardware.
+/// On Android, `pubspec.yaml` explicitly selects `camera_android` (Camera2)
+/// instead of CameraX (`camera_android_camerax`) to avoid per-frame eager
+/// `PlaneProxy` + `ImageProxyUtils` LOS byte-array allocations. Because
+/// `camera_android` applies `MediaSettings.fps` only during video recording,
+/// Android live image streaming relies on the Dart `100 ms` deadline throttle as
+/// its pacing fallback.
+const int kWorkoutCameraTargetFps = 15;
+
 typedef AvailableCamerasLoader = Future<List<CameraDescription>> Function();
 typedef CameraPermissionStatusReader = Future<PermissionStatus> Function();
 typedef WorkoutCameraControllerFactory =
     CameraController Function(
       CameraDescription description,
       ResolutionPreset resolutionPreset, {
+      required int fps,
       required ImageFormatGroup imageFormatGroup,
     });
 
@@ -33,11 +45,17 @@ final cameraPermissionStatusReaderProvider =
 /// Injectable [CameraController] builder (overridden in tests).
 final workoutCameraControllerFactoryProvider =
     Provider<WorkoutCameraControllerFactory>((ref) {
-      return (description, resolutionPreset, {required imageFormatGroup}) {
+      return (
+        description,
+        resolutionPreset, {
+        required fps,
+        required imageFormatGroup,
+      }) {
         return CameraController(
           description,
           resolutionPreset,
           enableAudio: false,
+          fps: fps,
           imageFormatGroup: imageFormatGroup,
         );
       };
@@ -133,11 +151,18 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
 
   CameraController? controller;
   try {
-    final settings = await ref.watch(settingsControllerProvider.future);
+    final cameraSettings = await ref.watch(
+      settingsControllerProvider.selectAsync(
+        (settings) => (
+          cameraPreference: settings.cameraPreference,
+          cameraQuality: settings.cameraQuality,
+        ),
+      ),
+    );
     final cameras = await ref.read(availableCamerasLoaderProvider)();
     final selection = selectWorkoutCamera(
       cameras: cameras,
-      preference: settings.cameraPreference,
+      preference: cameraSettings.cameraPreference,
     );
 
     final selected = switch (selection) {
@@ -149,8 +174,11 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
     final initializedController =
         ref.read(workoutCameraControllerFactoryProvider)(
           selected.selectedCamera,
-          _resolutionPreset(settings.cameraQuality),
-          imageFormatGroup: _cameraImageFormatGroup,
+          workoutCameraResolutionPreset(cameraSettings.cameraQuality),
+          fps: kWorkoutCameraTargetFps,
+          imageFormatGroup: workoutCameraImageFormatGroupForPlatform(
+            defaultTargetPlatform,
+          ),
         );
     controller = initializedController;
 
@@ -171,7 +199,14 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
     }
 
     ref.onDispose(() {
-      unawaited(initializedController.dispose());
+      unawaited(
+        initializedController.dispose().catchError((
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          debugPrint('Workout camera dispose failed: $error');
+        }),
+      );
     });
 
     return initializedController;
@@ -192,7 +227,8 @@ CameraLensDirection _cameraLensDirection(WorkoutCameraPreference preference) {
   };
 }
 
-ResolutionPreset _resolutionPreset(WorkoutCameraQuality quality) {
+@visibleForTesting
+ResolutionPreset workoutCameraResolutionPreset(WorkoutCameraQuality quality) {
   return switch (quality) {
     WorkoutCameraQuality.low => ResolutionPreset.low,
     WorkoutCameraQuality.medium => ResolutionPreset.medium,
@@ -200,8 +236,11 @@ ResolutionPreset _resolutionPreset(WorkoutCameraQuality quality) {
   };
 }
 
-ImageFormatGroup get _cameraImageFormatGroup {
-  switch (defaultTargetPlatform) {
+@visibleForTesting
+ImageFormatGroup workoutCameraImageFormatGroupForPlatform(
+  TargetPlatform platform,
+) {
+  switch (platform) {
     case TargetPlatform.iOS:
       return ImageFormatGroup.bgra8888;
     case TargetPlatform.android:

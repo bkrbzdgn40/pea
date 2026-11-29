@@ -76,6 +76,7 @@ void main() {
               workoutCameraControllerFactoryProvider.overrideWithValue((
                 description,
                 preset, {
+                required fps,
                 required imageFormatGroup,
               }) {
                 return _FakeCameraController(description: description);
@@ -168,6 +169,7 @@ void main() {
               workoutCameraControllerFactoryProvider.overrideWithValue((
                 description,
                 preset, {
+                required fps,
                 required imageFormatGroup,
               }) {
                 return _FakeCameraController(description: description);
@@ -237,6 +239,7 @@ void main() {
                 workoutCameraControllerFactoryProvider.overrideWithValue((
                   description,
                   preset, {
+                  required fps,
                   required imageFormatGroup,
                 }) {
                   return _FakeCameraController(description: description);

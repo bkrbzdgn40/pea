@@ -1,0 +1,15 @@
+{
+  "exercise": "squat",
+  "repCount": 2,
+  "holdSeconds": null,
+  "holdToleranceSeconds": 0.3,
+  "scoreRange": {
+    "min": 80.0,
+    "max": 95.0
+  },
+  "qualityLabels": [
+    "measurementQuality:high",
+    "repValidation:valid"
+  ],
+  "knownFailure": null
+}

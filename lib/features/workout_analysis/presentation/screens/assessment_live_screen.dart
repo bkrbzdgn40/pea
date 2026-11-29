@@ -12,6 +12,7 @@ import '../../../../core/orientation/app_display_orientation.dart';
 import '../../domain/models/assessment_models.dart';
 import '../camera_focus_stabilizer.dart';
 import '../camera_image_stream_coordinator.dart';
+import '../camera_lifecycle_recovery_coordinator.dart';
 import '../errors/workout_camera_error_presentation.dart';
 import '../formatters/assessment_result_presentation_formatter.dart';
 import '../models/preparation_camera_geometry.dart';
@@ -21,7 +22,9 @@ import '../providers/selected_assessment_provider.dart';
 import '../widgets/pose_painter.dart';
 
 class AssessmentLiveScreen extends ConsumerStatefulWidget {
-  const AssessmentLiveScreen({super.key});
+  const AssessmentLiveScreen({super.key, this.cameraLifecycleCoordinator});
+
+  final CameraLifecycleRecoveryCoordinator? cameraLifecycleCoordinator;
 
   @override
   ConsumerState<AssessmentLiveScreen> createState() =>
@@ -32,8 +35,9 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
     with WidgetsBindingObserver {
   late final CameraFocusStabilizer _cameraFocusStabilizer;
   late final CameraImageStreamCoordinator _imageStreamCoordinator;
+  late final CameraLifecycleRecoveryCoordinator _cameraLifecycleCoordinator;
+  late final bool _ownsCameraLifecycleCoordinator;
   bool _isRecoveringCamera = false;
-  bool _isAppResumed = true;
   DeviceOrientation _displayDeviceOrientation = DeviceOrientation.portraitUp;
 
   @override
@@ -42,6 +46,10 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
     WidgetsBinding.instance.addObserver(this);
     _cameraFocusStabilizer = CameraFocusStabilizer(debugLabel: 'assessment');
     _imageStreamCoordinator = CameraImageStreamCoordinator();
+    _cameraLifecycleCoordinator =
+        widget.cameraLifecycleCoordinator ??
+        CameraLifecycleRecoveryCoordinator();
+    _ownsCameraLifecycleCoordinator = widget.cameraLifecycleCoordinator == null;
   }
 
   @override
@@ -55,6 +63,11 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_ownsCameraLifecycleCoordinator) {
+      _cameraLifecycleCoordinator.dispose();
+    } else {
+      _cameraLifecycleCoordinator.cancelPendingResume();
+    }
     _cameraFocusStabilizer.dispose();
     unawaited(_imageStreamCoordinator.dispose());
     super.dispose();
@@ -62,19 +75,16 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _isAppResumed = false;
-      _cameraFocusStabilizer.cancelPending();
-      unawaited(_imageStreamCoordinator.stop());
-      return;
-    }
-
-    if (state == AppLifecycleState.resumed) {
-      _isAppResumed = true;
-      unawaited(_recoverCameraIfAllowed());
-    }
+    unawaited(
+      _cameraLifecycleCoordinator.handleLifecycleState(
+        state,
+        onPause: (_) {
+          _cameraFocusStabilizer.cancelPending();
+          unawaited(_imageStreamCoordinator.stop());
+        },
+        onDebouncedResume: _handleDebouncedLifecycleResume,
+      ),
+    );
   }
 
   @override
@@ -105,14 +115,16 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
           if (_isRecoveringCamera) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (!controller.value.isInitialized ||
-              controller.value.previewSize == null) {
+          final value = safeCameraControllerValue(controller);
+          if (value == null ||
+              !value.isInitialized ||
+              value.previewSize == null) {
             return const Center(child: CircularProgressIndicator());
           }
           _ensureImageStream(controller);
           final cameraGeometry = const PreparationCameraGeometryResolver()
               .resolve(
-                previewSize: controller.value.previewSize,
+                previewSize: value.previewSize,
                 deviceOrientation: _displayDeviceOrientation,
                 viewportOrientation: MediaQuery.orientationOf(context),
               );
@@ -178,7 +190,7 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
             message: failure.message,
             actionLabel: failure.actionLabel,
             onPressed: failure.requiresPermissionAction
-                ? () => unawaited(_openCameraSettings())
+                ? () => unawaited(openAppSettings())
                 : () => unawaited(_recoverCameraIfAllowed()),
           );
         },
@@ -186,11 +198,10 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
     );
   }
 
-  Future<void> _openCameraSettings() async {
-    await openAppSettings();
-  }
-
   void _ensureImageStream(CameraController controller) {
+    if (!_cameraLifecycleCoordinator.canStartStream) {
+      return;
+    }
     unawaited(
       _cameraFocusStabilizer.lockForAnalysis(
         controller,
@@ -201,7 +212,7 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
       controller: controller,
       shouldStart: () =>
           mounted &&
-          _isAppResumed &&
+          _cameraLifecycleCoordinator.canStartStream &&
           !_isRecoveringCamera &&
           !ref.read(assessmentLiveControllerProvider).snapshot.isCompleted,
       minimumFrameInterval: () => const Duration(milliseconds: 100),
@@ -220,7 +231,17 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
             );
       },
       onError: (_, _) => _recoverCameraAfterStreamError(),
+      onStartError: _handleStreamStartFailure,
     );
+  }
+
+  void _handleStreamStartFailure(Object error, StackTrace stackTrace) {
+    debugPrint(
+      'Assessment camera stream restart failed (${error.runtimeType}); '
+      'falling back to full camera rebuild.',
+    );
+    _cameraLifecycleCoordinator.markRequiresFullRebuild();
+    unawaited(_recoverCameraIfAllowed());
   }
 
   void _retryAssessment(CameraController controller) {
@@ -236,11 +257,30 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
     });
   }
 
+  bool get _canRecoverCamera =>
+      mounted &&
+      _cameraLifecycleCoordinator.isAppResumed &&
+      ref.read(selectedAssessmentProvider) != null &&
+      !ref.read(assessmentLiveControllerProvider).snapshot.isCompleted;
+
+  Future<void> _handleDebouncedLifecycleResume() async {
+    if (!_canRecoverCamera) {
+      return;
+    }
+    await _cameraLifecycleCoordinator.resumeOrRebuild(
+      readCameraState: () => ref.read(cameraProvider),
+      forceFullRebuild: _isRecoveringCamera,
+      requirePreviewSize: true,
+      onFullRebuild: _recoverCameraIfAllowed,
+      onResumeHealthyStream: (controller) async {
+        _ensureImageStream(controller);
+        await _imageStreamCoordinator.waitForIdle();
+      },
+    );
+  }
+
   Future<void> _recoverCameraIfAllowed() async {
-    if (!_isAppResumed ||
-        _isRecoveringCamera ||
-        ref.read(selectedAssessmentProvider) == null ||
-        ref.read(assessmentLiveControllerProvider).snapshot.isCompleted) {
+    if (!_canRecoverCamera || _isRecoveringCamera) {
       return;
     }
 
@@ -251,9 +291,10 @@ class _AssessmentLiveScreenState extends ConsumerState<AssessmentLiveScreen>
     try {
       _cameraFocusStabilizer.cancelPending();
       await _imageStreamCoordinator.stop();
-      if (!mounted || !_isAppResumed) {
+      if (!mounted || !_cameraLifecycleCoordinator.isAppResumed) {
         return;
       }
+      _cameraLifecycleCoordinator.clearRequiresFullRebuild();
       ref.invalidate(cameraProvider);
       await ref.read(cameraProvider.future);
     } catch (_) {

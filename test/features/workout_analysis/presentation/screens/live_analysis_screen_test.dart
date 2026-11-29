@@ -1077,6 +1077,97 @@ void main() {
     },
   );
 
+  Future<void> verifyIdentityLockLostWarning(
+    WidgetTester tester, {
+    required Locale locale,
+    required String expectedTitle,
+  }) async {
+    const initialState = WorkoutState.rangeRep(
+      feedbackMessage: 'Dizlerini düzelt',
+      analysis: RangeRepWorkoutAnalysisState(
+        repCount: 2,
+        isFormBad: true,
+        currentPhase: 'DESCENDING',
+      ),
+    );
+    final cameraController = _FakeCameraController();
+    late _FakeLiveTrackingController trackingController;
+    final container = ProviderContainer(
+      overrides: <Override>[
+        selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
+        activeAnalysisExerciseProvider.overrideWithValue(ExerciseType.squat),
+        exerciseConfigProvider.overrideWith((ref) => _squatConfig()),
+        workoutControllerProvider.overrideWith(
+          () => _FakeWorkoutController(initialState),
+        ),
+        liveTrackingControllerProvider.overrideWith(
+          () => trackingController = _FakeLiveTrackingController(),
+        ),
+        authRepositoryProvider.overrideWithValue(
+          const _FakeAuthRepository(currentUserId: 'test-user'),
+        ),
+        sessionRepositoryProvider.overrideWithValue(_FakeSessionRepository()),
+        cameraProvider.overrideWith((ref) async => cameraController),
+      ],
+    );
+    addTearDown(() async {
+      await cameraController.dispose();
+      container.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const LiveAnalysisScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    trackingController.publish(
+      LiveTrackingState(
+        phase: LiveTrackingPhase.identityLockLost,
+        lossStartedAt: DateTime(2026, 7, 26),
+        lastTransitionAt: DateTime(2026, 7, 26),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(expectedTitle), findsOneWidget);
+    expect(find.text('Dizlerini düzelt'), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('live-tracking-overlay-title')),
+      findsOneWidget,
+    );
+  }
+
+  testWidgets(
+    'shows localized single-person warning on identityLockLost in tr',
+    (tester) => verifyIdentityLockLostWarning(
+      tester,
+      locale: const Locale('tr'),
+      expectedTitle: 'Kadrajda tek kişi kalın',
+    ),
+  );
+
+  testWidgets(
+    'shows localized single-person warning on identityLockLost in en',
+    (tester) => verifyIdentityLockLostWarning(
+      tester,
+      locale: const Locale('en'),
+      expectedTitle: 'Stay alone in frame',
+    ),
+  );
+
   testWidgets('manual pause requires readiness and a resume countdown', (
     tester,
   ) async {

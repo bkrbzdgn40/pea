@@ -4,6 +4,7 @@ import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
 import 'pose_quality_policy.dart' show PoseQualityAssessment;
 import 'pose_acceptance_stabilizer.dart';
+import 'pose_identity_lock.dart';
 import '../infrastructure/converters/input_image_converter.dart';
 
 enum FrameProcessingGateDecision { proceed, reentrantDrop, throttledDrop }
@@ -12,11 +13,56 @@ enum FramePosePipelineResultKind {
   converterDrop,
   noPose,
   rejected,
+  identityLockLost,
   pendingAcceptance,
   accepted,
 }
 
 typedef PoseQualityAssessor = PoseQualityAssessment Function(Pose pose);
+
+/// Computes the next allowed timestamp in microseconds for deadline-based frame
+/// pacing with step [intervalMicros].
+///
+/// Returns `null` when [nowMicros] precedes [nextAllowedMicros]. When allowed,
+/// the next deadline advances from [nextAllowedMicros] to preserve the average
+/// target cadence across sub-interval camera periods (e.g. ~10 fps from a
+/// 15 fps source), or resets to `nowMicros + intervalMicros` when stalled by at
+/// least one full interval so pauses never trigger catch-up bursts.
+int? computeNextFrameDeadlineMicros({
+  required int? nextAllowedMicros,
+  required int nowMicros,
+  required int intervalMicros,
+}) {
+  if (intervalMicros <= 0) {
+    return nowMicros;
+  }
+  if (nextAllowedMicros != null && nowMicros < nextAllowedMicros) {
+    return null;
+  }
+  final baseline =
+      (nextAllowedMicros == null ||
+          nowMicros - nextAllowedMicros >= intervalMicros)
+      ? nowMicros
+      : nextAllowedMicros;
+  return baseline + intervalMicros;
+}
+
+/// Computes the next allowed [DateTime] deadline for deadline-based pacing.
+DateTime? computeNextFrameDeadline({
+  required DateTime? nextAllowedAt,
+  required DateTime now,
+  required Duration interval,
+}) {
+  final nextMicros = computeNextFrameDeadlineMicros(
+    nextAllowedMicros: nextAllowedAt?.microsecondsSinceEpoch,
+    nowMicros: now.microsecondsSinceEpoch,
+    intervalMicros: interval.inMicroseconds,
+  );
+  if (nextMicros == null) {
+    return null;
+  }
+  return DateTime.fromMicrosecondsSinceEpoch(nextMicros, isUtc: now.isUtc);
+}
 
 /// Debug/profile-only timing data for one frame-pose pipeline execution.
 ///
@@ -45,6 +91,7 @@ class FramePosePipelineResult {
     this.selectedAssessment,
     this.didBecomeStableTracking = false,
     this.conversionFailure,
+    this.identityLockId,
     this.timings,
   });
 
@@ -78,14 +125,27 @@ class FramePosePipelineResult {
          timings: timings,
        );
 
+  const FramePosePipelineResult.identityLockLost({
+    required int poseCount,
+    PoseQualityAssessment? selectedAssessment,
+    FramePosePipelineTimings? timings,
+  }) : this._(
+         kind: FramePosePipelineResultKind.identityLockLost,
+         poseCount: poseCount,
+         selectedAssessment: selectedAssessment,
+         timings: timings,
+       );
+
   const FramePosePipelineResult.pendingAcceptance({
     required int poseCount,
     required PoseQualityAssessment selectedAssessment,
+    int? identityLockId,
     FramePosePipelineTimings? timings,
   }) : this._(
          kind: FramePosePipelineResultKind.pendingAcceptance,
          poseCount: poseCount,
          selectedAssessment: selectedAssessment,
+         identityLockId: identityLockId,
          timings: timings,
        );
 
@@ -94,6 +154,7 @@ class FramePosePipelineResult {
     required Pose selectedPose,
     required PoseQualityAssessment selectedAssessment,
     required bool didBecomeStableTracking,
+    int? identityLockId,
     FramePosePipelineTimings? timings,
   }) : this._(
          kind: FramePosePipelineResultKind.accepted,
@@ -101,6 +162,7 @@ class FramePosePipelineResult {
          selectedPose: selectedPose,
          selectedAssessment: selectedAssessment,
          didBecomeStableTracking: didBecomeStableTracking,
+         identityLockId: identityLockId,
          timings: timings,
        );
 
@@ -110,6 +172,7 @@ class FramePosePipelineResult {
   final PoseQualityAssessment? selectedAssessment;
   final bool didBecomeStableTracking;
   final InputImageConversionFailure? conversionFailure;
+  final int? identityLockId;
   final FramePosePipelineTimings? timings;
 
   bool get ranPoseDetection => poseCount != null;
@@ -117,12 +180,13 @@ class FramePosePipelineResult {
   /// Whether this result breaks frame-to-frame range-rep continuity.
   ///
   /// Converter drops do not contain pose evidence and accepted frames continue
-  /// history. Missing, rejected, and stabilization-pending pose results require
-  /// the next accepted frame to start a fresh temporal history.
+  /// history. Missing, rejected, identity-loss, and stabilization-pending pose
+  /// results require the next accepted frame to start a fresh temporal history.
   bool get invalidatesRangeRepTemporalHistory {
     return switch (kind) {
       FramePosePipelineResultKind.noPose ||
       FramePosePipelineResultKind.rejected ||
+      FramePosePipelineResultKind.identityLockLost ||
       FramePosePipelineResultKind.pendingAcceptance => true,
       FramePosePipelineResultKind.converterDrop ||
       FramePosePipelineResultKind.accepted => false,
@@ -145,10 +209,17 @@ class FramePosePipelineResult {
         selectedAssessment: selectedAssessment,
         timings: timings,
       ),
+      FramePosePipelineResultKind.identityLockLost =>
+        FramePosePipelineResult.identityLockLost(
+          poseCount: poseCount!,
+          selectedAssessment: selectedAssessment,
+          timings: timings,
+        ),
       FramePosePipelineResultKind.pendingAcceptance =>
         FramePosePipelineResult.pendingAcceptance(
           poseCount: poseCount!,
           selectedAssessment: selectedAssessment!,
+          identityLockId: identityLockId,
           timings: timings,
         ),
       FramePosePipelineResultKind.accepted => FramePosePipelineResult.accepted(
@@ -156,6 +227,7 @@ class FramePosePipelineResult {
         selectedPose: selectedPose!,
         selectedAssessment: selectedAssessment!,
         didBecomeStableTracking: didBecomeStableTracking,
+        identityLockId: identityLockId,
         timings: timings,
       ),
     };
@@ -167,15 +239,22 @@ class WorkoutFramePosePipeline {
   WorkoutFramePosePipeline({
     InputImageConverter inputImageConverter = const InputImageConverter(),
     PoseAcceptanceStabilizer? poseAcceptanceStabilizer,
+    PoseIdentityLock? poseIdentityLock,
     this.analysisFrameInterval = const Duration(milliseconds: 100),
     this.collectStageTimings = false,
   }) : _inputImageConverter = inputImageConverter,
        _poseAcceptanceStabilizer =
-           poseAcceptanceStabilizer ?? PoseAcceptanceStabilizer();
+           poseAcceptanceStabilizer ?? PoseAcceptanceStabilizer(),
+       _poseIdentityLock = poseIdentityLock ?? PoseIdentityLock();
 
   final InputImageConverter _inputImageConverter;
   final PoseAcceptanceStabilizer _poseAcceptanceStabilizer;
+  final PoseIdentityLock _poseIdentityLock;
   final Duration analysisFrameInterval;
+
+  PoseIdentityLock get poseIdentityLock => _poseIdentityLock;
+
+  void resetIdentityLock() => _poseIdentityLock.reset();
 
   /// Enables low-overhead Stopwatch profiling in debug/profile builds.
   ///
@@ -184,25 +263,35 @@ class WorkoutFramePosePipeline {
   final bool collectStageTimings;
 
   bool _isProcessing = false;
-  DateTime? _lastAnalysisStartedAt;
+  DateTime? _nextAllowedAnalysisAt;
 
   FrameProcessingGateDecision prepareCameraFrame({required DateTime now}) {
     if (_isProcessing) {
       return FrameProcessingGateDecision.reentrantDrop;
     }
 
-    if (_lastAnalysisStartedAt != null &&
-        now.difference(_lastAnalysisStartedAt!) < analysisFrameInterval) {
+    final nextDeadline = computeNextFrameDeadline(
+      nextAllowedAt: _nextAllowedAnalysisAt,
+      now: now,
+      interval: analysisFrameInterval,
+    );
+    if (nextDeadline == null) {
       return FrameProcessingGateDecision.throttledDrop;
     }
 
-    _lastAnalysisStartedAt = now;
+    _nextAllowedAnalysisAt = nextDeadline;
     _isProcessing = true;
     return FrameProcessingGateDecision.proceed;
   }
 
   void finishCameraFrame() {
     _isProcessing = false;
+  }
+
+  void resetSchedulingState() {
+    if (!_isProcessing) {
+      _nextAllowedAnalysisAt = null;
+    }
   }
 
   Future<FramePosePipelineResult> processCameraFrame({
@@ -328,6 +417,7 @@ class WorkoutFramePosePipeline {
   }) {
     if (poses.isEmpty) {
       _poseAcceptanceStabilizer.recordInvalidFrame();
+      _poseIdentityLock.recordNoAcceptedPose();
       return FramePosePipelineResult.noPose(poseCount: poses.length);
     }
 
@@ -344,20 +434,54 @@ class WorkoutFramePosePipeline {
       );
     }
 
-    final selectedCandidate = _selectDetectedPoseCandidate(candidates);
-    if (selectedCandidate == null || !selectedCandidate.assessment.isAccepted) {
+    final acceptedCandidates = candidates
+        .where((candidate) => candidate.assessment.isAccepted)
+        .toList(growable: false);
+    if (acceptedCandidates.isEmpty) {
       _poseAcceptanceStabilizer.recordInvalidFrame();
+      _poseIdentityLock.recordNoAcceptedPose();
+      final bestRejected = candidates.reduce(_preferDetectedPoseCandidate);
       return FramePosePipelineResult.rejected(
         poseCount: poses.length,
-        selectedAssessment: selectedCandidate?.assessment,
+        selectedAssessment: bestRejected.assessment,
       );
     }
 
+    final identityCandidates = acceptedCandidates
+        .map(
+          (candidate) => PoseIdentityCandidate<_SelectedPoseCandidate>(
+            value: candidate,
+            detectorIndex: candidate.detectorIndex,
+            qualityScore: candidate.assessment.qualityScore,
+            acceptedLandmarkCount: candidate.assessment.acceptedLandmarkCount,
+            torsoSignature: PoseTorsoSignature.tryFromPose(
+              candidate.pose,
+              minimumLikelihood:
+                  _poseIdentityLock.config.minimumTorsoLandmarkLikelihood,
+              minimumScale: _poseIdentityLock.config.minimumTorsoScale,
+            ),
+          ),
+        )
+        .toList(growable: false);
+    final identityResolution = _poseIdentityLock.resolve(identityCandidates);
+    if (identityResolution.kind == PoseIdentityResolutionKind.lockLost) {
+      _poseAcceptanceStabilizer.recordInvalidFrame();
+      final bestAccepted = acceptedCandidates.reduce(
+        _preferDetectedPoseCandidate,
+      );
+      return FramePosePipelineResult.identityLockLost(
+        poseCount: poses.length,
+        selectedAssessment: bestAccepted.assessment,
+      );
+    }
+
+    final selectedCandidate = identityResolution.selected!;
     final acceptance = _poseAcceptanceStabilizer.recordAcceptedFrame();
     if (!acceptance.shouldAcceptForAnalysis) {
       return FramePosePipelineResult.pendingAcceptance(
         poseCount: poses.length,
         selectedAssessment: selectedCandidate.assessment,
+        identityLockId: identityResolution.lockId,
       );
     }
 
@@ -366,24 +490,8 @@ class WorkoutFramePosePipeline {
       selectedPose: selectedCandidate.pose,
       selectedAssessment: selectedCandidate.assessment,
       didBecomeStableTracking: acceptance.didBecomeStable,
+      identityLockId: identityResolution.lockId,
     );
-  }
-
-  _SelectedPoseCandidate? _selectDetectedPoseCandidate(
-    List<_SelectedPoseCandidate> candidates,
-  ) {
-    if (candidates.isEmpty) {
-      return null;
-    }
-
-    final acceptedCandidates = candidates
-        .where((candidate) => candidate.assessment.isAccepted)
-        .toList(growable: false);
-    final selectionPool = acceptedCandidates.isNotEmpty
-        ? acceptedCandidates
-        : candidates;
-
-    return selectionPool.reduce(_preferDetectedPoseCandidate);
   }
 
   _SelectedPoseCandidate _preferDetectedPoseCandidate(

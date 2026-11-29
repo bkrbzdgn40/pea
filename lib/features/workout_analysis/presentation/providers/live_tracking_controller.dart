@@ -27,6 +27,15 @@ class LiveTrackingController extends AutoDisposeNotifier<LiveTrackingState> {
     _publish(phase: nextPhase, lossStartedAt: lossStartedAt, now: now);
   }
 
+  void recordIdentityLockLost({required DateTime now}) {
+    final lossStartedAt = state.lossStartedAt ?? now;
+    _publish(
+      phase: LiveTrackingPhase.identityLockLost,
+      lossStartedAt: lossStartedAt,
+      now: now,
+    );
+  }
+
   void recordPendingAcceptance({required DateTime now}) {
     if (state.phase == LiveTrackingPhase.tracking) {
       return;

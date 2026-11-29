@@ -17,6 +17,7 @@ import '../../application/exercise_catalog.dart';
 import '../../domain/models/session_measurement_evidence.dart';
 import '../camera_focus_stabilizer.dart';
 import '../camera_image_stream_coordinator.dart';
+import '../camera_lifecycle_recovery_coordinator.dart';
 import '../mappers/exercise_setup_ui_mapper.dart';
 import '../models/preparation_camera_geometry.dart';
 import '../models/preparation_start_gate_state.dart';
@@ -47,10 +48,12 @@ class PreparationScreen extends ConsumerStatefulWidget {
     super.key,
     this.analysisScreenBuilder,
     this.cameraHandoffCoordinator,
+    this.cameraLifecycleCoordinator,
   });
 
   final WidgetBuilder? analysisScreenBuilder;
   final PreparationLiveCameraHandoffCoordinator? cameraHandoffCoordinator;
+  final CameraLifecycleRecoveryCoordinator? cameraLifecycleCoordinator;
 
   @override
   ConsumerState<PreparationScreen> createState() => _PreparationScreenState();
@@ -63,7 +66,8 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
   late final ScreenAwakeController _screenAwakeController;
   late final PreparationLiveCameraHandoffCoordinator _cameraHandoffCoordinator;
   late final bool _ownsCameraHandoffCoordinator;
-  bool _isAppResumed = true;
+  late final CameraLifecycleRecoveryCoordinator _cameraLifecycleCoordinator;
+  late final bool _ownsCameraLifecycleCoordinator;
   bool _isRecoveringCamera = false;
   bool _isNavigatingToPermission = false;
   bool _holdsScreenAwake = false;
@@ -87,6 +91,10 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
         widget.cameraHandoffCoordinator ??
         PreparationLiveCameraHandoffCoordinator();
     _ownsCameraHandoffCoordinator = widget.cameraHandoffCoordinator == null;
+    _cameraLifecycleCoordinator =
+        widget.cameraLifecycleCoordinator ??
+        CameraLifecycleRecoveryCoordinator();
+    _ownsCameraLifecycleCoordinator = widget.cameraLifecycleCoordinator == null;
     _cameraHandoffCoordinator.addListener(_handleCameraHandoffChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -112,6 +120,11 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
     if (_ownsCameraHandoffCoordinator) {
       _cameraHandoffCoordinator.dispose();
     }
+    if (_ownsCameraLifecycleCoordinator) {
+      _cameraLifecycleCoordinator.dispose();
+    } else {
+      _cameraLifecycleCoordinator.cancelPendingResume();
+    }
     _cameraFocusStabilizer.dispose();
     unawaited(_imageStreamCoordinator.dispose());
     super.dispose();
@@ -127,7 +140,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
   Future<void> _refreshPreparationScreenAwake() {
     final shouldKeepAwake =
         mounted &&
-        _isAppResumed &&
+        _cameraLifecycleCoordinator.isAppResumed &&
         !_isNavigatingToPermission &&
         _cameraHandoffCoordinator.canRecoverPreparationCamera &&
         _hasAnalysisSelection();
@@ -146,28 +159,25 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      _isAppResumed = false;
-      unawaited(_setPreparationScreenAwake(false));
-      if (_hasAnalysisSelection()) {
-        ref.read(preparationCameraControllerProvider.notifier).clear();
-      }
-      final readinessRequest = _activeReadinessRequest;
-      if (readinessRequest != null) {
-        ref.invalidate(preparationStartGateProvider(readinessRequest));
-      }
-      _cameraFocusStabilizer.cancelPending();
-      unawaited(_imageStreamCoordinator.stop());
-      return;
-    }
-
-    if (state == AppLifecycleState.resumed) {
-      _isAppResumed = true;
-      unawaited(_refreshPreparationScreenAwake());
-      unawaited(_recoverCameraIfAllowed());
-    }
+    unawaited(
+      _cameraLifecycleCoordinator.handleLifecycleState(
+        state,
+        onPause: (_) {
+          unawaited(_setPreparationScreenAwake(false));
+          if (_hasAnalysisSelection()) {
+            ref.read(preparationCameraControllerProvider.notifier).clear();
+          }
+          final readinessRequest = _activeReadinessRequest;
+          if (readinessRequest != null) {
+            ref.invalidate(preparationStartGateProvider(readinessRequest));
+          }
+          _automaticallyArmedRequest = null;
+          _cameraFocusStabilizer.cancelPending();
+          unawaited(_imageStreamCoordinator.stop());
+        },
+        onDebouncedResume: _handleDebouncedLifecycleResume,
+      ),
+    );
   }
 
   bool _hasAnalysisSelection() {
@@ -175,8 +185,35 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
         ref.read(activeAnalysisExerciseProvider) != null;
   }
 
+  Future<void> _handleDebouncedLifecycleResume() async {
+    if (!mounted ||
+        !_cameraLifecycleCoordinator.isAppResumed ||
+        _isNavigatingToPermission ||
+        !_cameraHandoffCoordinator.canRecoverPreparationCamera ||
+        !_hasAnalysisSelection()) {
+      return;
+    }
+
+    unawaited(_refreshPreparationScreenAwake());
+    await _cameraLifecycleCoordinator.resumeOrRebuild(
+      readCameraState: () => ref.read(cameraProvider),
+      forceFullRebuild: _isRecoveringCamera,
+      requirePreviewSize: true,
+      onFullRebuild: _recoverCameraIfAllowed,
+      onResumeHealthyStream: (controller) async {
+        _automaticallyArmedRequest = null;
+        unawaited(_cameraFocusStabilizer.useAuto(controller));
+        _ensureImageStream(controller);
+        if (mounted) {
+          setState(() {});
+        }
+        await _imageStreamCoordinator.waitForIdle();
+      },
+    );
+  }
+
   Future<void> _recoverCameraIfAllowed() async {
-    if (!_isAppResumed ||
+    if (!_cameraLifecycleCoordinator.isAppResumed ||
         _isRecoveringCamera ||
         !_cameraHandoffCoordinator.canRecoverPreparationCamera ||
         !_hasAnalysisSelection()) {
@@ -191,13 +228,14 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
       await _imageStreamCoordinator.stop();
       ref.read(preparationCameraControllerProvider.notifier).clear();
 
-      if (!mounted || !_isAppResumed) {
+      if (!mounted || !_cameraLifecycleCoordinator.isAppResumed) {
         return;
       }
 
       _stopObservingCameraGeometry();
       _cameraFocusStabilizer.cancelPending();
       _automaticallyArmedRequest = null;
+      _cameraLifecycleCoordinator.clearRequiresFullRebuild();
       ref.invalidate(cameraProvider);
       await ref.read(cameraProvider.future);
     } catch (_) {
@@ -355,7 +393,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
       }
       return;
     }
-    if (!_isAppResumed || !_hasAnalysisSelection()) {
+    if (!_cameraLifecycleCoordinator.isAppResumed || !_hasAnalysisSelection()) {
       return;
     }
 
@@ -369,12 +407,15 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
   }
 
   void _ensureImageStream(CameraController controller) {
+    if (!_cameraLifecycleCoordinator.canStartStream) {
+      return;
+    }
     _observeCameraGeometry(controller);
     _imageStreamCoordinator.ensureStarted(
       controller: controller,
       shouldStart: () =>
           mounted &&
-          _isAppResumed &&
+          _cameraLifecycleCoordinator.canStartStream &&
           !_isRecoveringCamera &&
           _cameraHandoffCoordinator.canUsePreparationCamera &&
           _hasAnalysisSelection(),
@@ -394,7 +435,17 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
             );
       },
       onError: (_, _) => _recoverCameraAfterStreamError(),
+      onStartError: _handleStreamStartFailure,
     );
+  }
+
+  void _handleStreamStartFailure(Object error, StackTrace stackTrace) {
+    debugPrint(
+      'Preparation camera stream restart failed (${error.runtimeType}); '
+      'falling back to full camera rebuild.',
+    );
+    _cameraLifecycleCoordinator.markRequiresFullRebuild();
+    unawaited(_recoverCameraIfAllowed());
   }
 
   void _observeCameraGeometry(CameraController controller) {
@@ -525,7 +576,11 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
       );
     }
 
-    final settings = ref.watch(runtimeWorkoutSettingsProvider);
+    final voiceCoachEnabled = ref.watch(
+      runtimeWorkoutSettingsProvider.select(
+        (settings) => settings.voiceCoachEnabled,
+      ),
+    );
     final configState = ref.watch(exerciseConfigProvider);
     final cameraState = ref.watch(cameraProvider);
     final definition = const ExerciseCatalog().definitionFor(activeExercise);
@@ -625,6 +680,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
     final canArmPreparation =
         isConfigReady &&
         isCameraReady &&
+        _cameraLifecycleCoordinator.canStartStream &&
         startGatePhase == PreparationStartGatePhase.idle &&
         _cameraHandoffCoordinator.canUsePreparationCamera;
     final isPreparing =
@@ -656,7 +712,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
           startPoseTitle: setupViewData.startPoseGuideTitle,
           startPoseHint: setupViewData.startPoseGuideHint,
           instructions: setupViewData.orderedInstructions,
-          voiceCoachEnabled: settings.voiceCoachEnabled,
+          voiceCoachEnabled: voiceCoachEnabled,
         ),
       );
     }

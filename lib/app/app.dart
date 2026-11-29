@@ -14,8 +14,11 @@ class PoseAnalysisApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settingsState = ref.watch(settingsControllerProvider);
-    final language = settingsState.valueOrNull?.language ?? AppLanguage.turkish;
+    final language = ref.watch(
+      settingsControllerProvider.select(
+        (state) => state.valueOrNull?.language ?? AppLanguage.turkish,
+      ),
+    );
     final marketEnabled = ref.watch(marketEnabledProvider);
 
     return MaterialApp(

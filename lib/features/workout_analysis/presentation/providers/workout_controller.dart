@@ -171,12 +171,14 @@ final workoutFrameProcessorFactoryProvider =
         required DateTime Function() clock,
         required WorkoutFrameProcessorCallbacks callbacks,
         required Duration poseDetectionTimeout,
+        WorkoutPoseDetectorFactory? createDetector,
       }) {
         return WorkoutFrameProcessor(
           runtime: runtime,
           clock: clock,
           callbacks: callbacks,
           poseDetectionTimeout: poseDetectionTimeout,
+          createDetector: createDetector,
         );
       };
     });
@@ -231,9 +233,17 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   @override
   WorkoutState build() {
-    // Rebuilding analysis dependencies starts a fresh analysis engine/filter
-    // state. Riverpod can rerun build() on this same Notifier instance.
-    ref.watch(poseDetectorProvider);
+    // Watched exercise and configuration dependencies rebuild this notifier
+    // with a fresh WorkoutAnalysisRuntime when the active exercise changes.
+    // poseDetectorProvider is intentionally retained via ref.listen rather than
+    // ref.watch so replacing a timed-out or retried PoseDetector does not
+    // rebuild WorkoutController or wipe in-session progress; retryAnalysis()
+    // explicitly resets stabilizer, temporal, filter, and failure-policy state.
+    ref.listen<PoseDetector>(
+      poseDetectorProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
     ref.watch(workoutAnalysisHealthControllerProvider.notifier);
     _clock = ref.watch(workoutClockProvider);
     _feedbackDelivery = ref.watch(feedbackDeliveryProvider);
@@ -283,6 +293,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       runtime: _runtime,
       clock: _clock,
       poseDetectionTimeout: ref.watch(workoutPoseDetectionTimeoutProvider),
+      createDetector: () {
+        ref.invalidate(poseDetectorProvider);
+        return ref.read(poseDetectorProvider);
+      },
       callbacks: WorkoutFrameProcessorCallbacks(
         onCameraFrameObserved: _recordCameraFrameObserved,
         onAnalysisFrameObserved: _recordAnalysisFrameObserved,
@@ -541,7 +555,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   void _interruptAnalysisForFailure(WorkoutAnalysisFailureKind kind) {
     _frameProcessor.resetTemporalState();
-    final reason = 'analysis ${kind.name}';
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis ${kind.name}');
+  }
+
+  void _interruptCoordinatorAndClearLiveOutput({required String reason}) {
     if (_engineKind == EngineKind.rangeRep) {
       final snapshot = _rangeRepCoordinatorOrThrow()
           .handleLifecycleInterruption(reason: reason);
@@ -575,13 +592,20 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     _analysisFailurePolicy.reset();
     _nonFatalReporter.reset();
     _frameProcessor.resetAfterFailure();
+    _lastExerciseMetrics = const ExerciseMetrics.noPose();
+    _liveMetricsRepCount = null;
+    _liveMetricsAlternatingRepCount = null;
     _feedbackDelivery.reset();
     _rangeRepTempoVoiceConfirmationPolicy.reset();
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis retry');
     ref.read(workoutAnalysisHealthControllerProvider.notifier).reset();
     ref.read(liveRangeRepOutcomeProvider.notifier).reset();
     ref.read(liveTrackingControllerProvider.notifier).reset();
     ref.read(workoutLiveMetricsProvider.notifier).reset();
-    ref.invalidate(poseDetectorProvider);
+    if (!_frameProcessor.consumeDetectorRefreshedFlag()) {
+      _frameProcessor.clearManagedDetector();
+      ref.invalidate(poseDetectorProvider);
+    }
   }
 
   void _recordCameraFrameObserved() {
@@ -624,6 +648,9 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       case FramePosePipelineResultKind.noPose:
       case FramePosePipelineResultKind.rejected:
         trackingController.recordInvalidFrame(now: now);
+        break;
+      case FramePosePipelineResultKind.identityLockLost:
+        trackingController.recordIdentityLockLost(now: now);
         break;
       case FramePosePipelineResultKind.pendingAcceptance:
         trackingController.recordPendingAcceptance(now: now);
@@ -752,6 +779,21 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     required WorkoutPoseFrameKind frameKind,
     required bool didBecomeStableTracking,
   }) {
+    if (frameKind == WorkoutPoseFrameKind.identityLockLost) {
+      final snapshot = _holdCoordinatorOrThrow().handleLifecycleInterruption(
+        reason: 'identity_lock_lost',
+      );
+      _publishHoldState(snapshot, isMeasurementFrameAccepted: false);
+      state = state.copyWith(landmarks: null);
+      _applyHoldDiagnosticsUpdate(
+        const HoldCoordinatorDiagnosticsUpdate(
+          visibilityStatus: 'identity_lock_lost',
+        ),
+      );
+      _updateDiagnosticsFromState();
+      return;
+    }
+
     final result = _holdCoordinatorOrThrow().processFrame(
       metrics: metrics,
       now: now,
@@ -1153,6 +1195,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     ref.read(liveTrackingControllerProvider.notifier).reset();
     if (_engineKind == EngineKind.rangeRep) {
       _poseAcceptanceStabilizer.reset();
+      _runtime.framePosePipeline.resetIdentityLock();
       _primaryMetricNormalizer?.reset();
       _rangeRepTemporalContinuityTracker?.reset();
       _publishRangeRepState(
@@ -1169,6 +1212,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     }
 
     _poseAcceptanceStabilizer.reset();
+    _runtime.framePosePipeline.resetIdentityLock();
     _publishHoldState(
       _holdCoordinatorOrThrow().handleLifecycleInterruption(
         reason: reason ?? 'lifecycle interruption',

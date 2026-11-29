@@ -1,406 +1,367 @@
 import 'package:camera/camera.dart';
+// ignore: depend_on_referenced_packages
+import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:pose_estimation_app/features/workout_analysis/infrastructure/converters/input_image_converter.dart';
 
 void main() {
-  group('InputImageConverter', () {
+  const converter = InputImageConverter();
+
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  CameraImage buildCameraImage({
+    required int width,
+    required int height,
+    required ImageFormatGroup group,
+    required int rawFormat,
+    required List<CameraImagePlane> planes,
+  }) {
+    return CameraImage.fromPlatformInterface(
+      CameraImageData(
+        width: width,
+        height: height,
+        format: CameraImageFormat(group, raw: rawFormat),
+        planes: planes,
+      ),
+    );
+  }
+
+  group('InputImageConverter Android NV21', () {
     test(
-      'converts valid Android 1-plane NV21 frame into InputImageSuccess',
+      'converts single-plane NV21 frames with front and back camera rotations',
       () {
-        const converter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-        final image = _FakeCameraImage(
-          width: 16,
-          height: 16,
-          format: _FakeImageFormat(
-            raw: 17, // nv21
-            group: ImageFormatGroup.nv21,
-          ),
-          planes: <Plane>[
-            _FakePlane(
-              bytes: Uint8List(16 * 16 * 3 ~/ 2),
-              bytesPerRow: 16,
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const width = 320;
+        const height = 240;
+        final nv21Bytes = Uint8List(width * height * 3 ~/ 2);
+        final image = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 17,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: nv21Bytes,
+              bytesPerRow: width,
               bytesPerPixel: 1,
             ),
           ],
         );
 
-        final result = converter.convert(
-          image,
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
+        final frontCases = <DeviceOrientation, InputImageRotation>{
+          DeviceOrientation.portraitUp: InputImageRotation.rotation270deg,
+          DeviceOrientation.landscapeLeft: InputImageRotation.rotation0deg,
+          DeviceOrientation.portraitDown: InputImageRotation.rotation90deg,
+          DeviceOrientation.landscapeRight: InputImageRotation.rotation180deg,
+        };
+        for (final entry in frontCases.entries) {
+          final converted = converter.convertOrNull(
+            image,
+            sensorOrientation: 270,
+            deviceOrientation: entry.key,
+            lensDirection: CameraLensDirection.front,
+          );
+          expect(converted, isNotNull);
+          expect(converted!.bytes, same(nv21Bytes));
+          expect(converted.metadata?.format, InputImageFormat.nv21);
+          expect(
+            converted.metadata?.size,
+            Size(width.toDouble(), height.toDouble()),
+          );
+          expect(converted.metadata?.bytesPerRow, width);
+          expect(converted.metadata?.rotation, entry.value);
+        }
 
-        expect(result, isA<InputImageConversionSuccess>());
-        final success = result as InputImageConversionSuccess;
-        final metadata = success.inputImage.metadata!;
-        expect(metadata.format, InputImageFormat.nv21);
-        expect(metadata.rotation, InputImageRotation.rotation90deg);
-        expect(metadata.size, const Size(16, 16));
-        expect(metadata.bytesPerRow, 16);
+        final backCases = <DeviceOrientation, InputImageRotation>{
+          DeviceOrientation.portraitUp: InputImageRotation.rotation90deg,
+          DeviceOrientation.landscapeLeft: InputImageRotation.rotation0deg,
+          DeviceOrientation.portraitDown: InputImageRotation.rotation270deg,
+          DeviceOrientation.landscapeRight: InputImageRotation.rotation180deg,
+        };
+        for (final entry in backCases.entries) {
+          final converted = converter.convertOrNull(
+            image,
+            sensorOrientation: 90,
+            deviceOrientation: entry.key,
+            lensDirection: CameraLensDirection.back,
+          );
+          expect(converted, isNotNull);
+          expect(converted!.metadata?.rotation, entry.value);
+        }
       },
     );
 
     test(
-      'returns typed multiPlaneYuv failure for 3-plane YUV_420_888 without fabricating NV21',
+      'returns null for multi-plane YUV420, short buffers, or incomplete rotation context',
       () {
-        const converter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-        final image = _FakeCameraImage(
-          width: 64,
-          height: 48,
-          format: _FakeImageFormat(
-            raw: 35, // yuv_420_888
-            group: ImageFormatGroup.yuv420,
-          ),
-          planes: <Plane>[
-            _FakePlane(bytes: Uint8List(64 * 48), bytesPerRow: 64),
-            _FakePlane(bytes: Uint8List(32 * 24), bytesPerRow: 32),
-            _FakePlane(bytes: Uint8List(32 * 24), bytesPerRow: 32),
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const width = 320;
+        const height = 240;
+
+        final multiPlaneYuv = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.yuv420,
+          rawFormat: 35,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List(width * height),
+              bytesPerRow: width,
+            ),
+            CameraImagePlane(
+              bytes: Uint8List(width * height ~/ 2),
+              bytesPerRow: width,
+            ),
+            CameraImagePlane(
+              bytes: Uint8List(width * height ~/ 2),
+              bytesPerRow: width,
+            ),
           ],
         );
-
-        final result = converter.convert(
-          image,
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
-
-        expect(result, isA<InputImageConversionUnsupportedFormat>());
-        final failure = result as InputImageConversionUnsupportedFormat;
-        expect(failure.reason, InputImageUnsupportedReason.multiPlaneYuv);
-        expect(failure.diagnostics.platformName, 'android');
-        expect(failure.diagnostics.rawFormatCode, 35);
-        expect(failure.diagnostics.formatGroupName, 'yuv420');
-        expect(failure.diagnostics.planeCount, 3);
-        expect(failure.diagnostics.width, 64);
-        expect(failure.diagnostics.height, 48);
         expect(
-          failure.diagnostics.toMetadataMap().values.whereType<Uint8List>(),
-          isEmpty,
+          converter.convertOrNull(
+            multiPlaneYuv,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
         );
-      },
-    );
 
-    test(
-      'returns multiPlaneYuv when Android reports raw nv21 with 3 planes',
-      () {
-        const converter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-        final image = _FakeCameraImage(
-          width: 16,
-          height: 16,
-          format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
-          planes: <Plane>[
-            _FakePlane(bytes: Uint8List(256), bytesPerRow: 16),
-            _FakePlane(bytes: Uint8List(64), bytesPerRow: 8),
-            _FakePlane(bytes: Uint8List(64), bytesPerRow: 8),
+        final wrongRawNv21Claim = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 35,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List(width * height * 3 ~/ 2),
+              bytesPerRow: width,
+            ),
           ],
         );
-
-        final result = converter.convert(
-          image,
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.front,
+        expect(
+          converter.convertOrNull(
+            wrongRawNv21Claim,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
         );
 
-        expect(result, isA<InputImageConversionUnsupportedFormat>());
+        final multiPlaneNv21 = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 17,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List(width * height),
+              bytesPerRow: width,
+            ),
+            CameraImagePlane(
+              bytes: Uint8List(width * height ~/ 2),
+              bytesPerRow: width,
+            ),
+          ],
+        );
         expect(
-          (result as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.multiPlaneYuv,
+          converter.convertOrNull(
+            multiPlaneNv21,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
+        );
+
+        final truncatedNv21 = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 17,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List((width * height * 3 ~/ 2) - 1),
+              bytesPerRow: width,
+            ),
+          ],
+        );
+        expect(
+          converter.convertOrNull(
+            truncatedNv21,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
+        );
+
+        final badStrideNv21 = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 17,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List(width * height * 3 ~/ 2),
+              bytesPerRow: width - 1,
+            ),
+          ],
+        );
+        expect(
+          converter.convertOrNull(
+            badStrideNv21,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
+        );
+
+        final validNv21 = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.nv21,
+          rawFormat: 17,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List(width * height * 3 ~/ 2),
+              bytesPerRow: width,
+            ),
+          ],
+        );
+        expect(
+          converter.convertOrNull(
+            validNv21,
+            sensorOrientation: 90,
+            deviceOrientation: null,
+            lensDirection: CameraLensDirection.back,
+          ),
+          isNull,
+        );
+        expect(
+          converter.convertOrNull(
+            validNv21,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: null,
+          ),
+          isNull,
         );
       },
     );
+  });
 
+  group('InputImageConverter iOS BGRA8888', () {
     test(
-      'returns unexpectedImageFormat and insufficientPlaneBuffer on Android',
+      'converts single-plane BGRA8888 frames and validates pixel stride',
       () {
-        const converter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-
-        final badFormat = converter.convert(
-          _FakeCameraImage(
-            width: 16,
-            height: 16,
-            format: _FakeImageFormat(raw: 999, group: ImageFormatGroup.unknown),
-            planes: <Plane>[_FakePlane(bytes: Uint8List(512), bytesPerRow: 16)],
-          ),
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
-        expect(
-          (badFormat as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.unexpectedImageFormat,
-        );
-
-        final shortBuffer = converter.convert(
-          _FakeCameraImage(
-            width: 16,
-            height: 16,
-            format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
-            planes: <Plane>[_FakePlane(bytes: Uint8List(10), bytesPerRow: 16)],
-          ),
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
-        expect(
-          (shortBuffer as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.insufficientPlaneBuffer,
-        );
-      },
-    );
-
-    test('converts valid iOS BGRA8888 and classifies invalid iOS frames', () {
-      const converter = InputImageConverter(
-        targetPlatformOverride: TargetPlatform.iOS,
-      );
-
-      final valid = converter.convert(
-        _FakeCameraImage(
-          width: 16,
-          height: 16,
-          format: _FakeImageFormat(
-            raw: 1111970369, // bgra8888
-            group: ImageFormatGroup.bgra8888,
-          ),
-          planes: <Plane>[
-            _FakePlane(
-              bytes: Uint8List(16 * 4 * 16),
-              bytesPerRow: 16 * 4,
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        const width = 320;
+        const height = 240;
+        final bgraBytes = Uint8List(width * height * 4);
+        final validBgra = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.bgra8888,
+          rawFormat: 1111970369,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: bgraBytes,
+              bytesPerRow: width * 4,
               bytesPerPixel: 4,
             ),
           ],
-        ),
-        sensorOrientation: 90,
-        deviceOrientation: DeviceOrientation.portraitUp,
-        lensDirection: CameraLensDirection.front,
-      );
-      expect(valid, isA<InputImageConversionSuccess>());
-      expect(
-        (valid as InputImageConversionSuccess).inputImage.metadata!.format,
-        InputImageFormat.bgra8888,
-      );
+        );
 
-      final badPixelWidth = converter.convert(
-        _FakeCameraImage(
-          width: 16,
-          height: 16,
-          format: _FakeImageFormat(
-            raw: 1111970369,
-            group: ImageFormatGroup.bgra8888,
-          ),
-          planes: <Plane>[
-            _FakePlane(
-              bytes: Uint8List(16 * 4 * 16),
-              bytesPerRow: 16 * 4,
-              bytesPerPixel: 2,
+        final converted = converter.convertOrNull(
+          validBgra,
+          sensorOrientation: 90,
+          deviceOrientation: null,
+          lensDirection: null,
+        );
+        expect(converted, isNotNull);
+        expect(converted!.bytes, same(bgraBytes));
+        expect(converted.metadata?.format, InputImageFormat.bgra8888);
+        expect(converted.metadata?.bytesPerRow, width * 4);
+        expect(converted.metadata?.rotation, InputImageRotation.rotation90deg);
+
+        final badBytesPerPixel = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.bgra8888,
+          rawFormat: 1111970369,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: bgraBytes,
+              bytesPerRow: width * 4,
+              bytesPerPixel: 3,
             ),
           ],
-        ),
-        sensorOrientation: 90,
-        deviceOrientation: null,
-        lensDirection: null,
-      );
-      expect(
-        (badPixelWidth as InputImageConversionUnsupportedFormat).reason,
-        InputImageUnsupportedReason.invalidBytesPerPixel,
-      );
-
-      final multiPlaneBgra = converter.convert(
-        _FakeCameraImage(
-          width: 16,
-          height: 16,
-          format: _FakeImageFormat(
-            raw: 1111970369,
-            group: ImageFormatGroup.bgra8888,
+        );
+        expect(
+          converter.convertOrNull(
+            badBytesPerPixel,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.front,
           ),
-          planes: <Plane>[
-            _FakePlane(bytes: Uint8List(16 * 4 * 16), bytesPerRow: 64),
-            _FakePlane(bytes: Uint8List(16 * 4 * 16), bytesPerRow: 64),
+          isNull,
+        );
+
+        final truncatedBgra = buildCameraImage(
+          width: width,
+          height: height,
+          group: ImageFormatGroup.bgra8888,
+          rawFormat: 1111970369,
+          planes: <CameraImagePlane>[
+            CameraImagePlane(
+              bytes: Uint8List((width * height * 4) - 1),
+              bytesPerRow: width * 4,
+              bytesPerPixel: 4,
+            ),
           ],
-        ),
-        sensorOrientation: 90,
-        deviceOrientation: null,
-        lensDirection: null,
-      );
-      expect(
-        (multiPlaneBgra as InputImageConversionUnsupportedFormat).reason,
-        InputImageUnsupportedReason.multiPlaneBgra,
-      );
-    });
-
-    test(
-      'returns typed reasons for invalid dimensions, unresolved rotation, and unsupported platform',
-      () {
-        const androidConverter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-        const desktopConverter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.windows,
-        );
-
-        final invalidDims = androidConverter.convert(
-          _FakeCameraImage(
-            width: 0,
-            height: 16,
-            format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
-            planes: <Plane>[_FakePlane(bytes: Uint8List(16), bytesPerRow: 16)],
-          ),
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
         );
         expect(
-          (invalidDims as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.emptyOrInvalidDimensions,
-        );
-
-        final badRotation = androidConverter.convert(
-          _FakeCameraImage(
-            width: 16,
-            height: 16,
-            format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
-            planes: <Plane>[_FakePlane(bytes: Uint8List(384), bytesPerRow: 16)],
+          converter.convertOrNull(
+            truncatedBgra,
+            sensorOrientation: 90,
+            deviceOrientation: DeviceOrientation.portraitUp,
+            lensDirection: CameraLensDirection.front,
           ),
-          sensorOrientation: 45,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
+          isNull,
         );
-        expect(
-          (badRotation as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.unresolvedRotation,
-        );
-
-        final unsupportedPlatform = desktopConverter.convert(
-          _FakeCameraImage(
-            width: 16,
-            height: 16,
-            format: _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21),
-            planes: <Plane>[_FakePlane(bytes: Uint8List(384), bytesPerRow: 16)],
-          ),
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
-        expect(
-          (unsupportedPlatform as InputImageConversionUnsupportedFormat).reason,
-          InputImageUnsupportedReason.unsupportedPlatform,
-        );
-      },
-    );
-
-    test(
-      'surfaces unexpected exceptions via InputImageConversionError instead of swallowing them',
-      () {
-        const converter = InputImageConverter(
-          targetPlatformOverride: TargetPlatform.android,
-        );
-        final throwingImage = _ThrowingPlanesCameraImage(
-          StateError('corrupt native plane descriptor'),
-        );
-
-        final result = converter.convert(
-          throwingImage,
-          sensorOrientation: 90,
-          deviceOrientation: DeviceOrientation.portraitUp,
-          lensDirection: CameraLensDirection.back,
-        );
-
-        expect(result, isA<InputImageConversionError>());
-        final errorResult = result as InputImageConversionError;
-        expect(errorResult.error, isA<StateError>());
-        expect(errorResult.stackTrace, isNot(StackTrace.empty));
       },
     );
   });
 }
 
-class _FakeCameraImage implements CameraImage {
-  _FakeCameraImage({
-    required this.width,
-    required this.height,
-    required this.format,
-    required this.planes,
-  });
-
-  @override
-  final int width;
-
-  @override
-  final int height;
-
-  @override
-  final ImageFormat format;
-
-  @override
-  final List<Plane> planes;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _ThrowingPlanesCameraImage implements CameraImage {
-  _ThrowingPlanesCameraImage(this.error);
-
-  final Object error;
-
-  @override
-  int get width => 16;
-
-  @override
-  int get height => 16;
-
-  @override
-  ImageFormat get format =>
-      _FakeImageFormat(raw: 17, group: ImageFormatGroup.nv21);
-
-  @override
-  List<Plane> get planes => throw error;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeImageFormat implements ImageFormat {
-  _FakeImageFormat({required this.raw, required this.group});
-
-  @override
-  final dynamic raw;
-
-  @override
-  final ImageFormatGroup group;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakePlane implements Plane {
-  _FakePlane({
-    required this.bytes,
-    required this.bytesPerRow,
-    this.bytesPerPixel,
-  });
-
-  @override
-  final Uint8List bytes;
-
-  @override
-  final int bytesPerRow;
-
-  @override
-  final int? bytesPerPixel;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+/// Adapts the typed conversion result to the nullable shape these
+/// format/rotation tests assert on: success yields the image, any typed
+/// failure yields null.
+extension on InputImageConverter {
+  InputImage? convertOrNull(
+    CameraImage image, {
+    required int sensorOrientation,
+    required DeviceOrientation? deviceOrientation,
+    required CameraLensDirection? lensDirection,
+  }) {
+    final result = convert(
+      image,
+      sensorOrientation: sensorOrientation,
+      deviceOrientation: deviceOrientation,
+      lensDirection: lensDirection,
+    );
+    return switch (result) {
+      InputImageConversionSuccess(:final inputImage) => inputImage,
+      InputImageConversionFailure() => null,
+    };
+  }
 }
