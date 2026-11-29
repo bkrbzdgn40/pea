@@ -53,7 +53,15 @@ watch-tar.ps1
 !/functions/.env.example
 /functions/.secret.local
 
+<<<<<<< HEAD
 # Device logs, logcat dumps, and local Dart telemetry
 performance_logs/
 *.logcat*
 .dart_appdata/
+=======
+# Android release signing
+**/key.properties
+**/*.keystore
+**/*.jks
+**/*.p12
+>>>>>>> fix/faz0-0.6-release-signing
