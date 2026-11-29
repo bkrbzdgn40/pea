@@ -40,10 +40,16 @@ export function readClientIp(
   forwardedFor: string | string[] | undefined,
   fallbackIp: string | undefined,
 ): string {
-  const firstForwarded = Array.isArray(forwardedFor)
-    ? forwardedFor[0]
-    : forwardedFor?.split(',')[0];
-  const candidates = [firstForwarded, fallbackIp];
+  // Cloud Functions v2 (Cloud Run) appends the connecting client IP as the
+  // rightmost X-Forwarded-For entry; leftmost entries can be spoofed by clients.
+  // KARAR GEREKLİ: İleride Cloud Functions / Cloud Run önüne ek bir harici
+  // Load Balancer veya CDN konulursa sağdan güvenilir hop sayısı (ör. sondan 2. eleman)
+  // altyapı topolojisine göre güncellenmeli ve PayTR sandbox'ta doğrulanmalı.
+  const forwardedEntries = (
+    Array.isArray(forwardedFor) ? forwardedFor : [forwardedFor]
+  ).flatMap((entry) => (entry === undefined ? [] : entry.split(',')));
+  const lastForwarded = forwardedEntries.at(-1);
+  const candidates = [lastForwarded, fallbackIp];
 
   for (const candidate of candidates) {
     const normalized = normalizeIp(candidate);

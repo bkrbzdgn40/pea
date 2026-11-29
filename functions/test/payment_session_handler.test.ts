@@ -63,7 +63,7 @@ function createRequest() {
       authorization: 'Bearer firebase-token',
       'content-type': 'application/json',
       'idempotency-key': 'checkout_2026-08-04_ABC123',
-      'x-forwarded-for': '203.0.113.42, 10.0.0.1',
+      'x-forwarded-for': '198.51.100.99, 203.0.113.42',
       'x-cloud-trace-context': '65011637f09e0a5179677a7429456db7/123;o=1',
     },
     body: {
