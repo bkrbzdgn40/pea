@@ -1394,6 +1394,9 @@ class AppLocalizations {
     en: 'Search exercises, purpose, or technique cues',
   );
   String get guideAvailable => pick(tr: 'Rehber hazır', en: 'Guide available');
+  String get exerciseMaturityBeta => pick(tr: 'Beta', en: 'Beta');
+  String get exerciseMaturityExperimental =>
+      pick(tr: 'Deneysel', en: 'Experimental');
   String get startAnalysis => pick(tr: 'Analizi başlat', en: 'Start analysis');
   String get openGuide => pick(tr: 'Rehberi aç', en: 'Open guide');
   String get noGuideResults => pick(

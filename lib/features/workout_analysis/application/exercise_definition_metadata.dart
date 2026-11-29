@@ -73,6 +73,9 @@ extension ExerciseBodyRegionMetadata on ExerciseType {
 /// Declares whether an exercise is tracked as repetitions or as a timed hold.
 enum ExerciseTrackingType { repetitions, hold }
 
+/// Evidence-backed product maturity level for catalog exercises.
+enum ExerciseMaturity { validated, beta, experimental }
+
 /// Declarative analysis capabilities an exercise can opt into.
 ///
 /// This is intentionally separate from EngineKind, which selects the current
