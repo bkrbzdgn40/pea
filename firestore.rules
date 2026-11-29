@@ -14,6 +14,14 @@ service cloud.firestore {
       return value == null || value is string;
     }
 
+    function isBoundedString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function isNullableBoundedString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
     function isNullableNumber(value) {
       return value == null || value is number;
     }
@@ -23,7 +31,7 @@ service cloud.firestore {
     }
 
     function isNullableScore(value) {
-      return value == null || isScore(value);
+      return value == null || (value is number && value >= 0 && value <= 100);
     }
 
     function isNonNegativeInt(value) {
@@ -31,7 +39,7 @@ service cloud.firestore {
     }
 
     function isNullableNonNegativeInt(value) {
-      return value == null || isNonNegativeInt(value);
+      return value == null || (value is int && value >= 0);
     }
 
     function isNonNegativeNumber(value) {
@@ -39,7 +47,7 @@ service cloud.firestore {
     }
 
     function isNullableNonNegativeNumber(value) {
-      return value == null || isNonNegativeNumber(value);
+      return value == null || (value is number && value >= 0);
     }
 
     function isNullableBool(value) {
@@ -48,6 +56,10 @@ service cloud.firestore {
 
     function isNullableList(value) {
       return value == null || value is list;
+    }
+
+    function isNullableBoundedList(value, maxLength) {
+      return value == null || (value is list && value.size() <= maxLength);
     }
 
     function isNullableTempoMeasurementStatus(value) {
@@ -73,6 +85,12 @@ service cloud.firestore {
 
     function isNullableTimestamp(value) {
       return value == null || value is timestamp;
+    }
+
+    function isBoundedClientTimestamp(value) {
+      return value is timestamp &&
+        value >= timestamp.date(2020, 1, 1) &&
+        value <= request.time + duration.value(5, 'm');
     }
 
     function isNullableTimezoneOffsetMinutes(value) {
@@ -134,19 +152,22 @@ service cloud.firestore {
     }
 
     function isMeasurementConfidenceIssueList(value) {
-      return value is list && value.hasOnly([
-        'missing_required_landmark',
-        'low_landmark_likelihood',
-        'low_mean_likelihood',
-        'missing_required_signal',
-        'non_finite_geometry',
-        'degenerate_geometry',
-        'temporal_history_unavailable',
-        'temporal_discontinuity',
-        'coverage_interruption',
-        'side_switch_during_rep',
-        'legacy_scalar_only',
-      ]);
+      return value is list && (
+        value.size() == 0 ||
+        (value.size() <= 32 && value.hasOnly([
+          'missing_required_landmark',
+          'low_landmark_likelihood',
+          'low_mean_likelihood',
+          'missing_required_signal',
+          'non_finite_geometry',
+          'degenerate_geometry',
+          'temporal_history_unavailable',
+          'temporal_discontinuity',
+          'coverage_interruption',
+          'side_switch_during_rep',
+          'legacy_scalar_only',
+        ]))
+      );
     }
 
     function isMeasurementConfidenceBreakdown(value) {
@@ -161,12 +182,12 @@ service cloud.firestore {
           'issues',
         ]) &&
         keys.size() == 6 &&
-        isNullableUnitInterval(value.get('landmarkLikelihood', null)) &&
-        isNullableUnitInterval(value.get('signalAvailability', null)) &&
-        isNullableUnitInterval(value.get('geometryPlausibility', null)) &&
-        isNullableUnitInterval(value.get('temporalContinuity', null)) &&
-        isNullableUnitInterval(value.get('combined', null)) &&
-        isMeasurementConfidenceIssueList(value.get('issues', null));
+        isNullableUnitInterval(value.landmarkLikelihood) &&
+        isNullableUnitInterval(value.signalAvailability) &&
+        isNullableUnitInterval(value.geometryPlausibility) &&
+        isNullableUnitInterval(value.temporalContinuity) &&
+        isNullableUnitInterval(value.combined) &&
+        isMeasurementConfidenceIssueList(value.issues);
     }
 
     function isNullableMeasurementConfidenceBreakdown(value) {
@@ -226,18 +247,19 @@ service cloud.firestore {
     }
 
     function hasValidSessionShape(userId, sessionId) {
-      return request.resource.data.id is string &&
+      return isBoundedString(request.resource.data.id, 128) &&
         request.resource.data.id == sessionId &&
-        request.resource.data.ownerId is string &&
+        isBoundedString(request.resource.data.ownerId, 128) &&
         request.resource.data.ownerId == userId &&
         request.resource.data.ownerId == request.auth.uid &&
-        request.resource.data.exerciseType is string &&
-        request.resource.data.analysisKind is string &&
-        request.resource.data.startedAt is timestamp &&
-        request.resource.data.endedAt is timestamp &&
-        request.resource.data.createdAt is timestamp &&
-        request.resource.data.updatedAt is timestamp &&
+        isBoundedString(request.resource.data.exerciseType, 64) &&
+        isBoundedString(request.resource.data.analysisKind, 32) &&
+        isBoundedClientTimestamp(request.resource.data.startedAt) &&
+        isBoundedClientTimestamp(request.resource.data.endedAt) &&
+        isBoundedClientTimestamp(request.resource.data.createdAt) &&
+        isBoundedClientTimestamp(request.resource.data.updatedAt) &&
         request.resource.data.endedAt >= request.resource.data.startedAt &&
+        request.resource.data.updatedAt >= request.resource.data.createdAt &&
         isNonNegativeInt(request.resource.data.durationSeconds) &&
         isNonNegativeInt(request.resource.data.totalReps) &&
         isNonNegativeInt(request.resource.data.validReps) &&
@@ -743,6 +765,7 @@ service cloud.firestore {
 
     function isLocalDateKey(value) {
       return value is string &&
+        value.size() == 10 &&
         value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
@@ -780,9 +803,12 @@ service cloud.firestore {
 
     function hasValidProgressContributionShape(data, userId, contributionId) {
       return hasProgressContributionFields(data) &&
+        isBoundedString(data.id, 128) &&
         data.id == contributionId &&
+        isBoundedString(data.ownerId, 128) &&
         data.ownerId == userId &&
         data.ownerId == request.auth.uid &&
+        isBoundedString(data.challengeId, 64) &&
         data.challengeId == data.exerciseType + '_volume' &&
         data.catalogVersion is int &&
         data.catalogVersion > 0 &&
@@ -797,13 +823,13 @@ service cloud.firestore {
             isHoldChallengeExercise(data.exerciseType) &&
             data.value is number && data.value > 0)
         ) &&
-        data.endedAt is timestamp &&
+        isBoundedClientTimestamp(data.endedAt) &&
         data.timezoneOffsetMinutes is int &&
         data.timezoneOffsetMinutes >= -840 &&
         data.timezoneOffsetMinutes <= 840 &&
         isLocalDateKey(data.localDate) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp &&
+        isBoundedClientTimestamp(data.createdAt) &&
+        isBoundedClientTimestamp(data.updatedAt) &&
         data.updatedAt >= data.createdAt;
     }
 
@@ -841,44 +867,111 @@ service cloud.firestore {
           'floor_chest_press',
           'y_raise',
         ]) &&
-        isNullablePositiveInt(value.get('squat', null)) &&
-        isNullablePositiveInt(value.get('lunge', null)) &&
-        isNullablePositiveInt(value.get('push_up', null)) &&
-        isNullablePositiveInt(value.get('sit_up', null)) &&
-        isNullablePositiveInt(value.get('crunch', null)) &&
-        isNullablePositiveInt(value.get('reverse_crunch', null)) &&
-        isNullablePositiveInt(value.get('biceps_curl', null)) &&
-        isNullablePositiveInt(value.get('lying_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('bent_knee_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('standing_hamstring_curl', null)) &&
-        isNullablePositiveInt(value.get('standing_hip_abduction', null)) &&
-        isNullablePositiveInt(value.get('triceps_dip', null)) &&
-        isNullablePositiveInt(value.get('romanian_deadlift', null)) &&
-        isNullablePositiveInt(value.get('good_morning', null)) &&
-        isNullablePositiveInt(value.get('lateral_raise', null)) &&
-        isNullablePositiveInt(value.get('shoulder_press', null)) &&
-        isNullablePositiveInt(value.get('overhead_triceps_extension', null)) &&
-        isNullablePositiveInt(value.get('upright_row', null)) &&
-        isNullablePositiveInt(value.get('calf_raise', null)) &&
-        isNullablePositiveInt(value.get('front_raise', null)) &&
-        isNullablePositiveInt(value.get('glute_bridge', null)) &&
-        isNullablePositiveInt(value.get('jumping_jack', null)) &&
-        isNullablePositiveInt(value.get('standing_hip_extension', null)) &&
-        isNullablePositiveInt(value.get('standing_knee_raise', null)) &&
-        isNullablePositiveInt(value.get('standing_straight_leg_raise', null)) &&
-        isNullablePositiveInt(value.get('v_up', null)) &&
-        isNullablePositiveInt(value.get('frog_pump', null)) &&
-        isNullablePositiveInt(value.get('lying_triceps_extension', null)) &&
-        isNullablePositiveInt(value.get('floor_chest_press', null)) &&
-        isNullablePositiveInt(value.get('y_raise', null));
-    }
-
-    function isNullablePositiveInt(value) {
-      return value == null || (value is int && value > 0);
-    }
-
-    function isNullablePositiveNumber(value) {
-      return value == null || (value is number && value > 0);
+        (!('squat' in value) || (value.squat is int && value.squat > 0)) &&
+        (!('lunge' in value) || (value.lunge is int && value.lunge > 0)) &&
+        (!('push_up' in value) || (value.push_up is int && value.push_up > 0)) &&
+        (!('sit_up' in value) || (value.sit_up is int && value.sit_up > 0)) &&
+        (!('crunch' in value) || (value.crunch is int && value.crunch > 0)) &&
+        (
+          !('reverse_crunch' in value) ||
+          (value.reverse_crunch is int && value.reverse_crunch > 0)
+        ) &&
+        (
+          !('biceps_curl' in value) ||
+          (value.biceps_curl is int && value.biceps_curl > 0)
+        ) &&
+        (
+          !('lying_leg_raise' in value) ||
+          (value.lying_leg_raise is int && value.lying_leg_raise > 0)
+        ) &&
+        (
+          !('bent_knee_leg_raise' in value) ||
+          (value.bent_knee_leg_raise is int && value.bent_knee_leg_raise > 0)
+        ) &&
+        (
+          !('standing_hamstring_curl' in value) ||
+          (value.standing_hamstring_curl is int &&
+            value.standing_hamstring_curl > 0)
+        ) &&
+        (
+          !('standing_hip_abduction' in value) ||
+          (value.standing_hip_abduction is int &&
+            value.standing_hip_abduction > 0)
+        ) &&
+        (
+          !('triceps_dip' in value) ||
+          (value.triceps_dip is int && value.triceps_dip > 0)
+        ) &&
+        (
+          !('romanian_deadlift' in value) ||
+          (value.romanian_deadlift is int && value.romanian_deadlift > 0)
+        ) &&
+        (
+          !('good_morning' in value) ||
+          (value.good_morning is int && value.good_morning > 0)
+        ) &&
+        (
+          !('lateral_raise' in value) ||
+          (value.lateral_raise is int && value.lateral_raise > 0)
+        ) &&
+        (
+          !('shoulder_press' in value) ||
+          (value.shoulder_press is int && value.shoulder_press > 0)
+        ) &&
+        (
+          !('overhead_triceps_extension' in value) ||
+          (value.overhead_triceps_extension is int &&
+            value.overhead_triceps_extension > 0)
+        ) &&
+        (
+          !('upright_row' in value) ||
+          (value.upright_row is int && value.upright_row > 0)
+        ) &&
+        (
+          !('calf_raise' in value) ||
+          (value.calf_raise is int && value.calf_raise > 0)
+        ) &&
+        (
+          !('front_raise' in value) ||
+          (value.front_raise is int && value.front_raise > 0)
+        ) &&
+        (
+          !('glute_bridge' in value) ||
+          (value.glute_bridge is int && value.glute_bridge > 0)
+        ) &&
+        (
+          !('jumping_jack' in value) ||
+          (value.jumping_jack is int && value.jumping_jack > 0)
+        ) &&
+        (
+          !('standing_hip_extension' in value) ||
+          (value.standing_hip_extension is int &&
+            value.standing_hip_extension > 0)
+        ) &&
+        (
+          !('standing_knee_raise' in value) ||
+          (value.standing_knee_raise is int && value.standing_knee_raise > 0)
+        ) &&
+        (
+          !('standing_straight_leg_raise' in value) ||
+          (value.standing_straight_leg_raise is int &&
+            value.standing_straight_leg_raise > 0)
+        ) &&
+        (!('v_up' in value) || (value.v_up is int && value.v_up > 0)) &&
+        (
+          !('frog_pump' in value) ||
+          (value.frog_pump is int && value.frog_pump > 0)
+        ) &&
+        (
+          !('lying_triceps_extension' in value) ||
+          (value.lying_triceps_extension is int &&
+            value.lying_triceps_extension > 0)
+        ) &&
+        (
+          !('floor_chest_press' in value) ||
+          (value.floor_chest_press is int && value.floor_chest_press > 0)
+        ) &&
+        (!('y_raise' in value) || (value.y_raise is int && value.y_raise > 0));
     }
 
     function isValidHoldAggregateMap(value) {
@@ -889,84 +982,61 @@ service cloud.firestore {
           'wall_sit',
           'side_plank',
         ]) &&
-        isNullablePositiveNumber(value.get('plank', null)) &&
-        isNullablePositiveNumber(value.get('hollow_hold', null)) &&
-        isNullablePositiveNumber(value.get('wall_sit', null)) &&
-        isNullablePositiveNumber(value.get('side_plank', null));
-    }
-
-    function isValidChallengeExerciseList(value) {
-      return value is list && value.hasOnly([
-        'squat',
-        'plank',
-        'hollow_hold',
-        'lunge',
-        'push_up',
-        'sit_up',
-        'crunch',
-        'reverse_crunch',
-        'biceps_curl',
-        'lying_leg_raise',
-        'bent_knee_leg_raise',
-        'standing_hamstring_curl',
-        'standing_hip_abduction',
-        'triceps_dip',
-        'romanian_deadlift',
-        'good_morning',
-        'lateral_raise',
-        'shoulder_press',
-        'overhead_triceps_extension',
-        'upright_row',
-        'calf_raise',
-        'front_raise',
-        'glute_bridge',
-        'wall_sit',
-        'side_plank',
-        'jumping_jack',
-        'standing_hip_extension',
-        'standing_knee_raise',
-        'standing_straight_leg_raise',
-        'v_up',
-        'frog_pump',
-        'lying_triceps_extension',
-        'floor_chest_press',
-        'y_raise',
-      ]);
+        (!('plank' in value) || (value.plank is number && value.plank > 0)) &&
+        (
+          !('hollow_hold' in value) ||
+          (value.hollow_hold is number && value.hollow_hold > 0)
+        ) &&
+        (
+          !('wall_sit' in value) ||
+          (value.wall_sit is number && value.wall_sit > 0)
+        ) &&
+        (
+          !('side_plank' in value) ||
+          (value.side_plank is number && value.side_plank > 0)
+        );
     }
 
     function hasActivityDayFields(data) {
-      return data.keys().hasOnly([
-        'id',
-        'ownerId',
-        'localDate',
-        'trustedSessionCount',
-        'highReliabilitySessionCount',
-        'validRepsByExercise',
-        'holdSecondsByExercise',
-        'exerciseTypes',
-        'createdAt',
-        'updatedAt',
-      ]) && data.keys().hasAll([
-        'id',
-        'ownerId',
-        'localDate',
-        'trustedSessionCount',
-        'highReliabilitySessionCount',
-        'validRepsByExercise',
-        'holdSecondsByExercise',
-        'exerciseTypes',
-        'createdAt',
-        'updatedAt',
-      ]);
+      return data.keys().size() == 10 &&
+        data.keys().hasAll([
+          'id',
+          'ownerId',
+          'localDate',
+          'trustedSessionCount',
+          'highReliabilitySessionCount',
+          'validRepsByExercise',
+          'holdSecondsByExercise',
+          'exerciseTypes',
+          'createdAt',
+          'updatedAt',
+        ]);
+    }
+
+    function hasValidActivityDayExerciseSet(data) {
+      let repKeys = data.validRepsByExercise.keys();
+      let holdKeys = data.holdSecondsByExercise.keys();
+      let totalExercises = repKeys.size() + holdKeys.size();
+      return totalExercises > 0 &&
+        totalExercises <= 34 &&
+        data.exerciseTypes is list &&
+        data.exerciseTypes.size() > 0 &&
+        data.exerciseTypes.size() <= 34 &&
+        data.exerciseTypes.size() == totalExercises &&
+        data.exerciseTypes.size() <= data.trustedSessionCount &&
+        data.exerciseTypes.hasAll(repKeys) &&
+        data.exerciseTypes.hasAll(holdKeys);
     }
 
     function hasValidActivityDayShape(data, userId, localDate) {
+      let minTime = timestamp.date(2020, 1, 1);
+      let maxTime = request.time + duration.value(5, 'm');
       return hasActivityDayFields(data) &&
+        isLocalDateKey(localDate) &&
         data.id == localDate &&
         data.localDate == localDate &&
         data.ownerId == userId &&
-        data.ownerId == request.auth.uid &&
-        isLocalDateKey(data.localDate) &&
+        data.ownerId.size() <= 128 &&
         data.trustedSessionCount is int &&
         data.trustedSessionCount > 0 &&
         data.highReliabilitySessionCount is int &&
@@ -974,18 +1044,13 @@ service cloud.firestore {
         data.highReliabilitySessionCount <= data.trustedSessionCount &&
         isValidRepAggregateMap(data.validRepsByExercise) &&
         isValidHoldAggregateMap(data.holdSecondsByExercise) &&
-        data.validRepsByExercise.size() +
-          data.holdSecondsByExercise.size() > 0 &&
-        isValidChallengeExerciseList(data.exerciseTypes) &&
-        data.exerciseTypes.size() ==
-          data.validRepsByExercise.size() +
-          data.holdSecondsByExercise.size() &&
-        data.exerciseTypes.size() <= data.trustedSessionCount &&
-        data.exerciseTypes.hasAll(data.validRepsByExercise.keys()) &&
-        data.exerciseTypes.hasAll(data.holdSecondsByExercise.keys()) &&
+        hasValidActivityDayExerciseSet(data) &&
         data.createdAt is timestamp &&
+        data.createdAt >= minTime &&
+        data.createdAt <= maxTime &&
         data.updatedAt is timestamp &&
-        data.updatedAt >= data.createdAt;
+        data.updatedAt >= data.createdAt &&
+        data.updatedAt <= maxTime;
     }
 
     function isWorkoutGoalType(value) {
@@ -1119,22 +1184,40 @@ service cloud.firestore {
 
     function hasValidRepShape(data, userId, sessionId, repId) {
       let validationReasons = data.get('validationReasons', null);
+      let endedAt = data.get('endedAt', null);
       let measurementConfidence = data.get('measurementConfidence', null);
       let confidence = data.get('confidence', null);
+      let minTime = timestamp.date(2020, 1, 1);
+      let maxTime = request.time + duration.value(5, 'm');
       return data.id == repId &&
+        data.id.size() > 0 &&
+        data.id.size() <= 64 &&
         data.ownerId == userId &&
+        data.ownerId.size() > 0 &&
+        data.ownerId.size() <= 128 &&
         data.sessionId == sessionId &&
+        data.sessionId.size() > 0 &&
+        data.sessionId.size() <= 128 &&
         data.exerciseType is string &&
+        data.exerciseType.size() > 0 &&
+        data.exerciseType.size() <= 64 &&
         data.analysisKind is string &&
+        data.analysisKind.size() > 0 &&
+        data.analysisKind.size() <= 32 &&
         data.repIndex is int &&
         data.repIndex >= 1 &&
         data.isValid is bool &&
         data.createdAt is timestamp &&
+        data.createdAt >= minTime &&
+        data.createdAt <= maxTime &&
         isNullableScore(data.get('score', null)) &&
-        isNullableString(data.get('validationStatus', null)) &&
-        isNullableString(data.get('invalidReason', null)) &&
-        (validationReasons == null || validationReasons is list) &&
-        isNullableTimestamp(data.get('endedAt', null)) &&
+        isNullableBoundedString(data.get('validationStatus', null), 32) &&
+        isNullableBoundedString(data.get('invalidReason', null), 64) &&
+        isNullableBoundedList(validationReasons, 32) &&
+        (
+          endedAt == null ||
+          (endedAt is timestamp && endedAt >= minTime && data.createdAt >= endedAt)
+        ) &&
         isNullableNonNegativeNumber(data.get('durationSeconds', null)) &&
         isNullableNumber(data.get('minPrimaryMetric', null)) &&
         isNullableNumber(data.get('worstFormMetric', null)) &&
@@ -1144,12 +1227,11 @@ service cloud.firestore {
         isNullableBool(data.get('hadCoverageDrop', null)) &&
         isNullableBool(data.get('switchedSideDuringRep', null)) &&
         isNullableBool(data.get('completedPhaseSequence', null)) &&
-        isNullableString(data.get('selectedSide', null)) &&
+        isNullableBoundedString(data.get('selectedSide', null), 32) &&
         isNullableMeasurementConfidenceBreakdown(measurementConfidence) &&
-        isNullableUnitInterval(confidence) &&
         (
-          measurementConfidence == null ||
-          confidence == measurementConfidence.get('combined', null)
+          (measurementConfidence == null && isNullableUnitInterval(confidence)) ||
+          (measurementConfidence != null && confidence == measurementConfidence.combined)
         ) &&
         isNullableNonNegativeNumber(data.get('primaryRom', null)) &&
         isNullableNonNegativeInt(data.get('eccentricMillis', null)) &&
@@ -1157,15 +1239,15 @@ service cloud.firestore {
         isNullableTempoMeasurementStatus(
           data.get('tempoMeasurementStatus', null),
         ) &&
-        isNullableList(data.get('tempoMeasurementIssues', null)) &&
+        isNullableBoundedList(data.get('tempoMeasurementIssues', null), 32) &&
         isNullableTempoQuality(data.get('tempoQuality', null)) &&
         isNullableTempoSeverity(data.get('tempoSeverity', null)) &&
-        isNullableList(data.get('tempoReasons', null)) &&
+        isNullableBoundedList(data.get('tempoReasons', null), 32) &&
         isNullableBool(data.get('tempoIncludedInScore', null)) &&
         isNullableNonNegativeInt(data.get('tempoTotalMillis', null)) &&
-        isNullableList(data.get('techniqueObservations', null)) &&
+        isNullableBoundedList(data.get('techniqueObservations', null), 50) &&
         isNullableUnitInterval(data.get('coverageQuality', null)) &&
-        isNullableString(data.get('feedback', null));
+        isNullableBoundedString(data.get('feedback', null), 500);
     }
 
     function isValidRepWrite(userId, sessionId, repId) {
@@ -1210,6 +1292,7 @@ service cloud.firestore {
           request.resource.data.ownerId == resource.data.ownerId &&
           request.resource.data.id == resource.data.id &&
           request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt >= resource.data.updatedAt &&
           hasValidProgressContributionShape(
             request.resource.data,
             userId,
@@ -1228,6 +1311,7 @@ service cloud.firestore {
           request.resource.data.id == resource.data.id &&
           request.resource.data.localDate == resource.data.localDate &&
           request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt >= resource.data.updatedAt &&
           hasValidActivityDayShape(request.resource.data, userId, localDate);
         allow delete: if isOwner(userId);
       }
