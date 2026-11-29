@@ -22,6 +22,15 @@ enum AppDestination {
   final IconData icon;
   final String routeName;
 
+  static List<AppDestination> visibleValues({required bool marketEnabled}) {
+    if (marketEnabled) {
+      return values;
+    }
+    return values
+        .where((destination) => destination != AppDestination.market)
+        .toList(growable: false);
+  }
+
   String label(AppLocalizations localizations) {
     return switch (this) {
       AppDestination.home => localizations.home,

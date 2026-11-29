@@ -11,22 +11,28 @@ import '../../features/workout_analysis/presentation/screens/how_to_use_screen.d
 import '../../features/workout_analysis/presentation/screens/session_history_screen.dart';
 import '../../features/workout_analysis/presentation/screens/settings_screen.dart';
 import 'app_destination.dart';
+import 'market_feature_flag.dart';
 
 abstract final class AppRoutes {
-  static final Map<String, WidgetBuilder> builders =
-      Map<String, WidgetBuilder>.unmodifiable(<String, WidgetBuilder>{
-        AppDestination.home.routeName: (_) => const HomeScreen(),
-        AppDestination.howToUse.routeName: (_) => const HowToUseScreen(),
-        AppDestination.exerciseSelection.routeName: (_) =>
-            const ExerciseSelectionScreen(),
-        AppDestination.sessionHistory.routeName: (_) =>
-            const SessionHistoryScreen(),
-        AppDestination.analytics.routeName: (_) => const AnalyticsScreen(),
-        AppDestination.achievements.routeName: (_) =>
-            const AchievementsScreen(),
-        AppDestination.goals.routeName: (_) => const GoalsScreen(),
-        AppDestination.guide.routeName: (_) => const GuideScreen(),
+  static final Map<String, WidgetBuilder> builders = buildersFor(
+    marketEnabled: kMarketEnabled,
+  );
+
+  static Map<String, WidgetBuilder> buildersFor({required bool marketEnabled}) {
+    return Map<String, WidgetBuilder>.unmodifiable(<String, WidgetBuilder>{
+      AppDestination.home.routeName: (_) => const HomeScreen(),
+      AppDestination.howToUse.routeName: (_) => const HowToUseScreen(),
+      AppDestination.exerciseSelection.routeName: (_) =>
+          const ExerciseSelectionScreen(),
+      AppDestination.sessionHistory.routeName: (_) =>
+          const SessionHistoryScreen(),
+      AppDestination.analytics.routeName: (_) => const AnalyticsScreen(),
+      AppDestination.achievements.routeName: (_) => const AchievementsScreen(),
+      AppDestination.goals.routeName: (_) => const GoalsScreen(),
+      AppDestination.guide.routeName: (_) => const GuideScreen(),
+      if (marketEnabled)
         AppDestination.market.routeName: (_) => const MarketScreen(),
-        AppDestination.settings.routeName: (_) => const SettingsScreen(),
-      });
+      AppDestination.settings.routeName: (_) => const SettingsScreen(),
+    });
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/app/localization/app_localizations.dart';
 import 'package:pose_estimation_app/app/navigation/app_routes.dart';
+import 'package:pose_estimation_app/app/navigation/market_feature_flag.dart';
 import 'package:pose_estimation_app/app/theme/app_theme.dart';
 import 'package:pose_estimation_app/features/auth/application/repositories/auth_repository.dart';
 import 'package:pose_estimation_app/features/auth/domain/models/auth_user.dart';
@@ -217,26 +218,31 @@ Future<void> pumpTestApp(
   return tester.pumpWidget(
     ProviderScope(
       overrides: overrides,
-      child: MaterialApp(
-        theme: AppTheme.dark,
-        darkTheme: AppTheme.dark,
-        themeMode: ThemeMode.dark,
-        builder: configuration == null
-            ? null
-            : (context, child) => PresentationTestMediaQuery(
-                configuration: configuration,
-                child: child ?? const SizedBox.shrink(),
-              ),
-        locale: locale ?? const Locale('tr'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        navigatorObservers: navigatorObservers,
-        routes: AppRoutes.builders,
-        home: home,
+      child: Consumer(
+        builder: (context, ref, _) {
+          final marketEnabled = ref.watch(marketEnabledProvider);
+          return MaterialApp(
+            theme: AppTheme.dark,
+            darkTheme: AppTheme.dark,
+            themeMode: ThemeMode.dark,
+            builder: configuration == null
+                ? null
+                : (context, child) => PresentationTestMediaQuery(
+                    configuration: configuration,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+            locale: locale ?? const Locale('tr'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            navigatorObservers: navigatorObservers,
+            routes: AppRoutes.buildersFor(marketEnabled: marketEnabled),
+            home: home,
+          );
+        },
       ),
     ),
   );
