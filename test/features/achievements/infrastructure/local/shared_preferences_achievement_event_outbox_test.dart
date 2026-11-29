@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/features/achievements/application/outbox/achievement_event_outbox.dart';
 import 'package:pose_estimation_app/features/achievements/domain/models/achievement_event.dart';
@@ -74,5 +76,65 @@ void main() {
       expect(firstUser.single.event.occurredAtUtc, DateTime.utc(2026, 8, 7, 9));
       expect(secondUser, hasLength(1));
     });
+
+    test(
+      'clearForOwner removes all pending and malformed owner entries without touching other users',
+      () async {
+        await outbox.enqueue(
+          PendingAchievementEvent(
+            ownerId: 'user-1',
+            event: AchievementEvent.plannedWorkoutCompleted(
+              planRunId: 'plan_run_1',
+              occurredAt: DateTime.utc(2026, 8, 7, 8),
+            ),
+            timezoneOffset: Duration.zero,
+          ),
+        );
+        await outbox.enqueue(
+          PendingAchievementEvent(
+            ownerId: 'user-2',
+            event: AchievementEvent.guideStepOpened(
+              stepId: '1',
+              occurredAt: DateTime.utc(2026, 8, 7, 10),
+            ),
+            timezoneOffset: Duration.zero,
+          ),
+        );
+
+        final preferences = await SharedPreferences.getInstance();
+        final encodedUser1 = base64Url
+            .encode(utf8.encode('user-1'))
+            .replaceAll('=', '');
+        await preferences.setString(
+          'pea.rewardEventOutbox.v1_${encodedUser1}_corrupt',
+          '{not-valid-json',
+        );
+        final keysBefore = preferences
+            .getKeys()
+            .where(
+              (key) =>
+                  SharedPreferencesAchievementEventOutbox.isOutboxStorageKey(
+                    key,
+                  ),
+            )
+            .toList(growable: false);
+        expect(keysBefore, hasLength(3));
+
+        await outbox.clearForOwner(ownerId: 'user-1');
+
+        expect(await outbox.listPending(ownerId: 'user-1'), isEmpty);
+        expect(await outbox.listPending(ownerId: 'user-2'), hasLength(1));
+        final keysAfter = preferences
+            .getKeys()
+            .where(
+              (key) =>
+                  SharedPreferencesAchievementEventOutbox.isOutboxStorageKey(
+                    key,
+                  ),
+            )
+            .toList(growable: false);
+        expect(keysAfter, hasLength(1));
+      },
+    );
   });
 }

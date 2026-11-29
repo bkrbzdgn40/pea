@@ -497,6 +497,11 @@ class _MemoryAchievementEventOutbox implements AchievementEventOutbox {
   }) async {
     _pending.remove(_key(ownerId, eventId));
   }
+
+  @override
+  Future<void> clearForOwner({required String ownerId}) async {
+    _pending.removeWhere((_, pending) => pending.ownerId == ownerId);
+  }
 }
 
 class _FailOnceAchievementEventRepository

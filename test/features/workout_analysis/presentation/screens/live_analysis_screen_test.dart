@@ -2759,6 +2759,20 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> signOut() async {}
 
   @override
+  Future<String> getIdToken({bool forceRefresh = false}) async => '';
+
+  @override
+  Future<void> ensureRecentLogin({
+    Duration maxAuthAge = const Duration(minutes: 5),
+  }) async {}
+
+  @override
+  Future<void> reauthenticateWithPassword({
+    required String password,
+    String? email,
+  }) async {}
+
+  @override
   Future<void> deleteCurrentUser() async {}
 }
 
