@@ -8,11 +8,11 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('lib', {recursive: true, force: true})\" && tsc -p tsconfig.json",
     "test:core": "node --experimental-strip-types --test test/*.test.ts",
     "test": "npm run build && node --test lib/test/*.test.js",
     "test:emulator": "npm run build && node --test lib/test/*.emulator.test.js",
-    "check": "npm run test:core && npm run test"
+    "check": "npm run build && node --test --experimental-test-coverage lib/test/*.test.js"
   },
   "dependencies": {
     "firebase-admin": "14.5.1",
