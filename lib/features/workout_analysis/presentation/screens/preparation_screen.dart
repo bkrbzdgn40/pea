@@ -617,6 +617,11 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
             activeExerciseTitle,
           )
         : null;
+    final cameraLensStatus = ref.watch(workoutCameraLensStatusProvider);
+    final cameraLensFallbackMessage =
+        isCameraReady && cameraLensStatus.isFallback
+        ? localizations.cameraLensFallbackMessage
+        : null;
     final canArmPreparation =
         isConfigReady &&
         isCameraReady &&
@@ -705,6 +710,7 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
               );
               final notices = PreparationNotices(
                 fallbackMessage: fallbackMessage,
+                cameraLensFallbackMessage: cameraLensFallbackMessage,
                 hasConfigError: configState.hasError,
                 onRetryConfig: () => ref.invalidate(exerciseConfigProvider),
               );

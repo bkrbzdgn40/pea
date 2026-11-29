@@ -356,6 +356,7 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
     }
 
     final cameraState = ref.watch(cameraProvider);
+    final cameraLensStatus = ref.watch(workoutCameraLensStatusProvider);
     final hasWorkoutPlan = ref.watch(
       workoutPlanSessionProvider.select((state) => state.hasPlan),
     );
@@ -418,6 +419,9 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
                   );
                 }
 
+                final useSidePanel =
+                    pauseState.isActive && cameraLayout.usesSidePanel;
+
                 final cameraStage = Stack(
                   key: const ValueKey<String>('live-camera-stage'),
                   fit: StackFit.expand,
@@ -438,6 +442,17 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
                       ),
                     if (pauseState.isActive)
                       const LiveTrackingRecoveryOverlay(),
+                    if (pauseState.isActive && cameraLensStatus.isFallback)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: useSidePanel
+                            ? 16
+                            : (layout.isLandscape ? 72 : 124),
+                        child: const Center(
+                          child: LiveCameraLensFallbackBanner(),
+                        ),
+                      ),
                     if (pauseState.isPaused)
                       LivePauseOverlay(
                         readinessRequest: readinessRequest,
@@ -485,8 +500,6 @@ class _LiveAnalysisScreenState extends ConsumerState<LiveAnalysisScreen>
                   ],
                 );
 
-                final useSidePanel =
-                    pauseState.isActive && cameraLayout.usesSidePanel;
                 if (useSidePanel) {
                   final panelWidth = cameraLayout.sidePanelWidth!;
                   return Stack(
