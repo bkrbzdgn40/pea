@@ -143,3 +143,122 @@ jobs:
             ui-debug.log
           if-no-files-found: ignore
           retention-days: 3
+
+  changes:
+    name: Detect Native Build Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Filter iOS-relevant paths
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          IOS_PATTERN='^(ios/|pubspec\.yaml$|pubspec\.lock$|\.github/workflows/flutter-ci\.yml$)'
+
+          write_output() {
+            echo "ios=$1" >> "${GITHUB_OUTPUT}"
+          }
+
+          check_diff() {
+            local diff_files
+            diff_files="$(git -c core.quotepath=false diff --name-only "$@")"
+            if [[ -z "${diff_files}" ]]; then
+              write_output "false"
+              return
+            fi
+            if printf '%s\n' "${diff_files}" | grep -qE "${IOS_PATTERN}"; then
+              write_output "true"
+            else
+              write_output "false"
+            fi
+          }
+
+          if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+            if git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1; then
+              check_diff HEAD^1 HEAD
+            elif [[ -n "${PR_BASE_SHA}" ]] && git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              check_diff "${PR_BASE_SHA}...HEAD"
+            else
+              write_output "true"
+            fi
+          elif [[ "${EVENT_NAME}" == "push" ]]; then
+            if [[ -z "${PUSH_BEFORE_SHA}" ]] || [[ "${PUSH_BEFORE_SHA}" =~ ^0+$ ]] || ! git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+              write_output "true"
+            else
+              check_diff "${PUSH_BEFORE_SHA}" "${CURRENT_SHA}"
+            fi
+          else
+            write_output "true"
+          fi
+
+  android-build:
+    name: Android Debug APK Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: ${{ github.workflow }}-android-build-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+  ios-build:
+    name: iOS Debug No-Codesign Build
+    runs-on: macos-latest
+    needs: changes
+    if: ${{ needs.changes.outputs.ios == 'true' }}
+    timeout-minutes: 25
+    concurrency:
+      group: ${{ github.workflow }}-ios-build-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS debug app (no codesign)
+        run: flutter build ios --no-codesign --debug
+
