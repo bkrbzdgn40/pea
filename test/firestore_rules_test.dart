@@ -1977,6 +1977,287 @@ void main() {
       },
     );
   });
+
+  group('Firestore user document security rules', skip: _emulatorSkipReason, () {
+    late _RulesClient unauthenticatedClient;
+    late _RulesClient ownerClient;
+    late _RulesClient otherClient;
+    const _RulesClient adminClient = _RulesClient.admin();
+
+    setUp(() async {
+      await _clearEmulators();
+      unauthenticatedClient = const _RulesClient();
+      ownerClient = await _RulesClient.signUp();
+      otherClient = await _RulesClient.signUp();
+    });
+
+    test(
+      'owner can read and delete an existing user document while others cannot',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        final seeded = await adminClient.commitDocument(
+          path,
+          _adminSeededUserData(id: ownerId),
+          exists: false,
+        );
+        expect(
+          seeded.statusCode,
+          inInclusiveRange(200, 299),
+          reason: seeded.body,
+        );
+
+        final ownerRead = await ownerClient.getDocument(path);
+        expect(ownerRead.statusCode, 200, reason: ownerRead.body);
+        expect((await otherClient.getDocument(path)).statusCode, 403);
+        expect((await unauthenticatedClient.getDocument(path)).statusCode, 403);
+
+        expect((await otherClient.deleteDocument(path)).statusCode, 403);
+        expect(
+          (await unauthenticatedClient.deleteDocument(path)).statusCode,
+          403,
+        );
+
+        final ownerDelete = await ownerClient.deleteDocument(path);
+        expect(
+          ownerDelete.statusCode,
+          inInclusiveRange(200, 299),
+          reason: ownerDelete.body,
+        );
+        expect((await ownerClient.getDocument(path)).statusCode, 404);
+      },
+    );
+
+    test(
+      'owner cannot create user document even with empty or valid-looking payloads',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        final now = DateTime.now().toUtc();
+
+        expect(
+          (await ownerClient.setDocument(
+            path,
+            const <String, Object?>{},
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await ownerClient.commitDocument(
+            path,
+            const <String, Object?>{},
+            exists: false,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await ownerClient.commitDocument(path, <String, Object?>{
+            'id': ownerId,
+            'createdAt': _serverTimestamp,
+            'updatedAt': _serverTimestamp,
+          }, exists: false)).statusCode,
+          403,
+        );
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            'id': ownerId,
+            'createdAt': now,
+            'updatedAt': now,
+          })).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'unauthenticated and other users cannot create user document',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final ownerPath = _userPath(ownerId);
+        final otherPath = _userPath(otherClient.uid!);
+
+        expect(
+          (await unauthenticatedClient.setDocument(ownerPath, <String, Object?>{
+            'id': ownerId,
+          })).statusCode,
+          403,
+        );
+        expect(
+          (await unauthenticatedClient.commitDocument(
+            ownerPath,
+            const <String, Object?>{},
+            exists: false,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.setDocument(ownerPath, <String, Object?>{
+            'id': ownerId,
+          })).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.commitDocument(ownerPath, <String, Object?>{
+            'id': otherClient.uid!,
+          }, exists: false)).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.commitDocument(otherPath, <String, Object?>{
+            'id': otherClient.uid!,
+          }, exists: false)).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'client create and update reject random fields, 10k lists, long strings, and future createdAt',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        final futureCreatedAt = DateTime.now().toUtc().add(
+          const Duration(hours: 1),
+        );
+
+        final rejectedPayloads = <String, Map<String, Object?>>{
+          'randomField': <String, Object?>{'randomField': 'unexpected'},
+          'tenThousandList': <String, Object?>{
+            'items': List<String>.filled(10000, 'squat'),
+          },
+          'longString': <String, Object?>{'bio': 'a' * 1000},
+          'futureCreatedAt': <String, Object?>{'createdAt': futureCreatedAt},
+        };
+
+        for (final entry in rejectedPayloads.entries) {
+          final createResponse = await ownerClient.commitDocument(
+            path,
+            entry.value,
+            exists: false,
+          );
+          expect(
+            createResponse.statusCode,
+            403,
+            reason: 'Expected ${entry.key} create to be denied.',
+          );
+        }
+
+        expect(
+          (await ownerClient.setDocument(
+            path,
+            rejectedPayloads['randomField']!,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await adminClient.commitDocument(
+            path,
+            _adminSeededUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        for (final entry in rejectedPayloads.entries) {
+          final updatePayload = Map<String, Object?>.from(entry.value)
+            ..['updatedAt'] = _serverTimestamp;
+          final updateResponse = await ownerClient.commitDocument(
+            path,
+            updatePayload,
+            merge: true,
+            exists: true,
+          );
+          expect(
+            updateResponse.statusCode,
+            403,
+            reason: 'Expected ${entry.key} update to be denied.',
+          );
+        }
+      },
+    );
+
+    test(
+      'client update cannot modify role, isPremium, or any field on existing user doc',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final path = _userPath(ownerId);
+        expect(
+          (await adminClient.commitDocument(
+            path,
+            _adminSeededUserData(id: ownerId),
+            exists: false,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        final forbiddenUpdates = <String, Map<String, Object?>>{
+          'role': <String, Object?>{
+            'role': 'admin',
+            'updatedAt': _serverTimestamp,
+          },
+          'isPremium': <String, Object?>{
+            'isPremium': true,
+            'updatedAt': _serverTimestamp,
+          },
+          'premiumUntil': <String, Object?>{
+            'premiumUntil': DateTime.utc(2099, 1, 1),
+            'updatedAt': _serverTimestamp,
+          },
+          'entitlements': <String, Object?>{
+            'entitlements': const <String>['vip'],
+            'updatedAt': _serverTimestamp,
+          },
+          'rewardSummary': <String, Object?>{
+            'rewardSummary': const <String, Object?>{'gold': 999},
+            'updatedAt': _serverTimestamp,
+          },
+          'updatedAt': <String, Object?>{'updatedAt': _serverTimestamp},
+        };
+
+        for (final entry in forbiddenUpdates.entries) {
+          final response = await ownerClient.commitDocument(
+            path,
+            entry.value,
+            merge: true,
+            exists: true,
+          );
+          expect(
+            response.statusCode,
+            403,
+            reason: 'Expected ${entry.key} update to be denied.',
+          );
+        }
+
+        expect(
+          (await ownerClient.setDocument(path, <String, Object?>{
+            'id': ownerId,
+            'role': 'admin',
+            'isPremium': true,
+          })).statusCode,
+          403,
+        );
+        expect(
+          (await otherClient.commitDocument(
+            path,
+            <String, Object?>{'role': 'admin'},
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+        expect(
+          (await unauthenticatedClient.commitDocument(
+            path,
+            <String, Object?>{'isPremium': true},
+            merge: true,
+            exists: true,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+  });
 }
 
 Future<void> _createSession(_RulesClient client) async {
@@ -2029,6 +2310,23 @@ Future<void> _clearEmulators() async {
     inInclusiveRange(200, 299),
     reason: authResponse.body,
   );
+}
+
+String _userPath(String ownerId) {
+  return 'users/$ownerId';
+}
+
+Map<String, Object?> _adminSeededUserData({required String id}) {
+  return <String, Object?>{
+    'id': id,
+    'role': 'member',
+    'isPremium': false,
+    'premiumUntil': null,
+    'entitlements': const <String>[],
+    'rewardSummary': const <String, Object?>{'gold': 0},
+    'createdAt': _serverTimestamp,
+    'updatedAt': _serverTimestamp,
+  };
 }
 
 String _goalPath(String ownerId, String goalId) {
@@ -2433,8 +2731,16 @@ Map<String, Object?> _validRepData({
   };
 }
 
+class _ServerTimestamp {
+  const _ServerTimestamp();
+}
+
+const Object _serverTimestamp = _ServerTimestamp();
+
 class _RulesClient {
   const _RulesClient({this.idToken, this.uid});
+
+  const _RulesClient.admin() : idToken = 'owner', uid = 'admin';
 
   final String? idToken;
   final String? uid;
@@ -2475,6 +2781,51 @@ class _RulesClient {
       ),
       idToken: idToken,
       body: <String, Object?>{'fields': _encodeFields(data)},
+    );
+  }
+
+  Future<_RestResponse> commitDocument(
+    String path,
+    Map<String, Object?> data, {
+    bool merge = false,
+    bool? exists,
+  }) {
+    final plainFields = <String, Object?>{};
+    final transforms = <Map<String, Object?>>[];
+    for (final entry in data.entries) {
+      if (entry.value is _ServerTimestamp) {
+        transforms.add(<String, Object?>{
+          'fieldPath': entry.key,
+          'setToServerValue': 'REQUEST_TIME',
+        });
+      } else {
+        plainFields[entry.key] = entry.value;
+      }
+    }
+
+    final write = <String, Object?>{
+      'update': <String, Object?>{
+        'name': 'projects/$_projectId/databases/(default)/documents/$path',
+        'fields': _encodeFields(plainFields),
+      },
+      if (merge)
+        'updateMask': <String, Object?>{
+          'fieldPaths': plainFields.keys.toList(growable: false),
+        },
+      if (transforms.isNotEmpty) 'updateTransforms': transforms,
+      if (exists != null)
+        'currentDocument': <String, Object?>{'exists': exists},
+    };
+
+    return _sendRequest(
+      method: 'POST',
+      uri: Uri.parse(
+        'http://$_firestoreHost/v1/projects/$_projectId/databases/(default)/documents:commit',
+      ),
+      idToken: idToken,
+      body: <String, Object?>{
+        'writes': <Object?>[write],
+      },
     );
   }
 

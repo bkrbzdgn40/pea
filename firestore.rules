@@ -1176,8 +1176,9 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow create: if isOwner(userId);
-      allow read, update, delete: if isOwner(userId);
+      // Istemci bu belgeyi bugun yazmiyor (envanter 1.10a). Yeni bir istemci alani gerekirse sema burada hasOnly ile acilir.
+      allow read, delete: if isOwner(userId);
+      allow create, update: if false;
 
       match /goals/{goalId} {
         allow read: if isOwner(userId);
