@@ -2,6 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pose_estimation_app/features/challenges/domain/challenge_catalog.dart';
+import 'package:pose_estimation_app/features/challenges/domain/models/challenge_period.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
+
+import '../tool/gen_reward_rules_table.dart';
 
 final String? _firestoreHost = Platform.environment['FIRESTORE_EMULATOR_HOST'];
 final String? _authHost = Platform.environment['FIREBASE_AUTH_EMULATOR_HOST'];
@@ -1132,274 +1137,645 @@ void main() {
     },
   );
 
-  group(
-    'Firestore reward ledger security rules',
-    skip: _emulatorSkipReason,
-    () {
-      late _RulesClient unauthenticatedClient;
-      late _RulesClient ownerClient;
-      late _RulesClient otherClient;
+  group('Firestore reward ledger security rules', skip: _emulatorSkipReason, () {
+    late _RulesClient unauthenticatedClient;
+    late _RulesClient ownerClient;
+    late _RulesClient otherClient;
 
-      setUp(() async {
-        await _clearEmulators();
-        unauthenticatedClient = const _RulesClient();
-        ownerClient = await _RulesClient.signUp();
-        otherClient = await _RulesClient.signUp();
-      });
+    setUp(() async {
+      await _clearEmulators();
+      unauthenticatedClient = const _RulesClient();
+      ownerClient = await _RulesClient.signUp();
+      otherClient = await _RulesClient.signUp();
+    });
 
-      test(
-        'owner can create and read one deterministic medal reward',
-        () async {
-          final ownerId = ownerClient.uid!;
-          final rewardId = _dailyPushUpRewardId;
-          final create = await ownerClient.setDocument(
-            _rewardPath(ownerId, rewardId),
-            _validChallengeMedalRewardData(ownerId: ownerId),
-          );
-          final read = await ownerClient.getDocument(
-            _rewardPath(ownerId, rewardId),
-          );
-
-          expect(
-            create.statusCode,
-            inInclusiveRange(200, 299),
-            reason: create.body,
-          );
-          expect(read.statusCode, 200, reason: read.body);
-        },
+    test('owner can create and read one deterministic medal reward', () async {
+      final ownerId = ownerClient.uid!;
+      final rewardId = _dailyPushUpRewardId;
+      final create = await ownerClient.setDocument(
+        _rewardPath(ownerId, rewardId),
+        _validChallengeMedalRewardData(ownerId: ownerId),
+      );
+      final read = await ownerClient.getDocument(
+        _rewardPath(ownerId, rewardId),
       );
 
-      test('other and unauthenticated users cannot access rewards', () async {
-        final ownerId = ownerClient.uid!;
-        final path = _rewardPath(ownerId, _dailyPushUpRewardId);
-        final data = _validChallengeMedalRewardData(ownerId: ownerId);
-        await ownerClient.setDocument(path, data);
+      expect(
+        create.statusCode,
+        inInclusiveRange(200, 299),
+        reason: create.body,
+      );
+      expect(read.statusCode, 200, reason: read.body);
+    });
 
-        expect((await otherClient.getDocument(path)).statusCode, 403);
-        expect((await unauthenticatedClient.getDocument(path)).statusCode, 403);
-        expect((await otherClient.setDocument(path, data)).statusCode, 403);
-        expect(
-          (await unauthenticatedClient.setDocument(path, data)).statusCode,
-          403,
-        );
-      });
+    test('other and unauthenticated users cannot access rewards', () async {
+      final ownerId = ownerClient.uid!;
+      final path = _rewardPath(ownerId, _dailyPushUpRewardId);
+      final data = _validChallengeMedalRewardData(ownerId: ownerId);
+      await ownerClient.setDocument(path, data);
 
-      test('reward owner, id, and backfill policy are enforced', () async {
-        final ownerId = ownerClient.uid!;
-        final wrongOwner = _validChallengeMedalRewardData(
-          ownerId: otherClient.uid!,
-        );
-        final wrongId = _validChallengeMedalRewardData(ownerId: ownerId)
-          ..['id'] = 'medal:push_up_volume:daily:2026-08-08';
-        final backfilled = _validChallengeMedalRewardData(ownerId: ownerId)
-          ..['isBackfilled'] = true;
+      expect((await otherClient.getDocument(path)).statusCode, 403);
+      expect((await unauthenticatedClient.getDocument(path)).statusCode, 403);
+      expect((await otherClient.setDocument(path, data)).statusCode, 403);
+      expect(
+        (await unauthenticatedClient.setDocument(path, data)).statusCode,
+        403,
+      );
+    });
 
-        expect(
-          (await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            wrongOwner,
-          )).statusCode,
-          403,
-        );
-        expect(
-          (await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            wrongId,
-          )).statusCode,
-          403,
-        );
-        expect(
-          (await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            backfilled,
-          )).statusCode,
-          403,
-        );
-      });
+    test('reward owner, id, and backfill policy are enforced', () async {
+      final ownerId = ownerClient.uid!;
+      final wrongOwner = _validChallengeMedalRewardData(
+        ownerId: otherClient.uid!,
+      );
+      final wrongId = _validChallengeMedalRewardData(ownerId: ownerId)
+        ..['id'] = 'medal:push_up_volume:daily:2026-08-08';
+      final backfilled = _validChallengeMedalRewardData(ownerId: ownerId)
+        ..['isBackfilled'] = true;
 
-      test('tier timestamps must exactly match the highest medal', () async {
-        final ownerId = ownerClient.uid!;
-        final malformed = _validChallengeMedalRewardData(ownerId: ownerId)
-          ..['highestTier'] = 'silver'
-          ..['progressValueAtHighestTier'] = 20;
-        final inconsistentProgress = _validChallengeMedalRewardData(
-          ownerId: ownerId,
-        )..['progressValueAtHighestTier'] = 5;
-
-        final response = await ownerClient.setDocument(
+      expect(
+        (await ownerClient.setDocument(
           _rewardPath(ownerId, _dailyPushUpRewardId),
-          malformed,
-        );
+          wrongOwner,
+        )).statusCode,
+        403,
+      );
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          wrongId,
+        )).statusCode,
+        403,
+      );
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          backfilled,
+        )).statusCode,
+        403,
+      );
+    });
 
-        expect(response.statusCode, 403, reason: response.body);
-        expect(
-          (await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            inconsistentProgress,
-          )).statusCode,
-          403,
-        );
-      });
+    test('tier timestamps must exactly match the highest medal', () async {
+      final ownerId = ownerClient.uid!;
+      final malformed = _validChallengeMedalRewardData(ownerId: ownerId)
+        ..['highestTier'] = 'silver'
+        ..['progressValueAtHighestTier'] = 20;
+      final inconsistentProgress = _validChallengeMedalRewardData(
+        ownerId: ownerId,
+      )..['progressValueAtHighestTier'] = 5;
 
-      test(
-        'a reward can only upgrade and keeps prior tier timestamps',
-        () async {
-          final ownerId = ownerClient.uid!;
-          final bronze = _validChallengeMedalRewardData(ownerId: ownerId);
-          expect(
-            (await ownerClient.setDocument(
-              _rewardPath(ownerId, _dailyPushUpRewardId),
-              bronze,
-            )).statusCode,
-            inInclusiveRange(200, 299),
-          );
-
-          final silverAt = DateTime.utc(2026, 8, 7, 10);
-          final silver = Map<String, Object?>.from(bronze)
-            ..['highestTier'] = 'silver'
-            ..['progressValueAtHighestTier'] = 20
-            ..['tierEarnedAt'] = <String, Object?>{
-              'bronze': DateTime.utc(2026, 8, 7, 8),
-              'silver': silverAt,
-            }
-            ..['highestTierEarnedAt'] = silverAt
-            ..['historyAt'] = silverAt
-            ..['qualifyingEventId'] = 'session_b'
-            ..['updatedAt'] = silverAt;
-          final upgraded = await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            silver,
-          );
-          expect(
-            upgraded.statusCode,
-            inInclusiveRange(200, 299),
-            reason: upgraded.body,
-          );
-
-          final sameTier = Map<String, Object?>.from(silver)
-            ..['updatedAt'] = silverAt.add(const Duration(minutes: 1));
-          expect(
-            (await ownerClient.setDocument(
-              _rewardPath(ownerId, _dailyPushUpRewardId),
-              sameTier,
-            )).statusCode,
-            403,
-          );
-
-          final changedBronzeTimestamp = Map<String, Object?>.from(silver)
-            ..['highestTier'] = 'gold'
-            ..['progressValueAtHighestTier'] = 30
-            ..['tierEarnedAt'] = <String, Object?>{
-              'bronze': DateTime.utc(2026, 8, 7, 9),
-              'silver': silverAt,
-              'gold': silverAt.add(const Duration(hours: 1)),
-            }
-            ..['highestTierEarnedAt'] = silverAt.add(const Duration(hours: 1))
-            ..['historyAt'] = silverAt.add(const Duration(hours: 1))
-            ..['updatedAt'] = silverAt.add(const Duration(hours: 1));
-          expect(
-            (await ownerClient.setDocument(
-              _rewardPath(ownerId, _dailyPushUpRewardId),
-              changedBronzeTimestamp,
-            )).statusCode,
-            403,
-          );
-
-          final goldAt = silverAt.add(const Duration(hours: 1));
-          final gold = Map<String, Object?>.from(silver)
-            ..['highestTier'] = 'gold'
-            ..['progressValueAtHighestTier'] = 30
-            ..['tierEarnedAt'] = <String, Object?>{
-              'bronze': DateTime.utc(2026, 8, 7, 8),
-              'silver': silverAt,
-              'gold': goldAt,
-            }
-            ..['highestTierEarnedAt'] = goldAt
-            ..['historyAt'] = goldAt
-            ..['qualifyingEventId'] = 'session_c'
-            ..['updatedAt'] = goldAt;
-          final goldUpgrade = await ownerClient.setDocument(
-            _rewardPath(ownerId, _dailyPushUpRewardId),
-            gold,
-          );
-          expect(
-            goldUpgrade.statusCode,
-            inInclusiveRange(200, 299),
-            reason: goldUpgrade.body,
-          );
-        },
+      final response = await ownerClient.setDocument(
+        _rewardPath(ownerId, _dailyPushUpRewardId),
+        malformed,
       );
 
-      test('owner can create an immutable achievement reward', () async {
-        final ownerId = ownerClient.uid!;
-        final rewardId = 'achievement:first_reliable_analysis';
-        final data = _validAchievementRewardData(ownerId: ownerId);
+      expect(response.statusCode, 403, reason: response.body);
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          inconsistentProgress,
+        )).statusCode,
+        403,
+      );
+    });
 
-        final create = await ownerClient.setDocument(
+    test('a reward can only upgrade and keeps prior tier timestamps', () async {
+      final ownerId = ownerClient.uid!;
+      final bronze = _validChallengeMedalRewardData(ownerId: ownerId);
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          bronze,
+        )).statusCode,
+        inInclusiveRange(200, 299),
+      );
+
+      final silverAt = DateTime.utc(2026, 8, 7, 10);
+      final silver = Map<String, Object?>.from(bronze)
+        ..['highestTier'] = 'silver'
+        ..['progressValueAtHighestTier'] = 20
+        ..['tierEarnedAt'] = <String, Object?>{
+          'bronze': DateTime.utc(2026, 8, 7, 8),
+          'silver': silverAt,
+        }
+        ..['highestTierEarnedAt'] = silverAt
+        ..['historyAt'] = silverAt
+        ..['qualifyingEventId'] = 'session_b'
+        ..['updatedAt'] = silverAt;
+      final upgraded = await ownerClient.setDocument(
+        _rewardPath(ownerId, _dailyPushUpRewardId),
+        silver,
+      );
+      expect(
+        upgraded.statusCode,
+        inInclusiveRange(200, 299),
+        reason: upgraded.body,
+      );
+
+      final sameTier = Map<String, Object?>.from(silver)
+        ..['updatedAt'] = silverAt.add(const Duration(minutes: 1));
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          sameTier,
+        )).statusCode,
+        403,
+      );
+
+      final changedBronzeTimestamp = Map<String, Object?>.from(silver)
+        ..['highestTier'] = 'gold'
+        ..['progressValueAtHighestTier'] = 30
+        ..['tierEarnedAt'] = <String, Object?>{
+          'bronze': DateTime.utc(2026, 8, 7, 9),
+          'silver': silverAt,
+          'gold': silverAt.add(const Duration(hours: 1)),
+        }
+        ..['highestTierEarnedAt'] = silverAt.add(const Duration(hours: 1))
+        ..['historyAt'] = silverAt.add(const Duration(hours: 1))
+        ..['updatedAt'] = silverAt.add(const Duration(hours: 1));
+      expect(
+        (await ownerClient.setDocument(
+          _rewardPath(ownerId, _dailyPushUpRewardId),
+          changedBronzeTimestamp,
+        )).statusCode,
+        403,
+      );
+
+      final goldAt = silverAt.add(const Duration(hours: 1));
+      final gold = Map<String, Object?>.from(silver)
+        ..['highestTier'] = 'gold'
+        ..['progressValueAtHighestTier'] = 30
+        ..['tierEarnedAt'] = <String, Object?>{
+          'bronze': DateTime.utc(2026, 8, 7, 8),
+          'silver': silverAt,
+          'gold': goldAt,
+        }
+        ..['highestTierEarnedAt'] = goldAt
+        ..['historyAt'] = goldAt
+        ..['qualifyingEventId'] = 'session_c'
+        ..['updatedAt'] = goldAt;
+      final goldUpgrade = await ownerClient.setDocument(
+        _rewardPath(ownerId, _dailyPushUpRewardId),
+        gold,
+      );
+      expect(
+        goldUpgrade.statusCode,
+        inInclusiveRange(200, 299),
+        reason: goldUpgrade.body,
+      );
+    });
+
+    test('owner can create an immutable achievement reward', () async {
+      final ownerId = ownerClient.uid!;
+      final rewardId = 'achievement:first_reliable_analysis';
+      final data = _validAchievementRewardData(ownerId: ownerId);
+
+      final create = await ownerClient.setDocument(
+        _rewardPath(ownerId, rewardId),
+        data,
+      );
+      expect(
+        create.statusCode,
+        inInclusiveRange(200, 299),
+        reason: create.body,
+      );
+
+      final changed = Map<String, Object?>.from(data)
+        ..['updatedAt'] = DateTime.utc(2026, 8, 7, 9);
+      expect(
+        (await ownerClient.setDocument(
           _rewardPath(ownerId, rewardId),
-          data,
-        );
-        expect(
-          create.statusCode,
-          inInclusiveRange(200, 299),
-          reason: create.body,
-        );
+          changed,
+        )).statusCode,
+        403,
+      );
+    });
 
-        final changed = Map<String, Object?>.from(data)
-          ..['updatedAt'] = DateTime.utc(2026, 8, 7, 9);
+    test(
+      'achievement backfill is restricted to the approved catalog subset',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final allowed = _validAchievementRewardData(ownerId: ownerId)
+          ..['isBackfilled'] = true;
         expect(
           (await ownerClient.setDocument(
-            _rewardPath(ownerId, rewardId),
-            changed,
+            _rewardPath(ownerId, 'achievement:first_reliable_analysis'),
+            allowed,
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+
+        final denied = _validAchievementRewardData(
+          ownerId: ownerId,
+          achievementId: 'guide_completed',
+          qualifyingEventId: 'guide-complete',
+        )..['isBackfilled'] = true;
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, 'achievement:guide_completed'),
+            denied,
           )).statusCode,
           403,
         );
-      });
+      },
+    );
 
-      test(
-        'achievement backfill is restricted to the approved catalog subset',
-        () async {
-          final ownerId = ownerClient.uid!;
-          final allowed = _validAchievementRewardData(ownerId: ownerId)
-            ..['isBackfilled'] = true;
-          expect(
-            (await ownerClient.setDocument(
-              _rewardPath(ownerId, 'achievement:first_reliable_analysis'),
-              allowed,
-            )).statusCode,
-            inInclusiveRange(200, 299),
-          );
-
-          final denied = _validAchievementRewardData(
-            ownerId: ownerId,
-            achievementId: 'guide_completed',
-            qualifyingEventId: 'guide-complete',
-          )..['isBackfilled'] = true;
-          expect(
-            (await ownerClient.setDocument(
-              _rewardPath(ownerId, 'achievement:guide_completed'),
-              denied,
-            )).statusCode,
-            403,
-          );
-        },
+    test('earned rewards cannot be deleted by the client', () async {
+      final ownerId = ownerClient.uid!;
+      await ownerClient.setDocument(
+        _rewardPath(ownerId, _dailyPushUpRewardId),
+        _validChallengeMedalRewardData(ownerId: ownerId),
       );
 
-      test('earned rewards cannot be deleted by the client', () async {
+      final response = await ownerClient.deleteDocument(
+        _rewardPath(ownerId, _dailyPushUpRewardId),
+      );
+
+      expect(response.statusCode, 403, reason: response.body);
+    });
+
+    test(
+      'rejects forged lowered thresholds on medal creation and upgrade',
+      () async {
         final ownerId = ownerClient.uid!;
-        await ownerClient.setDocument(
+        final forgedGold = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'gold',
+          progressValueAtHighestTier: 3,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 1,
+            'silver': 2,
+            'gold': 3,
+          },
+        );
+        final forgedGoldResponse = await ownerClient.setDocument(
           _rewardPath(ownerId, _dailyPushUpRewardId),
-          _validChallengeMedalRewardData(ownerId: ownerId),
+          forgedGold,
+        );
+        expect(
+          forgedGoldResponse.statusCode,
+          403,
+          reason: forgedGoldResponse.body,
+        );
+        expect(forgedGoldResponse.body, contains('PERMISSION_DENIED'));
+
+        final slightlyLowered = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'gold',
+          progressValueAtHighestTier: 29,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 29,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            slightlyLowered,
+          )).statusCode,
+          403,
         );
 
-        final response = await ownerClient.deleteDocument(
-          _rewardPath(ownerId, _dailyPushUpRewardId),
+        final forgedHold = _challengeMedalRewardData(
+          ownerId: ownerId,
+          exerciseType: 'plank',
+          metric: 'trustedHoldSeconds',
+          period: 'weekly',
+          periodKey: '2026-08-03',
+          highestTier: 'gold',
+          progressValueAtHighestTier: 15.0,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 5,
+            'silver': 10,
+            'gold': 15,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, forgedHold['id'] as String),
+            forgedHold,
+          )).statusCode,
+          403,
         );
 
-        expect(response.statusCode, 403, reason: response.body);
-      });
-    },
-  );
+        final floatThresholds = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 10,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10.0,
+            'silver': 20.0,
+            'gold': 30.0,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            floatThresholds,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            _validChallengeMedalRewardData(ownerId: ownerId),
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+        final loweredUpgrade = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'silver',
+          progressValueAtHighestTier: 15,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 15,
+            'gold': 30,
+          },
+          qualifyingEventId: 'session_b',
+          updatedAt: DateTime.utc(2026, 8, 7, 10),
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            loweredUpgrade,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'rejects unknown challenge, period, reward prefix, and catalogVersion ids',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final unknownExercise = _challengeMedalRewardData(
+          ownerId: ownerId,
+          exerciseType: 'unknown_exercise',
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 10,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, unknownExercise['id'] as String),
+            unknownExercise,
+          )).statusCode,
+          403,
+        );
+
+        final unknownPeriod = _challengeMedalRewardData(
+          ownerId: ownerId,
+          period: 'yearly',
+          periodKey: '2026-08-07',
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 10,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, unknownPeriod['id'] as String),
+            unknownPeriod,
+          )).statusCode,
+          403,
+        );
+
+        const customPrefixId = 'custom:push_up_volume:daily:2026-08-07';
+        final wrongPrefix = _validChallengeMedalRewardData(ownerId: ownerId)
+          ..['id'] = customPrefixId;
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, customPrefixId),
+            wrongPrefix,
+          )).statusCode,
+          403,
+        );
+
+        final unknownCatalogVersion = _validChallengeMedalRewardData(
+          ownerId: ownerId,
+        )..['catalogVersion'] = 2;
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            unknownCatalogVersion,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'rejects below-threshold progress for bronze, silver, gold, and upgrades',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final belowBronze = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 9,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            belowBronze,
+          )).statusCode,
+          403,
+        );
+
+        final belowSilver = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'silver',
+          progressValueAtHighestTier: 19,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            belowSilver,
+          )).statusCode,
+          403,
+        );
+
+        final belowGold = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'gold',
+          progressValueAtHighestTier: 29,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            belowGold,
+          )).statusCode,
+          403,
+        );
+
+        final belowHoldBronze = _challengeMedalRewardData(
+          ownerId: ownerId,
+          exerciseType: 'plank',
+          metric: 'trustedHoldSeconds',
+          period: 'weekly',
+          periodKey: '2026-08-03',
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 179.9,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 180,
+            'silver': 360,
+            'gold': 540,
+          },
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, belowHoldBronze['id'] as String),
+            belowHoldBronze,
+          )).statusCode,
+          403,
+        );
+
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            _validChallengeMedalRewardData(ownerId: ownerId),
+          )).statusCode,
+          inInclusiveRange(200, 299),
+        );
+        final belowSilverUpgrade = _challengeMedalRewardData(
+          ownerId: ownerId,
+          highestTier: 'silver',
+          progressValueAtHighestTier: 19,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 10,
+            'silver': 20,
+            'gold': 30,
+          },
+          qualifyingEventId: 'session_b',
+          updatedAt: DateTime.utc(2026, 8, 7, 10),
+        );
+        expect(
+          (await ownerClient.setDocument(
+            _rewardPath(ownerId, _dailyPushUpRewardId),
+            belowSilverUpgrade,
+          )).statusCode,
+          403,
+        );
+      },
+    );
+
+    test(
+      'allows canonical hold and worst-case exercise upgrades within rules budget',
+      () async {
+        final ownerId = ownerClient.uid!;
+        final holdBronze = _challengeMedalRewardData(
+          ownerId: ownerId,
+          exerciseType: 'plank',
+          metric: 'trustedHoldSeconds',
+          period: 'weekly',
+          periodKey: '2026-08-03',
+          highestTier: 'bronze',
+          progressValueAtHighestTier: 180.5,
+          thresholdsAtAward: <String, Object?>{
+            'bronze': 180,
+            'silver': 360,
+            'gold': 540,
+          },
+        );
+        final holdResponse = await ownerClient.setDocument(
+          _rewardPath(ownerId, holdBronze['id'] as String),
+          holdBronze,
+        );
+        expect(
+          holdResponse.statusCode,
+          inInclusiveRange(200, 299),
+          reason: holdResponse.body,
+        );
+
+        final yRaiseThresholds = <String, Object?>{
+          'bronze': 200,
+          'silver': 400,
+          'gold': 600,
+        };
+        for (final step in <({String tier, num progress, String eventId})>[
+          (tier: 'bronze', progress: 200, eventId: 'session_y_1'),
+          (tier: 'silver', progress: 400, eventId: 'session_y_2'),
+          (tier: 'gold', progress: 600, eventId: 'session_y_3'),
+        ]) {
+          final doc = _challengeMedalRewardData(
+            ownerId: ownerId,
+            exerciseType: 'y_raise',
+            period: 'monthly',
+            periodKey: '2026-08',
+            highestTier: step.tier,
+            progressValueAtHighestTier: step.progress,
+            thresholdsAtAward: yRaiseThresholds,
+            qualifyingEventId: step.eventId,
+          );
+          final response = await ownerClient.setDocument(
+            _rewardPath(ownerId, doc['id'] as String),
+            doc,
+          );
+          expect(
+            response.statusCode,
+            inInclusiveRange(200, 299),
+            reason: 'y_raise ${step.tier}: ${response.body}',
+          );
+        }
+
+        final sidePlankThresholds = <String, Object?>{
+          'bronze': 400,
+          'silver': 800,
+          'gold': 1200,
+        };
+        for (final step in <({String tier, num progress, String eventId})>[
+          (tier: 'bronze', progress: 400.0, eventId: 'session_sp_1'),
+          (tier: 'silver', progress: 800.5, eventId: 'session_sp_2'),
+          (tier: 'gold', progress: 1200.5, eventId: 'session_sp_3'),
+        ]) {
+          final doc = _challengeMedalRewardData(
+            ownerId: ownerId,
+            exerciseType: 'side_plank',
+            metric: 'trustedHoldSeconds',
+            period: 'monthly',
+            periodKey: '2026-08',
+            highestTier: step.tier,
+            progressValueAtHighestTier: step.progress,
+            thresholdsAtAward: sidePlankThresholds,
+            qualifyingEventId: step.eventId,
+          );
+          final response = await ownerClient.setDocument(
+            _rewardPath(ownerId, doc['id'] as String),
+            doc,
+          );
+          expect(
+            response.statusCode,
+            inInclusiveRange(200, 299),
+            reason: 'side_plank ${step.tier}: ${response.body}',
+          );
+        }
+      },
+    );
+  });
 
   group(
     'Firestore reward full-flow release contract',
@@ -1492,6 +1868,115 @@ void main() {
       );
     },
   );
+
+  group('Reward catalog <-> firestore.rules threshold parity', () {
+    test(
+      'generated rewardThresholdsFor block matches tool/gen_reward_rules_table.dart output',
+      () {
+        final rulesContent = File('firestore.rules').readAsStringSync();
+        final extracted = extractRewardThresholdsRulesBlock(rulesContent);
+
+        expect(
+          extracted,
+          isNotNull,
+          reason:
+              'Expected generated reward threshold markers in firestore.rules.',
+        );
+        expect(extracted, generateRewardThresholdsRulesBlock());
+      },
+    );
+
+    test(
+      'every ChallengeCatalog exercise and period matches firestore.rules thresholds with null fallback for unknown ids',
+      () {
+        final rulesContent = File(
+          'firestore.rules',
+        ).readAsStringSync().replaceAll('\r\n', '\n');
+
+        final versionMatch = RegExp(
+          r'function rewardCatalogVersion\(\)\s*\{\s*return (\d+);\s*\}',
+        ).firstMatch(rulesContent);
+        expect(versionMatch, isNotNull);
+        expect(int.parse(versionMatch!.group(1)!), ChallengeCatalog.version);
+
+        final challengeProfileFnMatch = RegExp(
+          r"function rewardChallengeProfile\(challengeId\)\s*\{\s*return \{([\s\S]*?)\}\.get\(challengeId, ''\);\s*\}",
+        ).firstMatch(rulesContent);
+        expect(
+          challengeProfileFnMatch,
+          isNotNull,
+          reason:
+              'Expected rewardChallengeProfile with empty unmapped profile sentinel.',
+        );
+
+        final challengeProfiles = <String, String>{};
+        for (final entry in RegExp(
+          r"'([a-z0-9_]+)':\s*'([A-Z0-9_]+)',",
+        ).allMatches(challengeProfileFnMatch!.group(1)!)) {
+          challengeProfiles[entry.group(1)!] = entry.group(2)!;
+        }
+        expect(challengeProfiles, hasLength(ExerciseType.values.length));
+
+        final profileThresholdsFnMatch = RegExp(
+          r'function rewardProfileThresholds\(profilePeriodKey\)\s*\{\s*return \{([\s\S]*?)\}\.get\(profilePeriodKey, null\);\s*\}',
+        ).firstMatch(rulesContent);
+        expect(
+          profileThresholdsFnMatch,
+          isNotNull,
+          reason:
+              'Expected rewardProfileThresholds with explicit null fallback.',
+        );
+
+        final profileThresholds =
+            <String, ({int bronze, int silver, int gold})>{};
+        for (final entry in RegExp(
+          r"'([A-Z0-9_]+:(?:daily|weekly|monthly))':\s*\{\s*'bronze':\s*(\d+),\s*'silver':\s*(\d+),\s*'gold':\s*(\d+)\s*\},",
+        ).allMatches(profileThresholdsFnMatch!.group(1)!)) {
+          profileThresholds[entry.group(1)!] = (
+            bronze: int.parse(entry.group(2)!),
+            silver: int.parse(entry.group(3)!),
+            gold: int.parse(entry.group(4)!),
+          );
+        }
+
+        final lookupFnMatch = RegExp(
+          r'function rewardThresholdsFor\(id\)\s*\{([\s\S]*?)\n    \}',
+        ).firstMatch(rulesContent);
+        expect(lookupFnMatch, isNotNull);
+        final lookupBody = lookupFnMatch!.group(1)!;
+        expect(lookupBody, contains(': null;'));
+
+        const catalog = ChallengeCatalog();
+        var checkedPairs = 0;
+        for (final definition in catalog.definitions) {
+          final profile = challengeProfiles[definition.id];
+          expect(
+            profile,
+            definition.profile.storageValue,
+            reason: 'Missing or mismatched profile for ${definition.id}.',
+          );
+          for (final period in ChallengePeriod.values) {
+            final expected = definition.thresholdsFor(period);
+            final actual = profileThresholds['$profile:${period.storageValue}'];
+            expect(
+              actual,
+              isNotNull,
+              reason:
+                  'Missing threshold entry for $profile:${period.storageValue}.',
+            );
+            expect(actual!.bronze, expected.bronze);
+            expect(actual.silver, expected.silver);
+            expect(actual.gold, expected.gold);
+            checkedPairs++;
+          }
+        }
+        expect(
+          checkedPairs,
+          ExerciseType.values.length * ChallengePeriod.values.length,
+        );
+      },
+    );
+  });
 }
 
 Future<void> _createSession(_RulesClient client) async {
@@ -1609,34 +2094,70 @@ String _rewardPath(String ownerId, String rewardId) {
 }
 
 Map<String, Object?> _validChallengeMedalRewardData({required String ownerId}) {
-  final earnedAt = DateTime.utc(2026, 8, 7, 8);
-  return <String, Object?>{
-    'schemaVersion': 1,
-    'id': _dailyPushUpRewardId,
-    'ownerId': ownerId,
-    'kind': 'challengeMedal',
-    'challengeId': 'push_up_volume',
-    'catalogVersion': 1,
-    'exerciseType': 'push_up',
-    'metric': 'validRepetitions',
-    'period': 'daily',
-    'periodKey': '2026-08-07',
-    'timezoneOffsetMinutes': 0,
-    'highestTier': 'bronze',
-    'progressValueAtHighestTier': 10,
-    'thresholdsAtAward': <String, Object?>{
+  return _challengeMedalRewardData(
+    ownerId: ownerId,
+    highestTier: 'bronze',
+    progressValueAtHighestTier: 10,
+    thresholdsAtAward: <String, Object?>{
       'bronze': 10,
       'silver': 20,
       'gold': 30,
     },
-    'tierEarnedAt': <String, Object?>{'bronze': earnedAt},
-    'firstEarnedAt': earnedAt,
-    'highestTierEarnedAt': earnedAt,
-    'historyAt': earnedAt,
-    'qualifyingEventId': 'session_a',
+  );
+}
+
+Map<String, Object?> _challengeMedalRewardData({
+  required String ownerId,
+  String exerciseType = 'push_up',
+  String metric = 'validRepetitions',
+  String period = 'daily',
+  String periodKey = '2026-08-07',
+  required String highestTier,
+  required num progressValueAtHighestTier,
+  required Map<String, Object?> thresholdsAtAward,
+  int catalogVersion = 1,
+  String qualifyingEventId = 'session_a',
+  DateTime? updatedAt,
+}) {
+  final bronzeAt = DateTime.utc(2026, 8, 7, 8);
+  final silverAt = DateTime.utc(2026, 8, 7, 9);
+  final goldAt = DateTime.utc(2026, 8, 7, 10);
+  final tierEarnedAt = <String, Object?>{'bronze': bronzeAt};
+  var highestTierEarnedAt = bronzeAt;
+  if (highestTier == 'silver' || highestTier == 'gold') {
+    tierEarnedAt['silver'] = silverAt;
+    highestTierEarnedAt = silverAt;
+  }
+  if (highestTier == 'gold') {
+    tierEarnedAt['gold'] = goldAt;
+    highestTierEarnedAt = goldAt;
+  }
+  final effectiveUpdatedAt = updatedAt ?? highestTierEarnedAt;
+  final challengeId = '${exerciseType}_volume';
+  final rewardId = 'medal:$challengeId:$period:$periodKey';
+  return <String, Object?>{
+    'schemaVersion': 1,
+    'id': rewardId,
+    'ownerId': ownerId,
+    'kind': 'challengeMedal',
+    'challengeId': challengeId,
+    'catalogVersion': catalogVersion,
+    'exerciseType': exerciseType,
+    'metric': metric,
+    'period': period,
+    'periodKey': periodKey,
+    'timezoneOffsetMinutes': 0,
+    'highestTier': highestTier,
+    'progressValueAtHighestTier': progressValueAtHighestTier,
+    'thresholdsAtAward': thresholdsAtAward,
+    'tierEarnedAt': tierEarnedAt,
+    'firstEarnedAt': bronzeAt,
+    'highestTierEarnedAt': highestTierEarnedAt,
+    'historyAt': highestTierEarnedAt,
+    'qualifyingEventId': qualifyingEventId,
     'isBackfilled': false,
-    'createdAt': earnedAt,
-    'updatedAt': earnedAt,
+    'createdAt': bronzeAt,
+    'updatedAt': effectiveUpdatedAt,
   };
 }
 
