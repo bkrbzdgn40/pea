@@ -279,10 +279,10 @@ void main() {
           ),
         );
 
-        expect(find.text('Kamera formatÄ± desteklenmiyor'), findsOneWidget);
+        expect(find.text('Kamera formatı desteklenmiyor'), findsOneWidget);
         expect(
           find.textContaining(
-            'Bu cihazÄ±n kamera gÃ¶rÃ¼ntÃ¼ formatÄ± canlÄ± analiz iÃ§in desteklenmiyor',
+            'Bu cihazın kamera görüntü formatı canlı analiz için desteklenmiyor',
           ),
           findsOneWidget,
         );
@@ -572,7 +572,7 @@ void main() {
           ),
         );
         expect(find.text('Analiz durduruldu'), findsOneWidget);
-        expect(find.text('Kamera formatÄ± desteklenmiyor'), findsNothing);
+        expect(find.text('Kamera formatı desteklenmiyor'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 1));

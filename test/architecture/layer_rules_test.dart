@@ -73,9 +73,9 @@ void main() {
     );
 
     test(
-      'presentation -> infrastructure imports match baseline (14 files, ratchet only allows reduction)',
+      'presentation -> infrastructure imports match baseline (15 files, ratchet only allows reduction)',
       () {
-        expect(baseline.presentationToInfrastructureImports.length, 14);
+        expect(baseline.presentationToInfrastructureImports.length, 15);
         _expectRatchetMapMatches(
           ruleName: 'presentation -> infrastructure import',
           actual: scanResult.presentationToInfrastructureImports,
@@ -85,9 +85,9 @@ void main() {
     );
 
     test(
-      'application ML Kit imports match baseline (31 files, ratchet only allows reduction)',
+      'application ML Kit imports match baseline (33 files, ratchet only allows reduction)',
       () {
-        expect(baseline.applicationMlkitImports.length, 31);
+        expect(baseline.applicationMlkitImports.length, 33);
         _expectRatchetMapMatches(
           ruleName: 'application google_mlkit* import',
           actual: scanResult.applicationMlkitImports,

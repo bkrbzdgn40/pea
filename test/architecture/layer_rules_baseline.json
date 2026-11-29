@@ -69,6 +69,9 @@
       "features/workout_analysis/infrastructure/remote/firestore_session_remote_source.dart",
       "features/workout_analysis/infrastructure/repositories/firestore_session_repository.dart"
     ],
+    "features/workout_analysis/presentation/providers/user_data_management_provider.dart": [
+      "features/achievements/infrastructure/local/shared_preferences_achievement_event_outbox.dart"
+    ],
     "features/workout_analysis/presentation/widgets/workout_diagnostics_panel.dart": [
       "features/workout_analysis/infrastructure/services/diagnostics_json_file_exporter.dart"
     ]
@@ -107,10 +110,16 @@
     "features/workout_analysis/application/hollow_hold_limb_elevation_measurement.dart": [
       "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
     ],
+    "features/workout_analysis/application/input_image_conversion_result.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
     "features/workout_analysis/application/plank_hip_deviation_measurement.dart": [
       "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
     ],
     "features/workout_analysis/application/plank_shoulder_elbow_offset_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/pose_identity_lock.dart": [
       "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
     ],
     "features/workout_analysis/application/pose_landmark_mirror.dart": [

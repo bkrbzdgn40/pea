@@ -159,7 +159,7 @@ void main() {
   );
 
   test(
-    'cameraProvider throws cameraUnavailable when device exposes no cameras',
+    'cameraProvider throws NoAvailableWorkoutCameraException when device exposes no cameras',
     () async {
       final originalCameraPlatform = CameraPlatform.instance;
       CameraPlatform.instance = _TestCameraPlatform(
@@ -173,13 +173,7 @@ void main() {
 
       await expectLater(
         container.read(cameraProvider.future),
-        throwsA(
-          isA<CameraException>().having(
-            (error) => error.code,
-            'code',
-            'cameraUnavailable',
-          ),
-        ),
+        throwsA(isA<NoAvailableWorkoutCameraException>()),
       );
     },
   );
