@@ -1,0 +1,92 @@
+{
+  "sessionReport": {
+    "isHoldSession": true,
+    "hasRepDetails": false,
+    "hasScoreData": false,
+    "totalReps": 0,
+    "validReps": 0,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "unknownReps": 0,
+    "averageScore": null,
+    "bestScore": null,
+    "worstScore": null,
+    "formWarningCount": 0,
+    "formViolationCount": 0,
+    "coverageDropCount": 0,
+    "sideSwitchCount": 0,
+    "totalHoldSeconds": 3.0,
+    "bestHoldSeconds": 3.0,
+    "formBreakCount": 0,
+    "topIssues": [],
+    "bestReps": [],
+    "weakestReps": [],
+    "summaryMessage": "Toplam 3 sn hold kaydedildi. En iyi tek deneme 3 sn.",
+    "recommendations": [
+      "Kısa ama temiz tekrarlarla en iyi hold süresini kademeli artır."
+    ]
+  },
+  "firestoreSessionDocument": {
+    "id": "session_1767268803100000",
+    "ownerId": "replay-owner",
+    "exerciseType": "plank",
+    "analysisKind": "hold",
+    "startedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:00.000Z"
+    },
+    "endedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:03.100Z"
+    },
+    "durationSeconds": 3,
+    "totalReps": 0,
+    "validReps": 0,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "averageScore": null,
+    "bestScore": null,
+    "worstScore": null,
+    "formWarningCount": 0,
+    "holdDurationSeconds": 3.0,
+    "bestHoldSeconds": 3.0,
+    "holdFormBreakCount": 0,
+    "preparationOutcome": "passed",
+    "measurementQuality": "limited",
+    "averageMeasurementConfidence": 0.979381,
+    "measurementSampleCount": 16,
+    "timezoneOffsetMinutes": 0,
+    "createdAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:03.100Z"
+    },
+    "updatedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:03.100Z"
+    }
+  },
+  "roundTrippedSession": {
+    "id": "session_1767268803100000",
+    "ownerId": "replay-owner",
+    "exerciseType": "plank",
+    "analysisKind": "hold",
+    "startedAt": "2026-01-01T12:00:00.000Z",
+    "endedAt": "2026-01-01T12:00:03.100Z",
+    "durationSec": 3,
+    "totalReps": 0,
+    "averageScore": null,
+    "bestScore": null,
+    "worstScore": null,
+    "validReps": 0,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "formWarningCount": 0,
+    "totalHoldSeconds": 3.0,
+    "bestHoldSeconds": 3.0,
+    "formBreakCount": 0,
+    "preparationOutcome": "passed",
+    "measurementQuality": "limited",
+    "averageMeasurementConfidence": 0.979381,
+    "measurementSampleCount": 16,
+    "timezoneOffsetMinutes": 0,
+    "reps": null,
+    "createdAt": "2026-01-01T12:00:03.100Z",
+    "updatedAt": "2026-01-01T12:00:03.100Z"
+  }
+}

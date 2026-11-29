@@ -23,8 +23,8 @@ class WorkoutSessionFirestoreMapper {
       'validReps': _resolveValidRepCount(session),
       'lowConfidenceReps': _resolveLowConfidenceRepCount(session),
       'invalidReps': _resolveInvalidRepCount(session),
-      'averageScore': session.averageScore,
-      'bestScore': session.bestScore,
+      'averageScore': session.isHoldSession ? null : session.averageScore,
+      'bestScore': session.isHoldSession ? null : session.bestScore,
       'worstScore': _resolveWorstScore(session),
       'formWarningCount': session.formWarningCount,
       'holdDurationSeconds': session.totalHoldSeconds,
@@ -120,7 +120,11 @@ class WorkoutSessionFirestoreMapper {
     return reps.where((rep) => rep.isValidatedAsInvalid).length;
   }
 
-  double _resolveWorstScore(WorkoutSession session) {
+  double? _resolveWorstScore(WorkoutSession session) {
+    if (session.isHoldSession) {
+      return null;
+    }
+
     final scoredReps = session.reps
         ?.where((rep) => !rep.isValidatedAsInvalid)
         .map((rep) => rep.score)

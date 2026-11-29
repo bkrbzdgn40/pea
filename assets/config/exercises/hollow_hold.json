@@ -3,9 +3,6 @@
   "primaryJoint": "leftHip",
   "joint1": "leftShoulder",
   "joint2": "leftAnkle",
-  "thresholdNeutral": 170.0,
-  "thresholdActive": 165.0,
-  "thresholdPeak": 0.0,
   "hollowHoldPosture": {
     "activePostureMaxAngle": 170.0,
     "compressionEntryMaxAngle": 165.0,

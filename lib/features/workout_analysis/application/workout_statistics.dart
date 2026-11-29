@@ -47,17 +47,21 @@ class WorkoutStatistics {
   final int currentWeekAnalysisCount;
   final int currentWeekRepCount;
   final List<WorkoutScoreSample> chronologicalScoreSamples;
-  final double averageScore;
-  final double bestScore;
+  final double? averageScore;
+  final double? bestScore;
   final Map<String, int> exerciseSessionCounts;
 
-  double get bestAverageScore {
-    return chronologicalScoreSamples
-        .where((sample) => sample.contributesToScoreAggregates)
-        .fold<double>(
-          0,
-          (best, sample) => sample.score > best ? sample.score : best,
-        );
+  double? get bestAverageScore {
+    double? best;
+    for (final sample in chronologicalScoreSamples) {
+      if (!sample.contributesToScoreAggregates) {
+        continue;
+      }
+      if (best == null || sample.score > best) {
+        best = sample.score;
+      }
+    }
+    return best;
   }
 
   List<WorkoutScoreSample> latestScoreSamples({int limit = 7}) {

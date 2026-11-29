@@ -12,6 +12,8 @@ import 'package:pose_estimation_app/features/workout_analysis/application/pose_a
 import 'package:pose_estimation_app/features/workout_analysis/application/pose_quality_policy.dart'
     show PoseQualityAssessment;
 import 'package:pose_estimation_app/features/workout_analysis/application/range_rep_coordinator.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_analysis_runtime.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_frame_processor.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:pose_estimation_app/features/workout_analysis/application/workout_state.dart';
 import 'package:pose_estimation_app/features/workout_analysis/domain/hold_diagnostics.dart';
@@ -333,9 +335,12 @@ void main() {
       () async {
         final converterDropClock = _FakeClock()
           ..advance(const Duration(days: -2500));
+        final stopwatch = _FakeStopwatch();
         final spyPipeline = _SpyWorkoutFramePosePipeline(
           result: const FramePosePipelineResult.converterDrop(),
-          processingDelay: const Duration(milliseconds: 2),
+          onProcessInputImage: () {
+            stopwatch.advance(const Duration(milliseconds: 2));
+          },
         );
         final harness = _createHarness(
           exerciseType: ExerciseType.squat,
@@ -349,6 +354,22 @@ void main() {
               spyPipeline.lastPoseAcceptanceStabilizer =
                   poseAcceptanceStabilizer;
               return spyPipeline;
+            }),
+            workoutFrameProcessorFactoryProvider.overrideWithValue(({
+              required WorkoutAnalysisRuntime runtime,
+              required DateTime Function() clock,
+              required WorkoutFrameProcessorCallbacks callbacks,
+              required Duration poseDetectionTimeout,
+              WorkoutPoseDetectorFactory? createDetector,
+            }) {
+              return WorkoutFrameProcessor(
+                runtime: runtime,
+                clock: clock,
+                callbacks: callbacks,
+                poseDetectionTimeout: poseDetectionTimeout,
+                createDetector: createDetector,
+                processingStopwatchFactory: () => stopwatch,
+              );
             }),
           ],
         );
@@ -694,7 +715,7 @@ void main() {
         );
         expect(metrics.phaseQualityPenalty, isNull);
         expect(metrics.phaseAdjustedScore, isNull);
-        expect(state.lastRepScore, closeTo(metrics.lastRepRomScore, 0.001));
+        expect(state.lastRepScore, closeTo(metrics.lastRepRomScore!, 0.001));
         expect(diagnostics.analysisKind, 'rangeRep');
         expect(diagnostics.acceptedPoseFrameCount, greaterThan(0));
         expect(
@@ -2165,7 +2186,7 @@ void main() {
       expect(state.selectedHoldSide, HoldSide.left);
       expect(state.isHolding, isTrue);
       expect(state.repCount, 0);
-      expect(state.lastRepScore, 0);
+      expect(state.lastRepScore, isNull);
       expect(state.lastRepROM, 0);
       expect(state.holdFeedbackCode, HoldFeedbackCode.holdPosition);
       expect(state.holdEnginePhase, HoldPhase.holding);
@@ -2905,6 +2926,134 @@ void main() {
       expect(state.bestHoldSeconds, closeTo(5.0, 0.001));
     },
   );
+
+  test(
+    'hold identity lock loss stops timer accumulation and shows identityLockLost until steady reacquisition',
+    () async {
+      final detector = _QueuedPoseDetector();
+      final clock = _FakeClock();
+      final harness = _createHarness(
+        exerciseType: ExerciseType.plank,
+        config: _plankConfig(),
+        detector: detector,
+        clock: clock,
+      );
+      addTearDown(harness.dispose);
+      final container = harness.container;
+      final controller = harness.controller;
+
+      await _establishVisibleHold(controller, detector, clock);
+      expect(container.read(workoutControllerProvider).isHolding, isTrue);
+      expect(
+        container.read(workoutControllerProvider).currentHoldSeconds,
+        closeTo(5.0, 0.001),
+      );
+
+      // Camera jumps to a second person far away -> immediate identity lock loss.
+      final secondPerson = _shiftPose(_plankPose(), offsetX: 5.0);
+      clock.advance(const Duration(milliseconds: 200));
+      await _analyzeFrame(controller, detector, <Pose>[secondPerson]);
+
+      var state = container.read(workoutControllerProvider);
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.identityLockLost,
+      );
+      expect(state.isHolding, isFalse);
+      expect(state.isHoldVisibilitySuspended, isFalse);
+      expect(state.currentHoldSeconds, 0.0);
+      expect(state.bestHoldSeconds, closeTo(5.0, 0.001));
+      expect(state.landmarks, isNull);
+
+      // Additional frames on steady second person keep 0 accumulation until lock reacquired.
+      for (var i = 0; i < 6; i++) {
+        clock.advance(const Duration(milliseconds: 100));
+        await _analyzeFrame(controller, detector, <Pose>[secondPerson]);
+        state = container.read(workoutControllerProvider);
+        expect(state.isHolding, isFalse);
+        expect(state.currentHoldSeconds, 0.0);
+      }
+      expect(state.bestHoldSeconds, closeTo(5.0, 0.001));
+
+      // Frame 8 reacquires new lock (pendingAcceptance -> reacquiring), frame 9 starts fresh hold at 0s.
+      clock.advance(const Duration(milliseconds: 100));
+      await _analyzeFrame(controller, detector, <Pose>[secondPerson]);
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.reacquiring,
+      );
+
+      clock.advance(const Duration(milliseconds: 100));
+      await _analyzeFrame(controller, detector, <Pose>[secondPerson]);
+      state = container.read(workoutControllerProvider);
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.tracking,
+      );
+      expect(state.isHolding, isTrue);
+      expect(state.currentHoldSeconds, 0.0);
+      expect(state.bestHoldSeconds, closeTo(5.0, 0.001));
+    },
+  );
+
+  test(
+    'squat mid-rep identity swap stops counting, emits identityLockLost, and forces fresh neutral on reacquisition',
+    () async {
+      final detector = _QueuedPoseDetector();
+      final clock = _FakeClock();
+      final harness = _createHarness(
+        exerciseType: ExerciseType.squat,
+        config: _squatConfig(),
+        detector: detector,
+        clock: clock,
+      );
+      addTearDown(harness.dispose);
+      final container = harness.container;
+      final controller = harness.controller;
+
+      // Locked foreground person A establishes neutral and descends to peak.
+      await _pumpAcceptedPose(
+        controller,
+        detector,
+        clock,
+        _squatPose(angle: 170),
+        count: 4,
+        spacing: const Duration(milliseconds: 120),
+      );
+      for (final angle in const <double>[155, 130, 100, 82]) {
+        clock.advance(const Duration(milliseconds: 120));
+        await _analyzeFrame(controller, detector, <Pose>[
+          _squatPose(angle: angle),
+        ]);
+      }
+
+      // Midway back up, detector jumps to distant person B: first frame emits identityLockLost.
+      final swappedPerson = _shiftPose(_squatPose(angle: 172), offsetX: 5.0);
+      clock.advance(const Duration(milliseconds: 120));
+      await _analyzeFrame(controller, detector, <Pose>[swappedPerson]);
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.identityLockLost,
+      );
+
+      // Remaining steady frames finish 8-frame reacquisition on person B.
+      for (var i = 0; i < 7; i++) {
+        clock.advance(const Duration(milliseconds: 120));
+        await _analyzeFrame(controller, detector, <Pose>[swappedPerson]);
+      }
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.reacquiring,
+      );
+
+      // Even after steady reacquisition completes, hard_resync blocks completing A's rep -> 0 reps!
+      for (var i = 0; i < 3; i++) {
+        clock.advance(const Duration(milliseconds: 120));
+        await _analyzeFrame(controller, detector, <Pose>[swappedPerson]);
+      }
+      expect(container.read(workoutControllerProvider).repCount, 0);
+    },
+  );
 }
 
 Future<void> _armAndReachPeak(
@@ -2993,14 +3142,33 @@ class _QueuedPoseDetector extends TestQueuedPoseDetector {}
 
 class _FakeClock extends TestFakeClock {}
 
+class _FakeStopwatch extends Fake implements Stopwatch {
+  Duration _elapsed = Duration.zero;
+  bool _isRunning = false;
+
+  void advance(Duration duration) {
+    if (_isRunning) {
+      _elapsed += duration;
+    }
+  }
+
+  @override
+  Duration get elapsed => _elapsed;
+
+  @override
+  void start() {
+    _isRunning = true;
+  }
+}
+
 class _SpyWorkoutFramePosePipeline extends WorkoutFramePosePipeline {
   _SpyWorkoutFramePosePipeline({
     required this.result,
-    this.processingDelay = Duration.zero,
+    this.onProcessInputImage,
   });
 
   final FramePosePipelineResult result;
-  final Duration processingDelay;
+  final void Function()? onProcessInputImage;
 
   int processInputImageCallCount = 0;
   InputImage? lastInputImage;
@@ -3016,9 +3184,7 @@ class _SpyWorkoutFramePosePipeline extends WorkoutFramePosePipeline {
     required PoseQualityAssessor assessPose,
   }) async {
     processInputImageCallCount += 1;
-    if (processingDelay > Duration.zero) {
-      await Future<void>.delayed(processingDelay);
-    }
+    onProcessInputImage?.call();
     lastInputImage = inputImage;
     lastAssessPose = assessPose;
     if (result.selectedPose != null) {
@@ -3807,6 +3973,21 @@ PoseLandmark _landmark(
   double likelihood = 0.95,
 }) {
   return buildLandmark(type, x, y, likelihood: likelihood);
+}
+
+Pose _shiftPose(Pose pose, {required double offsetX, double offsetY = 0.0}) {
+  return Pose(
+    landmarks: <PoseLandmarkType, PoseLandmark>{
+      for (final entry in pose.landmarks.entries)
+        entry.key: PoseLandmark(
+          type: entry.value.type,
+          x: entry.value.x + offsetX,
+          y: entry.value.y + offsetY,
+          z: entry.value.z,
+          likelihood: entry.value.likelihood,
+        ),
+    },
+  );
 }
 
 class _Point {

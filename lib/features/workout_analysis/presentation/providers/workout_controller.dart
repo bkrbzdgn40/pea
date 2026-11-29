@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
+import '../../../../core/telemetry/non_fatal_reporter.dart';
+import '../../../../core/telemetry/non_fatal_reporter_provider.dart';
 import '../../../../core/utils/monotonic_datetime_clock.dart';
 
 import '../../application/common_frame_pose_pipeline.dart';
@@ -14,6 +16,7 @@ import '../../application/exercise_metric_registry.dart';
 import '../../application/exercise_metrics.dart';
 import '../../application/feedback_delivery_controller.dart';
 import '../../application/hold_coordinator.dart';
+import '../../application/input_image_conversion_result.dart';
 import '../../application/pose_acceptance_stabilizer.dart';
 import '../../application/range_rep_coordinator.dart';
 import '../../application/range_rep_primary_metric_normalizer.dart';
@@ -168,12 +171,14 @@ final workoutFrameProcessorFactoryProvider =
         required DateTime Function() clock,
         required WorkoutFrameProcessorCallbacks callbacks,
         required Duration poseDetectionTimeout,
+        WorkoutPoseDetectorFactory? createDetector,
       }) {
         return WorkoutFrameProcessor(
           runtime: runtime,
           clock: clock,
           callbacks: callbacks,
           poseDetectionTimeout: poseDetectionTimeout,
+          createDetector: createDetector,
         );
       };
     });
@@ -195,8 +200,8 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
   final WorkoutStateProjector _stateProjector = const WorkoutStateProjector();
   final WorkoutFeedbackResolver _feedbackResolver = WorkoutFeedbackResolver();
   late WorkoutFrameProcessor _frameProcessor;
-  final WorkoutAnalysisFailurePolicy _analysisFailurePolicy =
-      WorkoutAnalysisFailurePolicy();
+  late WorkoutAnalysisFailurePolicy _analysisFailurePolicy;
+  late RateLimitedNonFatalReporter _nonFatalReporter;
   ExerciseMetrics _lastExerciseMetrics = const ExerciseMetrics.noPose();
   int? _liveMetricsRepCount;
   int? _liveMetricsAlternatingRepCount;
@@ -228,14 +233,26 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   @override
   WorkoutState build() {
-    // Rebuilding analysis dependencies starts a fresh analysis engine/filter
-    // state. Riverpod can rerun build() on this same Notifier instance.
-    ref.watch(poseDetectorProvider);
+    // Watched exercise and configuration dependencies rebuild this notifier
+    // with a fresh WorkoutAnalysisRuntime when the active exercise changes.
+    // poseDetectorProvider is intentionally retained via ref.listen rather than
+    // ref.watch so replacing a timed-out or retried PoseDetector does not
+    // rebuild WorkoutController or wipe in-session progress; retryAnalysis()
+    // explicitly resets stabilizer, temporal, filter, and failure-policy state.
+    ref.listen<PoseDetector>(
+      poseDetectorProvider,
+      (_, _) {},
+      fireImmediately: true,
+    );
     ref.watch(workoutAnalysisHealthControllerProvider.notifier);
     _clock = ref.watch(workoutClockProvider);
     _feedbackDelivery = ref.watch(feedbackDeliveryProvider);
     _feedbackDelivery.reset();
-    _analysisFailurePolicy.reset();
+    _analysisFailurePolicy = WorkoutAnalysisFailurePolicy(clock: _clock);
+    _nonFatalReporter = RateLimitedNonFatalReporter(
+      delegate: ref.watch(nonFatalReporterProvider),
+      clock: _clock,
+    );
     _rangeRepTempoVoiceConfirmationPolicy =
         RangeRepTempoVoiceConfirmationPolicy(tempoAnnouncementsEnabled: true);
     _eligibleTempoSessionAccumulator.reset();
@@ -276,6 +293,10 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       runtime: _runtime,
       clock: _clock,
       poseDetectionTimeout: ref.watch(workoutPoseDetectionTimeoutProvider),
+      createDetector: () {
+        ref.invalidate(poseDetectorProvider);
+        return ref.read(poseDetectorProvider);
+      },
       callbacks: WorkoutFrameProcessorCallbacks(
         onCameraFrameObserved: _recordCameraFrameObserved,
         onAnalysisFrameObserved: _recordAnalysisFrameObserved,
@@ -365,7 +386,9 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
   void _handleFrameProcessingOutcome(WorkoutFrameProcessingOutcome outcome) {
     switch (outcome.status) {
       case WorkoutFrameProcessingStatus.analyzed:
-        final didRecover = _analysisFailurePolicy.recordSuccess();
+        final didRecover = _analysisFailurePolicy.recordSuccess(
+          now: outcome.observedAt,
+        );
         if (didRecover) {
           ref
               .read(workoutAnalysisHealthControllerProvider.notifier)
@@ -377,29 +400,142 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
         _handleAnalysisFailure(
           WorkoutAnalysisFailureKind.processingException,
           error: outcome.error,
+          stackTrace: outcome.stackTrace,
         );
         return;
       case WorkoutFrameProcessingStatus.timedOut:
         _handleAnalysisFailure(
           WorkoutAnalysisFailureKind.poseDetectionTimeout,
           error: outcome.error,
+          stackTrace: outcome.stackTrace,
         );
+        return;
+      case WorkoutFrameProcessingStatus.converterDrop:
+        _handleConverterDropOutcome(outcome);
         return;
       case WorkoutFrameProcessingStatus.blocked:
       case WorkoutFrameProcessingStatus.reentrantDrop:
       case WorkoutFrameProcessingStatus.throttledDrop:
       case WorkoutFrameProcessingStatus.paused:
-      case WorkoutFrameProcessingStatus.converterDrop:
         return;
     }
+  }
+
+  void _handleConverterDropOutcome(WorkoutFrameProcessingOutcome outcome) {
+    final failure = outcome.conversionFailure;
+    final isConversionError = failure is InputImageConversionError;
+    if (failure is InputImageConversionError) {
+      _nonFatalReporter.recordNonFatal(
+        NonFatalEvent(
+          code: 'input_image_converter_error',
+          category: 'workout_analysis',
+          deduplicationKey:
+              'workout_analysis:input_image_converter_error:${failure.error.runtimeType}',
+          metadata: <String, Object>{
+            'exercise': _activeExercise.name,
+            if (failure.diagnostics != null)
+              ...failure.diagnostics!.toMetadataMap(),
+          },
+        ),
+        error: failure.error,
+        stackTrace: failure.stackTrace,
+      );
+    } else if (failure is InputImageConversionUnsupportedFormat) {
+      final diagnostics = failure.diagnostics;
+      _nonFatalReporter.recordNonFatal(
+        NonFatalEvent(
+          code: 'input_image_unsupported_format',
+          category: 'workout_analysis',
+          deduplicationKey:
+              'workout_analysis:unsupported_format:${failure.reason.name}:${diagnostics.platformName}:${diagnostics.rawFormatCode}:${diagnostics.planeCount}',
+          metadata: <String, Object>{
+            'exercise': _activeExercise.name,
+            'reason': failure.reason.name,
+            ...diagnostics.toMetadataMap(),
+          },
+        ),
+      );
+    }
+
+    final decision = _analysisFailurePolicy.recordConverterDrop(
+      now: outcome.observedAt,
+      isError: isConversionError,
+    );
+    if (decision == null) {
+      return;
+    }
+
+    final blockCode =
+        decision.kind == WorkoutAnalysisFailureKind.unsupportedImageFormat
+        ? 'analysis_blocked_unsupported_format'
+        : 'analysis_blocked_converter_error';
+    _nonFatalReporter.recordNonFatal(
+      NonFatalEvent(
+        code: blockCode,
+        category: 'workout_analysis',
+        metadata: <String, Object>{
+          'exercise': _activeExercise.name,
+          'window_seconds':
+              _analysisFailurePolicy.converterDropWindow.inSeconds,
+          if (decision.converterDropWindowSamples != null)
+            'window_samples': decision.converterDropWindowSamples!,
+          'drop_count': decision.consecutiveFailureCount,
+          if (decision.converterDropRate != null)
+            'drop_rate': decision.converterDropRate!,
+          if (failure
+              is InputImageConversionUnsupportedFormat) ...<String, Object>{
+            'reason': failure.reason.name,
+            ...failure.diagnostics.toMetadataMap(),
+          },
+          if (failure is InputImageConversionError) ...<String, Object>{
+            'error_type': '${failure.error.runtimeType}',
+            if (failure.diagnostics != null)
+              ...failure.diagnostics!.toMetadataMap(),
+          },
+        },
+      ),
+      error: failure is InputImageConversionError ? failure.error : null,
+      stackTrace: failure is InputImageConversionError
+          ? failure.stackTrace
+          : null,
+    );
+    _applyAnalysisFailureDecision(decision);
   }
 
   void _handleAnalysisFailure(
     WorkoutAnalysisFailureKind kind, {
     Object? error,
+    StackTrace? stackTrace,
   }) {
     final decision = _analysisFailurePolicy.recordFailure(kind);
-    debugPrint('ANALIZ HATASI (${kind.name}): $error');
+    debugPrint('ANALIZ HATASI (${kind.name}): ${error?.runtimeType}');
+    _nonFatalReporter.recordNonFatal(
+      NonFatalEvent(
+        code: switch (kind) {
+          WorkoutAnalysisFailureKind.processingException =>
+            'analysis_processing_exception',
+          WorkoutAnalysisFailureKind.poseDetectionTimeout =>
+            'analysis_pose_detection_timeout',
+          WorkoutAnalysisFailureKind.unsupportedImageFormat =>
+            'analysis_blocked_unsupported_format',
+        },
+        category: 'workout_analysis',
+        deduplicationKey:
+            'workout_analysis:failure:${kind.name}:${decision.disposition.name}',
+        metadata: <String, Object>{
+          'exercise': _activeExercise.name,
+          'disposition': decision.disposition.name,
+          'consecutive_failures': decision.consecutiveFailureCount,
+          if (error != null) 'error_type': '${error.runtimeType}',
+        },
+      ),
+      error: error,
+      stackTrace: stackTrace,
+    );
+    _applyAnalysisFailureDecision(decision);
+  }
+
+  void _applyAnalysisFailureDecision(WorkoutAnalysisFailureDecision decision) {
     ref
         .read(workoutAnalysisHealthControllerProvider.notifier)
         .publish(decision);
@@ -413,13 +549,16 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     _liveMetricsAlternatingRepCount = null;
     _liveMetricsTempo = null;
     _liveMetricsAsymmetryScore = null;
-    _interruptAnalysisForFailure(kind);
+    _interruptAnalysisForFailure(decision.kind);
     ref.read(workoutLiveMetricsProvider.notifier).reset();
   }
 
   void _interruptAnalysisForFailure(WorkoutAnalysisFailureKind kind) {
     _frameProcessor.resetTemporalState();
-    final reason = 'analysis ${kind.name}';
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis ${kind.name}');
+  }
+
+  void _interruptCoordinatorAndClearLiveOutput({required String reason}) {
     if (_engineKind == EngineKind.rangeRep) {
       final snapshot = _rangeRepCoordinatorOrThrow()
           .handleLifecycleInterruption(reason: reason);
@@ -451,14 +590,22 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
 
   void retryAnalysis() {
     _analysisFailurePolicy.reset();
+    _nonFatalReporter.reset();
     _frameProcessor.resetAfterFailure();
+    _lastExerciseMetrics = const ExerciseMetrics.noPose();
+    _liveMetricsRepCount = null;
+    _liveMetricsAlternatingRepCount = null;
     _feedbackDelivery.reset();
     _rangeRepTempoVoiceConfirmationPolicy.reset();
+    _interruptCoordinatorAndClearLiveOutput(reason: 'analysis retry');
     ref.read(workoutAnalysisHealthControllerProvider.notifier).reset();
     ref.read(liveRangeRepOutcomeProvider.notifier).reset();
     ref.read(liveTrackingControllerProvider.notifier).reset();
     ref.read(workoutLiveMetricsProvider.notifier).reset();
-    ref.invalidate(poseDetectorProvider);
+    if (!_frameProcessor.consumeDetectorRefreshedFlag()) {
+      _frameProcessor.clearManagedDetector();
+      ref.invalidate(poseDetectorProvider);
+    }
   }
 
   void _recordCameraFrameObserved() {
@@ -501,6 +648,9 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       case FramePosePipelineResultKind.noPose:
       case FramePosePipelineResultKind.rejected:
         trackingController.recordInvalidFrame(now: now);
+        break;
+      case FramePosePipelineResultKind.identityLockLost:
+        trackingController.recordIdentityLockLost(now: now);
         break;
       case FramePosePipelineResultKind.pendingAcceptance:
         trackingController.recordPendingAcceptance(now: now);
@@ -629,6 +779,21 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     required WorkoutPoseFrameKind frameKind,
     required bool didBecomeStableTracking,
   }) {
+    if (frameKind == WorkoutPoseFrameKind.identityLockLost) {
+      final snapshot = _holdCoordinatorOrThrow().handleLifecycleInterruption(
+        reason: 'identity_lock_lost',
+      );
+      _publishHoldState(snapshot, isMeasurementFrameAccepted: false);
+      state = state.copyWith(landmarks: null);
+      _applyHoldDiagnosticsUpdate(
+        const HoldCoordinatorDiagnosticsUpdate(
+          visibilityStatus: 'identity_lock_lost',
+        ),
+      );
+      _updateDiagnosticsFromState();
+      return;
+    }
+
     final result = _holdCoordinatorOrThrow().processFrame(
       metrics: metrics,
       now: now,
@@ -865,11 +1030,9 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       );
 
       final tempoSummary = _eligibleTempoSessionAccumulator.summary;
-      if (tempoSummary.repCount > 0) {
-        sessionBuilder.set(
-          ExerciseMetricRegistry.tempo,
-          tempoSummary.averageRepDuration,
-        );
+      final averageRepDuration = tempoSummary.averageRepDuration;
+      if (tempoSummary.repCount > 0 && averageRepDuration != null) {
+        sessionBuilder.set(ExerciseMetricRegistry.tempo, averageRepDuration);
       }
 
       final alternating = _validatedRepEventTracker;
@@ -1030,6 +1193,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     ref.read(liveTrackingControllerProvider.notifier).reset();
     if (_engineKind == EngineKind.rangeRep) {
       _poseAcceptanceStabilizer.reset();
+      _runtime.framePosePipeline.resetIdentityLock();
       _primaryMetricNormalizer?.reset();
       _rangeRepTemporalContinuityTracker?.reset();
       _publishRangeRepState(
@@ -1046,6 +1210,7 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
     }
 
     _poseAcceptanceStabilizer.reset();
+    _runtime.framePosePipeline.resetIdentityLock();
     _publishHoldState(
       _holdCoordinatorOrThrow().handleLifecycleInterruption(
         reason: reason ?? 'lifecycle interruption',

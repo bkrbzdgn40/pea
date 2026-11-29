@@ -197,3 +197,54 @@ class CameraPermissionFallback extends StatelessWidget {
     );
   }
 }
+
+class LiveCameraLensFallbackBanner extends StatelessWidget {
+  const LiveCameraLensFallbackBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final message = AppLocalizations.of(context).cameraLensFallbackMessage;
+    return IgnorePointer(
+      child: Semantics(
+        key: const ValueKey<String>('live-camera-lens-fallback-banner'),
+        liveRegion: true,
+        label: message,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.amberAccent.withValues(alpha: 0.55),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.cameraswitch_outlined,
+                color: Colors.amberAccent,
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

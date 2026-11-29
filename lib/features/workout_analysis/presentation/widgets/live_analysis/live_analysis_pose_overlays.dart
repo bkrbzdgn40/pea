@@ -175,6 +175,12 @@ _LiveTrackingPresentation _liveTrackingPresentation(
       color: Colors.orangeAccent,
       icon: Icons.center_focus_weak_rounded,
     ),
+    LiveTrackingPhase.identityLockLost => _LiveTrackingPresentation(
+      title: localizations.liveTrackingSinglePersonTitle,
+      message: localizations.liveTrackingSinglePersonMessage,
+      color: Colors.orangeAccent,
+      icon: Icons.person_off_outlined,
+    ),
     LiveTrackingPhase.reacquiring => _LiveTrackingPresentation(
       title: localizations.liveTrackingReacquiringTitle,
       message: localizations.liveTrackingReacquiringMessage,

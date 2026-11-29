@@ -51,16 +51,6 @@ class UserSessionsSnapshot {
 
   /// Non-real sources deliberately keep UI surfaces honest about fallback data.
   bool get isFallback => source != UserSessionsSnapshotSource.real;
-
-  String get sourceMessage {
-    return switch (source) {
-      UserSessionsSnapshotSource.real => 'Gerçek oturum verisi',
-      UserSessionsSnapshotSource.noUser =>
-        'Kullanıcı verisi yok, örnek gösterim',
-      UserSessionsSnapshotSource.empty => 'Henüz oturum yok, örnek gösterim',
-      UserSessionsSnapshotSource.error => 'Veri alınamadı, örnek gösterim',
-    };
-  }
 }
 
 enum UserSessionsSnapshotSource { real, noUser, empty, error }

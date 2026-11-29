@@ -96,10 +96,10 @@ class RangeRepWorkoutCalibrationMetrics {
     this.lastRepTempoAssessment,
     this.lastRepTempoIncludedInScore = false,
     this.hasLastRepBreakdown = false,
-    this.lastRepRomScore = 0.0,
-    this.lastRepDescentScore = 0.0,
-    this.lastRepAscentScore = 0.0,
-    this.lastRepWorstBackAngle = 0.0,
+    this.lastRepRomScore,
+    this.lastRepDescentScore,
+    this.lastRepAscentScore,
+    this.lastRepWorstBackAngle,
     this.lastRepHadFormViolation = false,
     this.calibrationSnapshot,
     this.baseFormThreshold,
@@ -198,10 +198,10 @@ class RangeRepWorkoutCalibrationMetrics {
   final RepTempoAssessment? lastRepTempoAssessment;
   final bool lastRepTempoIncludedInScore;
   final bool hasLastRepBreakdown;
-  final double lastRepRomScore;
-  final double lastRepDescentScore;
-  final double lastRepAscentScore;
-  final double lastRepWorstBackAngle;
+  final double? lastRepRomScore;
+  final double? lastRepDescentScore;
+  final double? lastRepAscentScore;
+  final double? lastRepWorstBackAngle;
   final bool lastRepHadFormViolation;
   final CalibrationSnapshot? calibrationSnapshot;
   final double? baseFormThreshold;
@@ -469,10 +469,10 @@ class WorkoutCalibrationMetrics {
   bool get lastRepTempoIncludedInScore =>
       _rangeRep?.lastRepTempoIncludedInScore ?? false;
   bool get hasLastRepBreakdown => _rangeRep?.hasLastRepBreakdown ?? false;
-  double get lastRepRomScore => _rangeRep?.lastRepRomScore ?? 0.0;
-  double get lastRepDescentScore => _rangeRep?.lastRepDescentScore ?? 0.0;
-  double get lastRepAscentScore => _rangeRep?.lastRepAscentScore ?? 0.0;
-  double get lastRepWorstBackAngle => _rangeRep?.lastRepWorstBackAngle ?? 0.0;
+  double? get lastRepRomScore => _rangeRep?.lastRepRomScore;
+  double? get lastRepDescentScore => _rangeRep?.lastRepDescentScore;
+  double? get lastRepAscentScore => _rangeRep?.lastRepAscentScore;
+  double? get lastRepWorstBackAngle => _rangeRep?.lastRepWorstBackAngle;
   bool get lastRepHadFormViolation =>
       _rangeRep?.lastRepHadFormViolation ?? false;
   CalibrationSnapshot? get calibrationSnapshot =>
@@ -518,12 +518,13 @@ abstract class WorkoutAnalysisStatePayload {
 }
 
 class RangeRepWorkoutAnalysisState implements WorkoutAnalysisStatePayload {
+  static const Object _lastRepScoreUnset = Object();
   static const Object _validatedRepEventUnset = Object();
   const RangeRepWorkoutAnalysisState({
     this.repCount = 0,
     this.isFormBad = false,
     this.currentAngle = 0.0,
-    this.lastRepScore = 0.0,
+    this.lastRepScore,
     this.lastRepRom = 0.0,
     this.currentPhase = 'NEUTRAL',
     this.calibrationMetrics = const WorkoutCalibrationMetrics.rangeRep(),
@@ -536,7 +537,7 @@ class RangeRepWorkoutAnalysisState implements WorkoutAnalysisStatePayload {
   final bool isFormBad;
   @override
   final double currentAngle;
-  final double lastRepScore;
+  final double? lastRepScore;
   final double lastRepRom;
   @override
   final String currentPhase;
@@ -552,7 +553,7 @@ class RangeRepWorkoutAnalysisState implements WorkoutAnalysisStatePayload {
     int? repCount,
     bool? isFormBad,
     double? currentAngle,
-    double? lastRepScore,
+    Object? lastRepScore = _lastRepScoreUnset,
     double? lastRepRom,
     String? currentPhase,
     WorkoutCalibrationMetrics? calibrationMetrics,
@@ -563,7 +564,9 @@ class RangeRepWorkoutAnalysisState implements WorkoutAnalysisStatePayload {
       repCount: repCount ?? this.repCount,
       isFormBad: isFormBad ?? this.isFormBad,
       currentAngle: currentAngle ?? this.currentAngle,
-      lastRepScore: lastRepScore ?? this.lastRepScore,
+      lastRepScore: identical(lastRepScore, _lastRepScoreUnset)
+          ? this.lastRepScore
+          : (lastRepScore as num?)?.toDouble(),
       lastRepRom: lastRepRom ?? this.lastRepRom,
       currentPhase: currentPhase ?? this.currentPhase,
       calibrationMetrics: calibrationMetrics ?? this.calibrationMetrics,
@@ -769,7 +772,7 @@ class WorkoutState {
       _rangeRepAnalysis?.validatedRepEvent;
   bool get isFormBad => _analysis.isFormBad;
   double get currentAngle => _analysis.currentAngle;
-  double get lastRepScore => _rangeRepAnalysis?.lastRepScore ?? 0.0;
+  double? get lastRepScore => _rangeRepAnalysis?.lastRepScore;
   double get lastRepROM => _rangeRepAnalysis?.lastRepRom ?? 0.0;
   double get currentHoldSeconds => _holdAnalysis?.currentHoldSeconds ?? 0.0;
   double get bestHoldSeconds => _holdAnalysis?.bestHoldSeconds ?? 0.0;

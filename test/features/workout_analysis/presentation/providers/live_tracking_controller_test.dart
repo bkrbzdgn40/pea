@@ -84,4 +84,30 @@ void main() {
       LiveTrackingPhase.repositionRequired,
     );
   });
+
+  test(
+    'publishes identityLockLost immediately and recovers through reacquiring to tracking',
+    () {
+      controller.recordIdentityLockLost(now: start);
+      final lost = container.read(liveTrackingControllerProvider);
+      expect(lost.phase, LiveTrackingPhase.identityLockLost);
+      expect(lost.suppressesExerciseFeedback, isTrue);
+      expect(lost.showsRecoveryOverlay, isTrue);
+
+      controller.recordPendingAcceptance(
+        now: start.add(const Duration(milliseconds: 800)),
+      );
+      expect(
+        container.read(liveTrackingControllerProvider).phase,
+        LiveTrackingPhase.reacquiring,
+      );
+
+      controller.recordAcceptedFrame(
+        now: start.add(const Duration(milliseconds: 900)),
+      );
+      final recovered = container.read(liveTrackingControllerProvider);
+      expect(recovered.phase, LiveTrackingPhase.tracking);
+      expect(recovered.lossStartedAt, isNull);
+    },
+  );
 }

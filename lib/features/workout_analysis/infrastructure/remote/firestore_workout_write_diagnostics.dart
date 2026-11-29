@@ -177,7 +177,7 @@ class FirestoreWorkoutWriteDiagnostics {
       'bestScore',
       'worstScore',
     ]) {
-      _expect(_isScore(payload[key]), 'session.$key', issues);
+      _expect(_isNullableScore(payload[key]), 'session.$key', issues);
     }
     for (final key in const <String>[
       'holdDurationSeconds',

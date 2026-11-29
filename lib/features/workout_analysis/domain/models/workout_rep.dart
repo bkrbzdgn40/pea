@@ -350,7 +350,7 @@ List<Map<String, Object?>> _readMapList(Map<String, Object?> map, String key) {
   }
   if (value is Iterable) {
     return List<Map<String, Object?>>.unmodifiable(
-      value.whereType<Map>().map(
+      value.whereType<Map<Object?, Object?>>().map(
         (item) => Map<String, Object?>.from(item.cast<String, Object?>()),
       ),
     );

@@ -186,13 +186,12 @@ class HomeRecentSessionCard extends StatelessWidget {
       );
     }
 
-    if (session.averageScore > 0) {
+    final averageScore = session.averageScore;
+    if (averageScore != null && averageScore > 0) {
       metrics.add(
         _RecentMetricData(
           label: localizations.averageScoreShort,
-          value: WorkoutPresentationFormatter.roundedScore(
-            session.averageScore,
-          ),
+          value: WorkoutPresentationFormatter.roundedScore(averageScore),
         ),
       );
     }

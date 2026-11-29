@@ -28,4 +28,6 @@ abstract interface class AchievementEventOutbox {
   Future<List<PendingAchievementEvent>> listPending({required String ownerId});
 
   Future<void> remove({required String ownerId, required String eventId});
+
+  Future<void> clearForOwner({required String ownerId});
 }

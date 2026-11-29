@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,8 +112,10 @@ class _MarketLifecycleHost extends StatelessWidget {
         child: FilledButton(
           key: const Key('open-market-route'),
           onPressed: () {
-            Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(builder: (_) => const MarketScreen()),
+            unawaited(
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const MarketScreen()),
+              ),
             );
           },
           child: const Text('Open market'),

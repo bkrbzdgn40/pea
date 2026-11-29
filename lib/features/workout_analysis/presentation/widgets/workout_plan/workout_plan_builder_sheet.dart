@@ -634,20 +634,22 @@ class _WorkoutPlanBuilderSheetState
 
   void _openReview() {
     final plan = _buildPlan();
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => WorkoutPlanReviewScreen(
-          plan: plan,
-          onSaved: () {
-            if (!mounted) {
-              return;
-            }
-            setState(() {
-              _planId = plan.id;
-              _loadedPlanBaseline = plan;
-            });
-          },
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WorkoutPlanReviewScreen(
+            plan: plan,
+            onSaved: () {
+              if (!mounted) {
+                return;
+              }
+              setState(() {
+                _planId = plan.id;
+                _loadedPlanBaseline = plan;
+              });
+            },
+          ),
         ),
       ),
     );

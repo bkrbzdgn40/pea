@@ -163,9 +163,11 @@ void main() {
                   body: Center(
                     child: ElevatedButton(
                       onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const LiveAnalysisScreen(),
+                        unawaited(
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LiveAnalysisScreen(),
+                            ),
                           ),
                         );
                       },
@@ -1075,6 +1077,97 @@ void main() {
     },
   );
 
+  Future<void> verifyIdentityLockLostWarning(
+    WidgetTester tester, {
+    required Locale locale,
+    required String expectedTitle,
+  }) async {
+    const initialState = WorkoutState.rangeRep(
+      feedbackMessage: 'Dizlerini düzelt',
+      analysis: RangeRepWorkoutAnalysisState(
+        repCount: 2,
+        isFormBad: true,
+        currentPhase: 'DESCENDING',
+      ),
+    );
+    final cameraController = _FakeCameraController();
+    late _FakeLiveTrackingController trackingController;
+    final container = ProviderContainer(
+      overrides: <Override>[
+        selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
+        activeAnalysisExerciseProvider.overrideWithValue(ExerciseType.squat),
+        exerciseConfigProvider.overrideWith((ref) => _squatConfig()),
+        workoutControllerProvider.overrideWith(
+          () => _FakeWorkoutController(initialState),
+        ),
+        liveTrackingControllerProvider.overrideWith(
+          () => trackingController = _FakeLiveTrackingController(),
+        ),
+        authRepositoryProvider.overrideWithValue(
+          const _FakeAuthRepository(currentUserId: 'test-user'),
+        ),
+        sessionRepositoryProvider.overrideWithValue(_FakeSessionRepository()),
+        cameraProvider.overrideWith((ref) async => cameraController),
+      ],
+    );
+    addTearDown(() async {
+      await cameraController.dispose();
+      container.dispose();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const LiveAnalysisScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    trackingController.publish(
+      LiveTrackingState(
+        phase: LiveTrackingPhase.identityLockLost,
+        lossStartedAt: DateTime(2026, 7, 26),
+        lastTransitionAt: DateTime(2026, 7, 26),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(expectedTitle), findsOneWidget);
+    expect(find.text('Dizlerini düzelt'), findsNothing);
+    expect(
+      find.byKey(const ValueKey<String>('live-tracking-overlay-title')),
+      findsOneWidget,
+    );
+  }
+
+  testWidgets(
+    'shows localized single-person warning on identityLockLost in tr',
+    (tester) => verifyIdentityLockLostWarning(
+      tester,
+      locale: const Locale('tr'),
+      expectedTitle: 'Kadrajda tek kişi kalın',
+    ),
+  );
+
+  testWidgets(
+    'shows localized single-person warning on identityLockLost in en',
+    (tester) => verifyIdentityLockLostWarning(
+      tester,
+      locale: const Locale('en'),
+      expectedTitle: 'Stay alone in frame',
+    ),
+  );
+
   testWidgets('manual pause requires readiness and a resume countdown', (
     tester,
   ) async {
@@ -1158,6 +1251,7 @@ void main() {
     tester,
   ) async {
     final sessionRepository = _FakeSessionRepository();
+    final timeline = _ControllerTimeline();
     final container = ProviderContainer(
       overrides: <Override>[
         selectedExerciseProvider.overrideWith((ref) => ExerciseType.squat),
@@ -1168,6 +1262,7 @@ void main() {
           const _FakeAuthRepository(currentUserId: 'test-user'),
         ),
         sessionRepositoryProvider.overrideWithValue(sessionRepository),
+        workoutClockProvider.overrideWithValue(() => timeline.current),
         cameraProvider.overrideWith(
           (ref) async => throw CameraException('test', 'camera unavailable'),
         ),
@@ -1184,31 +1279,28 @@ void main() {
     await tester.pump();
 
     final controller = container.read(workoutControllerProvider.notifier);
-    final timeline = _ControllerTimeline();
 
-    await tester.runAsync(() async {
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 170,
-        expectedPhase: 'NEUTRAL',
-      );
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 140,
-        expectedPhase: 'DESCENDING',
-      );
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 90,
-        expectedPhase: 'PEAK',
-      );
-    });
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 170,
+      expectedPhase: 'NEUTRAL',
+    );
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 140,
+      expectedPhase: 'DESCENDING',
+    );
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 90,
+      expectedPhase: 'PEAK',
+    );
 
     expect(container.read(workoutControllerProvider).currentPhase, 'PEAK');
 
@@ -1219,16 +1311,14 @@ void main() {
     expect(state.currentPhase, rangeRepAwaitNeutralPhaseLabel);
     expect(state.repCount, 0);
 
-    await tester.runAsync(() async {
-      await _pumpFrames(controller, timeline, primaryAngle: 90);
-      await _driveUntilPhase(
-        container,
-        controller,
-        timeline,
-        primaryAngle: 170,
-        expectedPhase: 'NEUTRAL',
-      );
-    });
+    _pumpFrames(controller, timeline, primaryAngle: 90);
+    _driveUntilPhase(
+      container,
+      controller,
+      timeline,
+      primaryAngle: 170,
+      expectedPhase: 'NEUTRAL',
+    );
     await tester.pump();
 
     state = container.read(workoutControllerProvider);
@@ -1731,7 +1821,7 @@ void main() {
           .currentStateSnapshot();
 
       expect(restartedState.repCount, 0);
-      expect(restartedState.lastRepScore, 0);
+      expect(restartedState.lastRepScore, isNull);
       expect(
         harness.container.read(workoutLiveMetricsProvider).isEmpty,
         isTrue,
@@ -1896,9 +1986,9 @@ void main() {
       expect(session.totalReps, 0);
       expect(session.validReps, 0);
       expect(session.invalidReps, 0);
-      expect(session.averageScore, 0);
-      expect(session.bestScore, 0);
-      expect(session.worstScore, 0);
+      expect(session.averageScore, isNull);
+      expect(session.bestScore, isNull);
+      expect(session.worstScore, isNull);
       expect(session.totalHoldSeconds, closeTo(5.0, 0.001));
       expect(session.bestHoldSeconds, closeTo(5.0, 0.001));
       expect(session.formBreakCount, 0);
@@ -2066,7 +2156,7 @@ class _ControllerTimeline {
   }
 }
 
-Future<void> _driveUntilPhase(
+void _driveUntilPhase(
   ProviderContainer container,
   WorkoutController controller,
   _ControllerTimeline timeline, {
@@ -2075,7 +2165,7 @@ Future<void> _driveUntilPhase(
   double formMetric = 170,
   int maxFrames = 12,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < maxFrames; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -2091,7 +2181,6 @@ Future<void> _driveUntilPhase(
     if (index == maxFrames - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 
@@ -2137,14 +2226,14 @@ Future<void> _pumpUntilRoutePush(
   throw TestFailure('Workout summary route was not pushed.');
 }
 
-Future<void> _pumpFrames(
+void _pumpFrames(
   WorkoutController controller,
   _ControllerTimeline timeline, {
   required double primaryAngle,
   double formMetric = 170,
   int frameCount = 6,
   Duration frameSpacing = const Duration(milliseconds: 50),
-}) async {
+}) {
   for (var index = 0; index < frameCount; index++) {
     controller.processExerciseMetricsForTesting(
       metrics: _validMetrics(
@@ -2156,7 +2245,6 @@ Future<void> _pumpFrames(
     if (index == frameCount - 1) {
       break;
     }
-    await Future<void>.delayed(frameSpacing);
     timeline.advance(frameSpacing);
   }
 }
@@ -2364,13 +2452,15 @@ Future<_LiveScreenHarness> _pumpLiveAnalysisScreen(
                     child: ElevatedButton(
                       key: const ValueKey<String>('open-live-analysis'),
                       onPressed: () {
-                        Navigator.of(context)
-                            .push<LiveAnalysisExitDisposition>(
-                              MaterialPageRoute<LiveAnalysisExitDisposition>(
-                                builder: (_) => const LiveAnalysisScreen(),
-                              ),
-                            )
-                            .then((value) => routeResult.value = value);
+                        unawaited(
+                          Navigator.of(context)
+                              .push<LiveAnalysisExitDisposition>(
+                                MaterialPageRoute<LiveAnalysisExitDisposition>(
+                                  builder: (_) => const LiveAnalysisScreen(),
+                                ),
+                              )
+                              .then((value) => routeResult.value = value),
+                        );
                       },
                       child: const Text('Open live analysis'),
                     ),
@@ -2757,6 +2847,20 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<String> getIdToken({bool forceRefresh = false}) async => '';
+
+  @override
+  Future<void> ensureRecentLogin({
+    Duration maxAuthAge = const Duration(minutes: 5),
+  }) async {}
+
+  @override
+  Future<void> reauthenticateWithPassword({
+    required String password,
+    String? email,
+  }) async {}
 
   @override
   Future<void> deleteCurrentUser() async {}

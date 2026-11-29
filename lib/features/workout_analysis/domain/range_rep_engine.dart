@@ -134,9 +134,9 @@ class RangeRepEngine implements RangeRepAnalysisEngine, TempoMetricsSource {
 
   // Compatibility ROM value for the most recently completed repetition.
   double _lastRepRom = 180.0;
-  double get lastRepScore => _legacyScoreTracker.lastRepScore;
+  double? get lastRepScore => _legacyScoreTracker.lastRepScore;
 
-  set lastRepScore(double value) {
+  set lastRepScore(double? value) {
     _legacyScoreTracker.lastRepScore = value;
   }
 
@@ -355,10 +355,12 @@ class RangeRepEngine implements RangeRepAnalysisEngine, TempoMetricsSource {
   /// Legacy compatibility path that retains form, scoring, and feedback state.
   @override
   void update(AnalysisFrame frame) {
-    final techniqueAssessment = _techniqueEvaluator.evaluate(
-      formMetric: frame.formMetric,
-      formThreshold: config.formThreshold,
-    );
+    final techniqueAssessment = config.formCheckEnabled
+        ? _techniqueEvaluator.evaluate(
+            formMetric: frame.formMetric,
+            formThreshold: config.formThreshold,
+          )
+        : RangeRepTechniqueAssessment.empty;
     _updateFrame(
       primaryMetric: frame.primaryMetric,
       compatibilityFormMetric: frame.formMetric,

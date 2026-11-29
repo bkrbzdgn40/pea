@@ -74,7 +74,7 @@ class RangeRepCoordinatorStateSnapshot {
   final int repCount;
   final bool isFormBad;
   final double currentAngle;
-  final double lastRepScore;
+  final double? lastRepScore;
   final double lastRepRom;
   final String currentPhase;
   final WorkoutCalibrationMetrics calibrationMetrics;
@@ -285,11 +285,12 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
 
   RangeRepSide? _selectedRangeRepSide;
   RangeRepSide? _briefGapFrozenRangeRepSide;
+  int? _activeIdentityLockId;
   bool _hasAcceptedPoseForAnalysis = false;
   bool _isLifecycleNeutralReacquisitionPending = false;
   List<PoseLandmark>? _lastPublishedLandmarks;
   double _lastPublishedCurrentAngle = 0.0;
-  double _lastRepScore = 0.0;
+  double? _lastRepScore;
   double _lastAcceptedRepRom = 0.0;
   RepScoreBreakdown? _lastRepScoreBreakdown;
   RangeRepCompletedRepCoreData? _lastCompletedRepCoreData;
@@ -355,6 +356,53 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       );
     }
 
+    final incomingIdentityLockId = metrics.identityLockId;
+    if (incomingIdentityLockId != null) {
+      if (_activeIdentityLockId != null &&
+          _activeIdentityLockId != incomingIdentityLockId) {
+        final selectedSideLabel = _rangeRepSideLabel(
+          _briefGapFrozenRangeRepSide ?? _selectedRangeRepSide,
+        );
+        _visibilityPolicy.reset();
+        _resetVisibilityResyncState(
+          reason: 'identity_lock_changed',
+          resetVisibilityPolicy: false,
+        );
+        _activeIdentityLockId = incomingIdentityLockId;
+        final feedbackDirective = _coordinatorFeedbackDirective();
+        return RangeRepCoordinatorFrameResult(
+          stateSnapshot: _buildBlockedStateSnapshot(
+            metrics: effectiveMetrics,
+            frameAssessment: frameAssessment,
+            freezeSmoothedPreview: true,
+            feedbackDirective: feedbackDirective,
+            currentPhase: _phaseForLifecycleReacquisition(
+              feedbackDirective: feedbackDirective,
+              fallback: _engine.phaseLabel,
+            ),
+            visibilityAssessment: const RangeRepVisibilityAssessment(
+              invalidFrameStreak: 0,
+              invalidDuration: Duration.zero,
+              didStartInvalidRun: false,
+              isInBriefOcclusion: false,
+              shouldResync: true,
+              hasResyncedCurrentRun: true,
+              resyncReason: 'identity_lock_changed',
+            ),
+            selectedSideLabel: selectedSideLabel,
+          ),
+          diagnosticsUpdate: RangeRepCoordinatorDiagnosticsUpdate(
+            visibilityStatus: 'hard_resync',
+            selectedSideLabel: _currentSelectedSideLabelForDiagnostics(),
+            hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
+            recordResync: true,
+          ),
+          shouldResetPoseAcceptance: true,
+        );
+      }
+      _activeIdentityLockId = incomingIdentityLockId;
+    }
+
     if (visibilityRunActive && _hasAcceptedPoseForAnalysis) {
       if (didBecomeStableTracking) {
         final recoveryVisibilityAssessment = _recoveryVisibilityAssessment(
@@ -412,7 +460,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
         hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
       );
       final formThresholdResolution = _thresholdBookkeeper.resolve(
-        baseThreshold: _config.formThreshold,
+        baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
         sessionCalibrationBaseline:
             _calibrationProjector.sessionCalibrationBaseline,
         selectedRangeRepSide: _rangeRepSideLabel(
@@ -687,7 +735,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       hasActiveRepContext: preUpdateDiagnostics.hasRepContext,
     );
     final formThresholdResolution = _thresholdBookkeeper.resolve(
-      baseThreshold: _config.formThreshold,
+      baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
       sessionCalibrationBaseline:
           _calibrationProjector.sessionCalibrationBaseline,
       selectedRangeRepSide: selectedSideLabel,
@@ -706,6 +754,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       peakThreshold: _config.thresholdPeak,
     );
     final hasTechniqueViolation =
+        _config.formCheckEnabled &&
         usesLegacyFormMetricTechnique &&
         shouldEvaluateTechnique &&
         _techniqueEvaluator
@@ -1564,6 +1613,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
     _resetSideSensitiveFilters();
     _selectedRangeRepSide = null;
     _briefGapFrozenRangeRepSide = null;
+    _activeIdentityLockId = null;
     _movementSideSelector.reset();
     _sideStabilizer.reset();
     _outcomeTracker.resetRepContext();
@@ -1592,7 +1642,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
       selectedRangeRepSide: selectedSideLabel,
     );
     final formThresholdResolution = _thresholdBookkeeper.resolve(
-      baseThreshold: _config.formThreshold,
+      baseThreshold: _config.formCheckEnabled ? _config.formThreshold : 0.0,
       sessionCalibrationBaseline:
           _calibrationProjector.sessionCalibrationBaseline,
       selectedRangeRepSide: preview.selectedRangeRepSide,
@@ -1658,7 +1708,7 @@ class DefaultRangeRepCoordinator implements RangeRepCoordinator {
     required int repCount,
     required bool isFormBad,
     required double currentAngle,
-    required double lastRepScore,
+    required double? lastRepScore,
     required double lastRepRom,
     required String currentPhase,
     required WorkoutCalibrationMetrics calibrationMetrics,

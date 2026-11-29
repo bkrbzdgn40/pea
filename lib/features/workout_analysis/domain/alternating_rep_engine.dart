@@ -137,10 +137,10 @@ class AlternatingRepEngine
       _symmetryEngine.symmetrySessionSummary;
 
   int get repCountDifference => symmetrySessionSummary.repCountDifference;
-  double get averageRomDifference =>
-      symmetrySessionSummary.averageRomDifference ?? 0.0;
-  Duration get averageTempoDifference =>
-      symmetrySessionSummary.averageTempoDifference ?? Duration.zero;
+  double? get averageRomDifference =>
+      symmetrySessionSummary.averageRomDifference;
+  Duration? get averageTempoDifference =>
+      symmetrySessionSummary.averageTempoDifference;
 
   /// Processes the latest left/right primary movement metrics.
   ///

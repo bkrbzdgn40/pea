@@ -51,7 +51,7 @@ class RangeRepRepScoringService {
 
   final LegacyRangeRepScorer _scorer;
 
-  RangeRepRepScoringResult score(RangeRepRepScoringRequest request) {
+  RangeRepRepScoringResult? score(RangeRepRepScoringRequest request) {
     final completedRepCoreData = request.completedRepCoreData;
     final postUpdateDiagnostics = request.postUpdateDiagnostics;
     final validationResult = request.validationResult;
@@ -62,6 +62,10 @@ class RangeRepRepScoringService {
 
     final startAngle = completedRepCoreData.startAngle;
     final primaryRom = completedRepCoreData.primaryRom;
+    if (primaryRom == null) {
+      return null;
+    }
+
     final configuredMinimumRomDelta =
         rangeRepValidationConfig.minAcceptableRomDelta;
     final minimumAcceptableRom = startAngle == null
@@ -78,39 +82,43 @@ class RangeRepRepScoringService {
         ? null
         : switch (rangeRepContract.primaryMetricDirection) {
             RangeRepPrimaryMetricDirection.decreasingToPeak =>
-              (startAngle - config.targetMinAngle).clamp(0.0, 180.0).toDouble(),
+              (startAngle - config.effectiveTargetMinAngle)
+                  .clamp(0.0, 180.0)
+                  .toDouble(),
             RangeRepPrimaryMetricDirection.increasingToPeak =>
               ((config.targetMaxAngle ?? config.thresholdPeak) - startAngle)
                   .clamp(0.0, 180.0)
                   .toDouble(),
           };
-    final romResult =
-        primaryRom == null || minimumAcceptableRom == null || targetRom == null
+    final romResult = minimumAcceptableRom == null || targetRom == null
         ? null
         : _scorer.calculateSaturatingRomScore(
             achievedRom: primaryRom,
             minimumAcceptableRom: minimumAcceptableRom,
             targetRom: targetRom,
           );
-    final romScore =
-        romResult?.score ??
-        switch (rangeRepContract.primaryMetricDirection) {
-          RangeRepPrimaryMetricDirection.decreasingToPeak =>
-            _scorer.calculateRomScore(
-              minAngle: completedRepCoreData.minAngle,
-              targetMinAngle: config.targetMinAngle,
-            ),
-          RangeRepPrimaryMetricDirection.increasingToPeak =>
-            primaryRom == null || targetRom == null
-                ? 0.0
-                : _scorer
-                      .calculateSaturatingRomScore(
-                        achievedRom: primaryRom,
-                        minimumAcceptableRom: 0.0,
-                        targetRom: targetRom,
-                      )
-                      .score,
-        };
+    final romScore = romResult != null
+        ? romResult.score
+        : switch (rangeRepContract.primaryMetricDirection) {
+            RangeRepPrimaryMetricDirection.decreasingToPeak =>
+              _scorer.calculateRomScore(
+                minAngle: completedRepCoreData.minAngle,
+                targetMinAngle: config.effectiveTargetMinAngle,
+              ),
+            RangeRepPrimaryMetricDirection.increasingToPeak =>
+              targetRom == null
+                  ? null
+                  : _scorer
+                        .calculateSaturatingRomScore(
+                          achievedRom: primaryRom,
+                          minimumAcceptableRom: 0.0,
+                          targetRom: targetRom,
+                        )
+                        .score,
+          };
+    if (romScore == null) {
+      return null;
+    }
     final descentSeconds =
         completedRepCoreData.descentDuration.inMilliseconds / 1000.0;
     final phaseDescentScore = _scorer.calculateTempoScore(
@@ -210,9 +218,9 @@ class RangeRepRepScoringService {
       phaseAdjustedScore: phaseAdjustedScore,
     );
 
-    final consistencyScore = (100.0 - (phaseQualityPenalty ?? 0.0))
-        .clamp(0.0, 100.0)
-        .toDouble();
+    final double? consistencyScore = phaseQualityPenalty == null
+        ? null
+        : (100.0 - phaseQualityPenalty).clamp(0.0, 100.0).toDouble();
     final scoreComponents = RepScoreComponents(
       rom: romScore,
       tempo: tempoScore,
@@ -228,12 +236,10 @@ class RangeRepRepScoringService {
         RepScorePenaltyTrace(
           component: RepScoreComponentKind.rom,
           code: 'rom_target_shortfall',
-          evidenceCode: primaryRom == null
-              ? 'minimum_primary_angle_observation'
-              : 'primary_rom_observation',
+          evidenceCode: 'primary_rom_observation',
           penaltyPoints: 100.0 - romScore,
-          observedValue: primaryRom ?? completedRepCoreData.minAngle,
-          referenceValue: targetRom ?? config.targetMinAngle,
+          observedValue: primaryRom,
+          referenceValue: targetRom ?? config.effectiveTargetMinAngle,
           observationUnit: 'degrees',
         ),
       );
@@ -290,7 +296,7 @@ class RangeRepRepScoringService {
           evidenceCode: 'legacy_form_threshold_violation',
           penaltyPoints: 50.0,
           observedValue: completedRepCoreData.worstFormMetric,
-          referenceValue: config.formThreshold,
+          referenceValue: config.formCheckEnabled ? config.formThreshold : 0.0,
           observationUnit: 'degrees',
         ),
       );

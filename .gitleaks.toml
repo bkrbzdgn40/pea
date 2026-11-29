@@ -1,0 +1,33 @@
+title = "PEA Secret Scanning Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "pea-jwt-or-eyj-token"
+description = "JWT or base64url eyJ token"
+regex = '''\beyJ[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})?\b'''
+tags = ["token", "jwt"]
+
+[[rules]]
+id = "pea-logcat-installation-or-oauth-token"
+description = "Logcat or config refresh_token / temporary_token value"
+regex = '''(?i)\b(?:refresh_token|temporary_token)\s*[:=]\s*['"]?([A-Za-z0-9._~+/=-]{20,})'''
+secretGroup = 1
+tags = ["token", "logcat", "firebase"]
+
+[[rules]]
+id = "pea-paytr-merchant-secret"
+description = "Hardcoded PayTR merchant key or salt"
+regex = '''(?i)\bPAYTR_MERCHANT_(?:KEY|SALT)\s*[:=]\s*['"]?([A-Za-z0-9+/=_-]{12,})'''
+secretGroup = 1
+tags = ["secret", "paytr"]
+
+[allowlist]
+description = "Allow public Firebase client config keys and deterministic HMAC test vector"
+regexTarget = "line"
+regexes = [
+  '''apiKey:\s*'AIza[0-9A-Za-z\-_]{35}',''',
+  '''"current_key":\s*"AIza[0-9A-Za-z\-_]{35}"''',
+  '''assert\.equal\(token, 'eA2sQIFrRRcdSeUOgeR5TlxVB\+ZuImA8rJgWNVd1wSw='\);''',
+]

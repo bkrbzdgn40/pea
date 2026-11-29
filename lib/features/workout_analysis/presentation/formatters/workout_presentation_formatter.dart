@@ -19,11 +19,17 @@ class WorkoutPresentationFormatter {
     return duration(Duration(seconds: seconds.round()));
   }
 
-  static String roundedScore(double score) {
+  static String roundedScore(double? score) {
+    if (score == null || !score.isFinite) {
+      return '—';
+    }
     return score.round().toString();
   }
 
-  static String compactScore(double score) {
+  static String compactScore(double? score) {
+    if (score == null || !score.isFinite) {
+      return '—';
+    }
     return score.toStringAsFixed(score.truncateToDouble() == score ? 0 : 1);
   }
 

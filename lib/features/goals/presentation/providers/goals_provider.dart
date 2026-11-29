@@ -116,9 +116,10 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
     final progressAvailable =
         snapshot.source == UserSessionsSnapshotSource.real ||
         snapshot.source == UserSessionsSnapshotSource.empty;
-    final statistics = WorkoutStatisticsCalculator().calculate(
-      snapshot.sessions,
-    );
+    final clock = ref.watch(goalsClockProvider);
+    final statistics = WorkoutStatisticsCalculator(
+      clock: clock,
+    ).calculate(snapshot.sessions);
     const progressCalculator = GoalProgressCalculator();
     final goals = definitions
         .map((definition) {
@@ -127,7 +128,7 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
                   type: definition.type,
                   statistics: statistics,
                 )
-              : 0.0;
+              : null;
           return WorkoutGoal(
             id: definition.id,
             title: '',
@@ -136,7 +137,9 @@ final goalsProvider = FutureProvider<GoalsState>((ref) async {
             unit: '',
             description: '',
             isCompleted:
-                progressAvailable && currentValue >= definition.targetValue,
+                progressAvailable &&
+                currentValue != null &&
+                currentValue >= definition.targetValue,
             type: definition.type,
             status: definition.status,
             progressAvailable: progressAvailable,
@@ -286,15 +289,6 @@ class GoalsState {
   List<WorkoutGoal> get pausedGoals => goals
       .where((goal) => goal.status == WorkoutGoalStatus.paused)
       .toList(growable: false);
-
-  String get sourceMessage {
-    return switch (source) {
-      GoalsDataSource.real => 'Kullanıcı hedefleri',
-      GoalsDataSource.noUser => 'Kullanıcı oturumu bulunamadı',
-      GoalsDataSource.empty => 'Henüz hedef seçilmedi',
-      GoalsDataSource.error => 'Hedef verisi alınamadı',
-    };
-  }
 }
 
 enum GoalsDataSource { real, noUser, empty, error }

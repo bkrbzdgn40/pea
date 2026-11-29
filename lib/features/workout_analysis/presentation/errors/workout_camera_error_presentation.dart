@@ -2,8 +2,9 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/localization/app_localizations.dart';
+import '../models/workout_camera_selection_state.dart';
 
-enum WorkoutCameraErrorKind { permission, inUse, unavailable }
+enum WorkoutCameraErrorKind { permission, inUse, noCamera, unavailable }
 
 class WorkoutCameraErrorPresentation {
   const WorkoutCameraErrorPresentation({
@@ -37,6 +38,11 @@ WorkoutCameraErrorPresentation presentWorkoutCameraError({
       message: localizations.cameraInUseMessage,
       actionLabel: localizations.retry,
     ),
+    WorkoutCameraErrorKind.noCamera => WorkoutCameraErrorPresentation(
+      kind: kind,
+      message: localizations.cameraNotFoundMessage,
+      actionLabel: localizations.retry,
+    ),
     WorkoutCameraErrorKind.unavailable => WorkoutCameraErrorPresentation(
       kind: kind,
       message: localizations.cameraStartFailedMessage,
@@ -46,11 +52,26 @@ WorkoutCameraErrorPresentation presentWorkoutCameraError({
 }
 
 WorkoutCameraErrorKind classifyWorkoutCameraError(Object error) {
+  if (error is NoAvailableWorkoutCameraException) {
+    return WorkoutCameraErrorKind.noCamera;
+  }
+
   final code = switch (error) {
     CameraException(:final code) => code,
     PlatformException(:final code) => code,
     _ => '',
   };
+  final normalizedCode = code.trim().toLowerCase();
+  if (const <String>{
+    'cameraunavailable',
+    'nocameraavailable',
+    'no_camera_available',
+    'nocamera',
+    'camera_not_found',
+  }.contains(normalizedCode)) {
+    return WorkoutCameraErrorKind.noCamera;
+  }
+
   final normalized = '$code ${error.toString()}'.toLowerCase();
 
   if (_containsAny(normalized, const <String>[

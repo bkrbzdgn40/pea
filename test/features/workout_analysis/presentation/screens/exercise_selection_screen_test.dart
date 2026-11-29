@@ -584,4 +584,70 @@ void main() {
     expect(thirdCardRect.top, greaterThanOrEqualTo(0));
     expect(thirdCardRect.bottom, lessThanOrEqualTo(844));
   });
+
+  testWidgets(
+    'shows Beta and Deneysel badges only for unvalidated exercises in Turkish',
+    (tester) async {
+      await pumpTestApp(
+        tester,
+        home: const ExerciseSelectionScreen(),
+        locale: const Locale('tr'),
+      );
+      await tester.pumpAndSettle();
+
+      final squatCard = _exerciseCard('squat');
+      expect(squatCard, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('exercise-maturity-badge-squat')),
+        findsNothing,
+      );
+
+      final lungeCard = _exerciseCard('lunge');
+      await _scrollExerciseIntoView(tester, lungeCard);
+      final lungeBadge = find.byKey(
+        const ValueKey<String>('exercise-maturity-badge-lunge'),
+      );
+      expect(
+        find.descendant(of: lungeCard, matching: lungeBadge),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: lungeBadge, matching: find.text('Beta')),
+        findsOneWidget,
+      );
+
+      final sitUpCard = _exerciseCard('sit_up');
+      await _scrollExerciseIntoView(tester, sitUpCard);
+      final sitUpBadge = find.byKey(
+        const ValueKey<String>('exercise-maturity-badge-sit_up'),
+      );
+      expect(
+        find.descendant(of: sitUpCard, matching: sitUpBadge),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sitUpBadge, matching: find.text('Deneysel')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('localizes Experimental badge in English', (tester) async {
+    await pumpTestApp(
+      tester,
+      home: const ExerciseSelectionScreen(),
+      locale: const Locale('en'),
+    );
+    await tester.pumpAndSettle();
+
+    final sitUpCard = _exerciseCard('sit_up');
+    await _scrollExerciseIntoView(tester, sitUpCard);
+    final sitUpBadge = find.byKey(
+      const ValueKey<String>('exercise-maturity-badge-sit_up'),
+    );
+    expect(
+      find.descendant(of: sitUpBadge, matching: find.text('Experimental')),
+      findsOneWidget,
+    );
+  });
 }

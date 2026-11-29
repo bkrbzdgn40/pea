@@ -151,7 +151,10 @@ class ChallengeGoalProgressView {
   }
 
   double get displayValue {
-    final persistedValue = earnedMedal?.progressValue ?? 0;
+    final persistedValue = earnedMedal?.progressValue;
+    if (persistedValue == null) {
+      return progress.value;
+    }
     return persistedValue > progress.value ? persistedValue : progress.value;
   }
 

@@ -160,7 +160,7 @@ void main() {
     controller.emitFrame();
     controller.emitFrame();
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(handledFrameCount, 1);
     expect(coordinator.hasInFlightFrame, isTrue);
@@ -203,6 +203,66 @@ void main() {
     },
   );
 
+  test(
+    'deadline pacing forwards ~10 fps from 15/30 fps, passes all <10 fps, and prevents bursts after pause',
+    () async {
+      Future<int> runSource({
+        required int periodMicros,
+        required int frameCount,
+        int pauseAfterFrameIndex = -1,
+        int pauseMicros = 0,
+      }) async {
+        var fakeNowMicros = 0;
+        final controller = _FakeCameraController();
+        final coordinator = CameraImageStreamCoordinator(
+          elapsedMicrosClock: () => fakeNowMicros,
+        );
+        var forwarded = 0;
+        addTearDown(() async {
+          await coordinator.dispose();
+          await controller.dispose();
+        });
+
+        coordinator.ensureStarted(
+          controller: controller,
+          shouldStart: () => true,
+          minimumFrameInterval: () => const Duration(milliseconds: 100),
+          onFrame: (_, _) {
+            forwarded += 1;
+          },
+        );
+        await coordinator.waitForIdle();
+
+        for (var i = 0; i < frameCount; i += 1) {
+          if (i == pauseAfterFrameIndex) {
+            fakeNowMicros += pauseMicros;
+          }
+          controller.emitFrame();
+          await Future<void>.microtask(() {});
+          fakeNowMicros += periodMicros;
+        }
+        return forwarded;
+      }
+
+      // 10 s at 15 fps (66.667 ms) -> 100 forwarded (~10 fps).
+      expect(await runSource(periodMicros: 66667, frameCount: 150), 100);
+      // 10 s at 30 fps (33.333 ms) -> 100 forwarded (~10 fps).
+      expect(await runSource(periodMicros: 33333, frameCount: 300), 100);
+      // 10 s at 8 fps (125 ms) -> all 80 frames forwarded.
+      expect(await runSource(periodMicros: 125000, frameCount: 80), 80);
+
+      // Pause 5 seconds after frame 1, then send 3 rapid 30 fps frames:
+      // only the immediate resume frame passes, then normal 100 ms spacing applies.
+      final resumedForwarded = await runSource(
+        periodMicros: 33333,
+        frameCount: 4,
+        pauseAfterFrameIndex: 1,
+        pauseMicros: 5000000,
+      );
+      expect(resumedForwarded, 2);
+    },
+  );
+
   test('stop rejects new callbacks and drains the in-flight handler', () async {
     final controller = _FakeCameraController();
     final coordinator = CameraImageStreamCoordinator();
@@ -227,10 +287,10 @@ void main() {
     await coordinator.waitForIdle();
 
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     final stopFuture = coordinator.stop();
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(handledFrameCount, 1);
 

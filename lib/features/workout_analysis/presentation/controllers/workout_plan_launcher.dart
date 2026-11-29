@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,8 +27,10 @@ void launchWorkoutPlan({
   }
 
   ref.read(selectedExerciseProvider.notifier).state = firstExercise;
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+  unawaited(
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+    ),
   );
 }

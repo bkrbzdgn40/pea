@@ -44,6 +44,37 @@ void main() {
       expect(issues, contains('session.averageScore'));
     });
 
+    test('accepts nullable session scores for hold and unscored sessions', () {
+      final holdSession = _validSessionPayload()
+        ..['analysisKind'] = 'hold'
+        ..['totalReps'] = 0
+        ..['validReps'] = 0
+        ..['averageScore'] = null
+        ..['bestScore'] = null
+        ..['worstScore'] = null;
+
+      final issues = FirestoreWorkoutWriteDiagnostics.inspectSession(
+        payload: holdSession,
+        ownerId: 'owner_1',
+        sessionId: 'session_1',
+      );
+
+      expect(issues, isEmpty);
+
+      final outOfBounds = _validSessionPayload()
+        ..['averageScore'] = 101
+        ..['bestScore'] = -1;
+      final outOfBoundsIssues = FirestoreWorkoutWriteDiagnostics.inspectSession(
+        payload: outOfBounds,
+        ownerId: 'owner_1',
+        sessionId: 'session_1',
+      );
+      expect(
+        outOfBoundsIssues,
+        containsAll(<String>['session.averageScore', 'session.bestScore']),
+      );
+    });
+
     test('reports rep confidence and duration violations', () {
       final rep = _validRepPayload()
         ..['confidence'] = 0.5

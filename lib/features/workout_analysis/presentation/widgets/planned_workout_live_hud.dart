@@ -75,11 +75,13 @@ class PlannedWorkoutLiveHud extends ConsumerWidget {
     );
     final localizations = AppLocalizations.of(context);
     final isHoldAnalysis = snapshot.targetHoldDuration != null;
+    final targetRepetitions = snapshot.targetRepetitions;
     final primaryValue = isHoldAnalysis
         ? '${formatDuration(snapshot.currentHoldDuration)} / '
               '${formatDuration(snapshot.targetHoldDuration!)}'
-        : '${snapshot.currentRepetitions} / '
-              '${snapshot.targetRepetitions ?? 0}';
+        : targetRepetitions == null
+        ? '${snapshot.currentRepetitions}'
+        : '${snapshot.currentRepetitions} / $targetRepetitions';
 
     final isInvalidLastAttempt = metric.lastValidationStatus == 'invalid';
     final isLowConfidenceLastRep =
@@ -136,9 +138,13 @@ class PlannedWorkoutLiveHud extends ConsumerWidget {
       progressValue: isHoldAnalysis
           ? '${formatDuration(snapshot.currentHoldDuration)} / '
                 '${formatDuration(snapshot.targetHoldDuration!)}'
+          : targetRepetitions == null
+          ? localizations.openEndedRepetitionProgress(
+              snapshot.currentRepetitions,
+            )
           : localizations.repetitionProgress(
               snapshot.currentRepetitions,
-              snapshot.targetRepetitions ?? 0,
+              targetRepetitions,
             ),
       progress: snapshot.progress,
       sideLabel: sideLabel,

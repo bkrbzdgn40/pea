@@ -81,10 +81,23 @@ function createCallbackRequest(overrides: Readonly<Record<string, unknown>> = {}
   };
 }
 
-function createHandler(repository: PaytrCallbackRepository) {
+function createHandler(
+  repository: PaytrCallbackRepository,
+  options: {
+    expectedTestMode?: 0 | 1;
+    logWarning?: (
+      message: string,
+      context: Readonly<Record<string, unknown>>,
+    ) => void;
+  } = {},
+) {
   return createPaytrCallbackHandler({
     repository,
     getMerchantSecrets: () => ({merchantKey, merchantSalt}),
+    getExpectedTestMode: () => options.expectedTestMode ?? 1,
+    ...(options.logWarning === undefined
+      ? {}
+      : {logWarning: options.logWarning}),
   });
 }
 
@@ -164,4 +177,75 @@ test('accepts failed callbacks after verifying the failed payload hash', async (
   assert.equal(response.statusCode, 200);
   assert.equal(response.body, 'OK');
   assert.equal(repository.inputs[0]?.callback.status, 'failed');
+});
+
+test('rejects callback when test_mode mismatches configured live mode (0) and logs warning', async () => {
+  const repository = new FakeRepository();
+  const response = new FakeResponse();
+  const warnings: Array<{
+    message: string;
+    context: Readonly<Record<string, unknown>>;
+  }> = [];
+  const handler = createHandler(repository, {
+    expectedTestMode: 0,
+    logWarning: (message, context) => {
+      warnings.push({message, context});
+    },
+  });
+
+  await handler(createCallbackRequest({test_mode: '1'}), response);
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body, 'PAYTR notification failed.');
+  assert.equal(repository.inputs.length, 0);
+  assert.equal(warnings.length, 1);
+  assert.deepEqual(warnings[0]?.context, {
+    merchantOid: 'PEATEST001',
+    callbackTestMode: 1,
+    expectedTestMode: 0,
+  });
+});
+
+test('rejects callback when test_mode is 0 or omitted while configured for test mode (1)', async () => {
+  const repository = new FakeRepository();
+  const warnings: Array<{
+    message: string;
+    context: Readonly<Record<string, unknown>>;
+  }> = [];
+  const handler = createHandler(repository, {
+    expectedTestMode: 1,
+    logWarning: (message, context) => {
+      warnings.push({message, context});
+    },
+  });
+
+  const zeroResponse = new FakeResponse();
+  await handler(createCallbackRequest({test_mode: '0'}), zeroResponse);
+  assert.equal(zeroResponse.statusCode, 400);
+  assert.equal(zeroResponse.body, 'PAYTR notification failed.');
+
+  const omittedResponse = new FakeResponse();
+  await handler(createCallbackRequest({test_mode: undefined}), omittedResponse);
+  assert.equal(omittedResponse.statusCode, 400);
+  assert.equal(omittedResponse.body, 'PAYTR notification failed.');
+
+  assert.equal(repository.inputs.length, 0);
+  assert.equal(warnings.length, 2);
+});
+
+test('accepts live callback when configured for live mode (0) with test_mode 0 or omitted', async () => {
+  const repository = new FakeRepository();
+  const handler = createHandler(repository, {expectedTestMode: 0});
+
+  const zeroResponse = new FakeResponse();
+  await handler(createCallbackRequest({test_mode: '0'}), zeroResponse);
+  assert.equal(zeroResponse.statusCode, 200);
+  assert.equal(zeroResponse.body, 'OK');
+
+  const omittedResponse = new FakeResponse();
+  await handler(createCallbackRequest({test_mode: undefined}), omittedResponse);
+  assert.equal(omittedResponse.statusCode, 200);
+  assert.equal(omittedResponse.body, 'OK');
+
+  assert.equal(repository.inputs.length, 2);
 });

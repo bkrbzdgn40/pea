@@ -17,7 +17,7 @@ class RangeRepLegacyScoreTracker {
   final RangeRepPrimaryMetricDirection primaryMetricDirection;
   final LegacyRangeRepScorer _scorer;
 
-  double lastRepScore = 0.0;
+  double? lastRepScore;
   RepScoreBreakdown? lastRepScoreBreakdown;
 
   void calculate({
@@ -25,16 +25,23 @@ class RangeRepLegacyScoreTracker {
     required RangeRepPhaseQualityAssessment descendingPhaseAssessment,
     required RangeRepPhaseQualityAssessment ascendingPhaseAssessment,
   }) {
+    final primaryRom = completedRepCoreData.primaryRom;
+    if (primaryRom == null) {
+      lastRepScore = null;
+      lastRepScoreBreakdown = null;
+      return;
+    }
+
     final romScore = switch (primaryMetricDirection) {
       RangeRepPrimaryMetricDirection.decreasingToPeak =>
         _scorer.calculateRomScore(
           minAngle: completedRepCoreData.minAngle,
-          targetMinAngle: config.targetMinAngle,
+          targetMinAngle: config.effectiveTargetMinAngle,
         ),
       RangeRepPrimaryMetricDirection.increasingToPeak =>
         _scorer
             .calculateSaturatingRomScore(
-              achievedRom: completedRepCoreData.primaryRom ?? 0.0,
+              achievedRom: primaryRom,
               minimumAcceptableRom: 0.0,
               targetRom:
                   ((config.targetMaxAngle ?? config.thresholdPeak) -
@@ -45,6 +52,11 @@ class RangeRepLegacyScoreTracker {
             )
             .score,
     };
+    if (romScore == null) {
+      lastRepScore = null;
+      lastRepScoreBreakdown = null;
+      return;
+    }
     final descentSeconds =
         completedRepCoreData.descentDuration.inMilliseconds / 1000.0;
     final descentScore = _scorer.calculateTempoScore(
@@ -120,7 +132,7 @@ class RangeRepLegacyScoreTracker {
   }
 
   void reset() {
-    lastRepScore = 0.0;
+    lastRepScore = null;
     lastRepScoreBreakdown = null;
   }
 }

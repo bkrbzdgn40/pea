@@ -7,7 +7,12 @@ import {
   defineSecret,
   defineString,
 } from 'firebase-functions/params';
-import {onRequest} from 'firebase-functions/v2/https';
+import {onCall, onRequest} from 'firebase-functions/v2/https';
+
+import {
+  createDeleteUserDataHandler,
+  deleteUserFirestoreData,
+} from './account/delete_user_data.ts';
 
 import {requestPaytrIframeToken} from './payments/paytr/paytr_client.ts';
 import {createPaytrCallbackHandler} from './payments/paytr/paytr_callback_handler.ts';
@@ -25,8 +30,8 @@ const paytrMerchantId = defineString('PAYTR_MERCHANT_ID');
 const paytrMerchantOkUrl = defineString('PAYTR_MERCHANT_OK_URL');
 const paytrMerchantFailUrl = defineString('PAYTR_MERCHANT_FAIL_URL');
 const paytrLanguage = defineString('PAYTR_LANGUAGE', {default: 'tr'});
-const paytrTestMode = defineInt('PAYTR_TEST_MODE', {default: 1});
-const paytrDebugOn = defineInt('PAYTR_DEBUG_ON', {default: 1});
+const paytrTestMode = defineInt('PAYTR_TEST_MODE');
+const paytrDebugOn = defineInt('PAYTR_DEBUG_ON');
 const paytrNoInstallment = defineInt('PAYTR_NO_INSTALLMENT', {default: 1});
 const paytrMaxInstallment = defineInt('PAYTR_MAX_INSTALLMENT', {default: 0});
 const paytrTimeoutLimitMinutes = defineInt('PAYTR_TIMEOUT_LIMIT_MINUTES', {
@@ -81,6 +86,8 @@ export const paytrApi = onRequest(
           merchantKey: paytrMerchantKey.value(),
           merchantSalt: paytrMerchantSalt.value(),
         }),
+        getExpectedTestMode: () =>
+          readBinaryParameter('PAYTR_TEST_MODE', paytrTestMode.value()),
         logWarning: (message, context) => logger.warn(message, context),
         logError: (message, context) => logger.error(message, context),
       });
@@ -132,6 +139,24 @@ export const paytrApi = onRequest(
 
     await handler(request, response);
   },
+);
+
+const deleteUserDataHandler = createDeleteUserDataHandler({
+  deleteUserFirestoreData: (uid) =>
+    deleteUserFirestoreData(getFirestore(), uid),
+  logInfo: (message, context) => logger.info(message, context),
+  logError: (message, context) => logger.error(message, context),
+});
+
+export const deleteUserData = onCall(
+  {
+    region: functionsRegion,
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '256MiB',
+    maxInstances: 10,
+  },
+  async (request) => deleteUserDataHandler(request),
 );
 
 function isPaytrCallbackPath(path: string): boolean {

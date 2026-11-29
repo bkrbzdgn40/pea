@@ -9,6 +9,7 @@ class AnalysisFrame {
     double? bodyLineAngle,
     double? armSupportAngle,
     double? legExtensionAngle,
+    this.identityLockId,
   }) : holdSignalValues =
            holdSignalValues ??
            HoldSignalValues.legacy(
@@ -20,6 +21,7 @@ class AnalysisFrame {
   final double primaryMetric;
   final double formMetric;
   final HoldSignalValues holdSignalValues;
+  final int? identityLockId;
 
   double? get bodyLineAngle => holdSignalValues.valueFor(HoldSignal.alignment);
 

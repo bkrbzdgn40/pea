@@ -158,6 +158,7 @@ class ExerciseMetrics {
   static const Object _bilateralRangeRepMetricsUnset = Object();
   static const Object _holdSignalOverrideUnset = Object();
   static const Object _holdMeasurementConfidenceUnset = Object();
+  static const Object _identityLockIdUnset = Object();
 
   ExerciseMetrics({
     required this.primaryAngle,
@@ -175,6 +176,7 @@ class ExerciseMetrics {
     double? legExtensionAngle,
     this.holdSide,
     this.holdMeasurementConfidence,
+    this.identityLockId,
   }) : holdSignalValues =
            holdSignalValues ??
            HoldSignalValues.legacy(
@@ -199,7 +201,8 @@ class ExerciseMetrics {
       bilateralRangeRepMetrics = null,
       holdSignalValues = const HoldSignalValues.empty(),
       holdSide = null,
-      holdMeasurementConfidence = null;
+      holdMeasurementConfidence = null,
+      identityLockId = null;
 
   final double primaryAngle;
   final double formMetric;
@@ -218,6 +221,9 @@ class ExerciseMetrics {
   /// This describes camera/measurement trust only. It deliberately excludes
   /// posture correctness and hold technique.
   final MeasurementConfidenceBreakdown? holdMeasurementConfidence;
+
+  /// Monotonic identity lock generation when person locking is active.
+  final int? identityLockId;
 
   double? get bodyLineAngle => holdSignalValues.valueFor(HoldSignal.alignment);
 
@@ -259,6 +265,7 @@ class ExerciseMetrics {
     Object? legExtensionAngle = _holdSignalOverrideUnset,
     Object? holdSide = _holdSideUnset,
     Object? holdMeasurementConfidence = _holdMeasurementConfidenceUnset,
+    Object? identityLockId = _identityLockIdUnset,
   }) {
     return ExerciseMetrics(
       primaryAngle: primaryAngle ?? this.primaryAngle,
@@ -290,6 +297,9 @@ class ExerciseMetrics {
           holdMeasurementConfidence == _holdMeasurementConfidenceUnset
           ? this.holdMeasurementConfidence
           : holdMeasurementConfidence as MeasurementConfidenceBreakdown?,
+      identityLockId: identityLockId == _identityLockIdUnset
+          ? this.identityLockId
+          : identityLockId as int?,
     );
   }
 }

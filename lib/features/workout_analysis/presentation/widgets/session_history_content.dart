@@ -76,7 +76,12 @@ class SessionHistoryCollection extends StatelessWidget {
       final candidate = sessions[candidateIndex];
       if (candidate.exerciseType == session.exerciseType &&
           evidencePolicy.contributesToScoreAggregates(candidate)) {
-        return session.averageScore.round() - candidate.averageScore.round();
+        final sessionScore = session.averageScore;
+        final candidateScore = candidate.averageScore;
+        if (sessionScore == null || candidateScore == null) {
+          return null;
+        }
+        return sessionScore.round() - candidateScore.round();
       }
     }
 

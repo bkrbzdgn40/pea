@@ -17,9 +17,9 @@ class HomeDashboardData {
   });
 
   final int totalAnalyses;
-  final int averageScore;
+  final int? averageScore;
   final int thisWeekCount;
-  final int bestScore;
+  final int? bestScore;
   final List<ScoreTrendPoint> scoreTrend;
   final List<ExerciseDistributionItem> exerciseDistribution;
   final HomeDashboardSource source;
@@ -30,9 +30,9 @@ class HomeDashboardData {
   }) {
     return HomeDashboardData(
       totalAnalyses: 0,
-      averageScore: 0,
+      averageScore: null,
       thisWeekCount: 0,
-      bestScore: 0,
+      bestScore: null,
       scoreTrend: const <ScoreTrendPoint>[],
       exerciseDistribution: const <ExerciseDistributionItem>[],
       source: source,
@@ -47,16 +47,6 @@ class HomeDashboardData {
   }
 
   bool get hasRealData => source == HomeDashboardSource.real;
-
-  String get sourceMessage {
-    return switch (source) {
-      HomeDashboardSource.loading => 'Oturum verisi yükleniyor',
-      HomeDashboardSource.real => 'Gerçek oturum verisi',
-      HomeDashboardSource.noUser => 'Kullanıcı oturumu bulunamadı',
-      HomeDashboardSource.empty => 'Henüz oturum yok',
-      HomeDashboardSource.error => 'Oturum verisi alınamadı',
-    };
-  }
 }
 
 class ScoreTrendPoint {

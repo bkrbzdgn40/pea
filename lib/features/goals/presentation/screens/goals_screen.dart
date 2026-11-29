@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -292,10 +294,12 @@ class _ChallengeGoalsSection extends ConsumerWidget {
       description: localizations.medalGoalsDescription,
       trailing: TextButton.icon(
         onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AchievementsScreen(
-                initialView: AchievementsView.rewardHistory,
+          unawaited(
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AchievementsScreen(
+                  initialView: AchievementsView.rewardHistory,
+                ),
               ),
             ),
           );

@@ -197,17 +197,20 @@ class MedalChallengeCard extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              _nextMedalMessage(localizations, view),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: view.hasReachedGold
-                    ? _goldColor
-                    : colors.foregroundMuted,
-                fontWeight: AppFontWeights.semibold,
+            if (_nextMedalMessage(localizations, view) case final message?) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: view.hasReachedGold
+                      ? _goldColor
+                      : colors.foregroundMuted,
+                  fontWeight: AppFontWeights.semibold,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.sm),
+            ] else
+              const SizedBox(height: AppSpacing.lg),
             ClipRRect(
               borderRadius: BorderRadius.circular(AppRadii.pill),
               child: LinearProgressIndicator(
@@ -729,18 +732,21 @@ String _progressLabel(
   };
 }
 
-String _nextMedalMessage(
+String? _nextMedalMessage(
   AppLocalizations localizations,
   ChallengeGoalProgressView view,
 ) {
   if (view.hasReachedGold) {
     return localizations.medalGoldCompleted;
   }
-  final nextTier = view.nextTier ?? MedalTier.bronze;
-  final remaining = _formatValue(view.remainingToNextTier ?? 0);
+  final nextTier = view.nextTier;
+  final remaining = view.remainingToNextTier;
+  if (nextTier == null || remaining == null) {
+    return null;
+  }
   return localizations.medalRemaining(
     _tierLabel(localizations, nextTier),
-    remaining,
+    _formatValue(remaining),
     _unitLabel(localizations, view.progress.definition.metric),
   );
 }

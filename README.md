@@ -42,7 +42,7 @@ PEA; kamera görüntüsünden vücut eklemlerini gerçek zamanlı çıkarır, ha
 ## ✨ Öne çıkanlar
 
 - **Cihaz üstü analiz:** ML Kit Pose Detection ile kamera akışından eklem noktaları çıkarılır; analiz telefonda çalışır.
-- **34 hareket:** Squat'tan Plank'e, Push-up'tan Y Raise'e kadar 30 tekrar tabanlı ve 4 statik tutuş hareketi analiz kataloğunda aktiftir.
+- **34 desteklenen / 6 cihazda doğrulanmış hareket:** 30 tekrar tabanlı ve 4 statik tutuş hareketi analiz kataloğunda tanımlıdır; depodaki tam SHA-pinned cihaz ve diagnostics JSON kanıtına göre 6 hareket `validated`, 25 hareket `Beta`, R6 denemelerinde bloklu kalan 3 hareket `Deneysel` statüsündedir.
 - **İki analiz motoru ailesi:** Tekrar hareketleri için `rangeRep`, statik hareketler için `hold` motoru; her hareket kendi sözleşmesi (contract) ve eşikleriyle çalışır.
 - **Form skoru ve canlı geri bildirim:** Tekrar kalitesi, tempo ve ölçüm güveni anlık gösterilir.
 - **Oturum raporu ve geçmiş:** Her tekrarın kalite ve temposu kaydedilir; önceki oturumla karşılaştırma yapılır.
@@ -150,7 +150,7 @@ Desteğin dürüst ifadesi önemlidir; bu proje dört şeyi birbirinden ayırır
 | Otomatik doğrulama | Test ve CI kod yolunu doğrular | Gerçek cihaz kabulü |
 | Cihaz doğrulaması | Belirli build/cihaz/senaryoda ölçüm kanıtı | Diğer cihazların otomatik doğrulandığı |
 
-Hareketler geliştirici tarafından kendi cihazında tek tek denenmiştir. **Çoklu cihaz formal kabulü henüz yapılmamıştır**; bu, açık bir sınırlama olarak yol haritasındadır.
+**34 desteklenen / 6 cihazda doğrulanmış:** Katalogdaki 34 hareketten (`30 rangeRep`, `4 hold`) yalnızca depoda tam SHA-pinned profile diagnostics JSON export'u ve manifest `PASS` kaydı bulunan **6 hareket** (`Squat`, `Push-up`, `Plank`, `Hollow Hold`, `Biceps Curl`, `Lateral Raise`) `validated` kabul edilir. Kalan **25 hareket** `Beta` (aralarında final JSON/manifest serisi eksik 7 R6 closure kaydı dahil), R6 cihaz testlerinde `rep_count = 0` ile `Blocked / Deferred` kaydedilen **3 hareket** (`Jumping Jack`, `Sit-up`, `Bench Dip`) `Deneysel` (`experimental`) rozetlidir. **Çoklu cihaz formal kabulü henüz yapılmamıştır**; hareket bazlı kanıt tablosu için bkz. [`docs/current_exercise_validation_matrix.md`](./docs/current_exercise_validation_matrix.md).
 
 ## 🚀 Kurulum
 

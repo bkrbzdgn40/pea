@@ -514,6 +514,16 @@ class AppLocalizations {
   String get comingSoon => pick(tr: 'Yakında', en: 'Coming soon');
   String get completed => pick(tr: 'Tamamlandı', en: 'Completed');
 
+  // Bootstrap
+  String get bootstrapFailedTitle =>
+      pick(tr: 'Uygulama başlatılamadı', en: 'App could not start');
+  String get bootstrapFailedMessage => pick(
+    tr: 'Başlangıç servisleri hazırlanamadı. Tekrar dene; sorun sürerse uygulamayı güncelle.',
+    en: 'Startup services could not be initialized. Try again; if the problem persists, update the app.',
+  );
+  String get bootstrapRetrying =>
+      pick(tr: 'Uygulama yeniden başlatılıyor...', en: 'Restarting app...');
+
   // Authentication
   String get preparingSession =>
       pick(tr: 'Oturum hazırlanıyor...', en: 'Preparing session...');
@@ -1384,6 +1394,9 @@ class AppLocalizations {
     en: 'Search exercises, purpose, or technique cues',
   );
   String get guideAvailable => pick(tr: 'Rehber hazır', en: 'Guide available');
+  String get exerciseMaturityBeta => pick(tr: 'Beta', en: 'Beta');
+  String get exerciseMaturityExperimental =>
+      pick(tr: 'Deneysel', en: 'Experimental');
   String get startAnalysis => pick(tr: 'Analizi başlat', en: 'Start analysis');
   String get openGuide => pick(tr: 'Rehberi aç', en: 'Open guide');
   String get noGuideResults => pick(
@@ -1780,6 +1793,14 @@ class AppLocalizations {
     tr: 'Analiz art arda hata verdi. Yanlış yönlendirmeyi önlemek için değerlendirme durduruldu.',
     en: 'Analysis failed repeatedly. Evaluation was stopped to prevent unreliable guidance.',
   );
+  String get analysisUnsupportedCameraFormatTitle => pick(
+    tr: 'Kamera formatı desteklenmiyor',
+    en: 'Camera format not supported',
+  );
+  String get analysisUnsupportedCameraFormatMessage => pick(
+    tr: 'Bu cihazın kamera görüntü formatı canlı analiz için desteklenmiyor. Ayarlardan diğer kamerayı veya farklı bir kalite seçeneğini deneyebilirsin.',
+    en: 'This device’s camera image format is not supported for live analysis. Try switching cameras or changing camera quality in settings.',
+  );
 
   // Assessment surfaces
   String get assessmentMode =>
@@ -1835,6 +1856,12 @@ class AppLocalizations {
     tr: 'Kamera başlatılamadı. Tekrar dene; sorun sürerse uygulamayı veya telefonu yeniden başlat.',
     en: 'The camera could not be started. Try again; if the problem continues, restart the app or device.',
   );
+  String get cameraLensFallbackMessage => pick(
+    tr: 'İstenen kamera yok, diğer kamera kullanılıyor.',
+    en: 'Requested camera is unavailable; using the other camera.',
+  );
+  String get cameraNotFoundMessage =>
+      pick(tr: 'Kamera bulunamadı.', en: 'No camera was found on this device.');
   String get viewResult => pick(tr: 'Sonucu Gör', en: 'View Result');
   String validSamples(int count) =>
       pick(tr: 'Geçerli örnek: $count', en: 'Valid samples: $count');
@@ -2528,6 +2555,8 @@ class AppLocalizations {
   );
   String repetitionProgress(int current, int target) =>
       pick(tr: '$current / $target tekrar', en: '$current / $target reps');
+  String openEndedRepetitionProgress(int current) =>
+      pick(tr: '$current tekrar', en: '$current reps');
   String get finalSetCompleted =>
       pick(tr: 'Son set tamamlandı.', en: 'Final set completed.');
   String get setCompletedContinue => pick(
@@ -2567,6 +2596,12 @@ class AppLocalizations {
   String get liveTrackingReacquiringMessage => pick(
     tr: 'Kısa süre sabit kal. Analiz güvenli olduğunda devam edecek.',
     en: 'Hold still briefly. Analysis will resume when tracking is stable.',
+  );
+  String get liveTrackingSinglePersonTitle =>
+      pick(tr: 'Kadrajda tek kişi kalın', en: 'Stay alone in frame');
+  String get liveTrackingSinglePersonMessage => pick(
+    tr: 'Kişi takibi kayboldu. Sayım ve süre duraklatıldı; tek kişi sabit kalınca devam edecek.',
+    en: 'Person lock was lost. Counting and timing are paused; stay alone and steady in frame to resume.',
   );
   String get pauseWorkout => pick(tr: 'Duraklat', en: 'Pause');
   String get resumeWorkout => pick(tr: 'Devam Et', en: 'Resume');

@@ -1,0 +1,592 @@
+{
+  "exerciseId": "plank",
+  "frameCount": 14,
+  "holdSeconds": 3.0,
+  "states": [
+    {
+      "step": "initial",
+      "frameIndex": null,
+      "timestampMs": null,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "READY",
+        "holdEnginePhase": "ready",
+        "isHolding": false,
+        "currentHoldSeconds": 0.0,
+        "bestHoldSeconds": 0.0,
+        "isFormBad": false,
+        "currentAngle": 0.0,
+        "selectedHoldSide": null,
+        "holdFeedbackCode": "preparePosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": false,
+        "holdMeasurementConfidence": null,
+        "feedbackMessage": "Pozisyonu hazırla.",
+        "hasLandmarks": false,
+        "landmarkCount": null,
+        "currentHoldSignalValues": {},
+        "holdSignalValidity": {}
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 0,
+      "timestampMs": 0,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "WAITING",
+        "holdEnginePhase": "ready",
+        "isHolding": false,
+        "currentHoldSeconds": 0.0,
+        "bestHoldSeconds": 0.0,
+        "isFormBad": false,
+        "currentAngle": 180.0,
+        "selectedHoldSide": null,
+        "holdFeedbackCode": "bodyNotVisible",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": false,
+        "holdMeasurementConfidence": null,
+        "feedbackMessage": "Vücut net görünmüyor.",
+        "hasLandmarks": true,
+        "landmarkCount": 0,
+        "currentHoldSignalValues": {},
+        "holdSignalValidity": {}
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 1,
+      "timestampMs": 100,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 0.0,
+        "bestHoldSeconds": 0.0,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 2,
+      "timestampMs": 350,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 0.25,
+        "bestHoldSeconds": 0.25,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 3,
+      "timestampMs": 600,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 0.5,
+        "bestHoldSeconds": 0.5,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 4,
+      "timestampMs": 850,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 0.75,
+        "bestHoldSeconds": 0.75,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 5,
+      "timestampMs": 1100,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 1.0,
+        "bestHoldSeconds": 1.0,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 6,
+      "timestampMs": 1350,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 1.25,
+        "bestHoldSeconds": 1.25,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 7,
+      "timestampMs": 1600,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 1.5,
+        "bestHoldSeconds": 1.5,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 8,
+      "timestampMs": 1850,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 1.75,
+        "bestHoldSeconds": 1.75,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 9,
+      "timestampMs": 2100,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 2.0,
+        "bestHoldSeconds": 2.0,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 10,
+      "timestampMs": 2350,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 2.25,
+        "bestHoldSeconds": 2.25,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 11,
+      "timestampMs": 2600,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 2.5,
+        "bestHoldSeconds": 2.5,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 12,
+      "timestampMs": 2850,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 2.75,
+        "bestHoldSeconds": 2.75,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    },
+    {
+      "step": "frame",
+      "frameIndex": 13,
+      "timestampMs": 3100,
+      "state": {
+        "analysisKind": "hold",
+        "currentPhase": "HOLDING",
+        "holdEnginePhase": "holding",
+        "isHolding": true,
+        "currentHoldSeconds": 3.0,
+        "bestHoldSeconds": 3.0,
+        "isFormBad": false,
+        "currentAngle": 168.690068,
+        "selectedHoldSide": "left",
+        "holdFeedbackCode": "holdPosition",
+        "isHoldVisibilitySuspended": false,
+        "hadHoldFormBreak": false,
+        "isHoldMeasurementFrameAccepted": true,
+        "holdMeasurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 1.0,
+          "combined": 0.979381,
+          "issues": []
+        },
+        "feedbackMessage": "Pozisyonu koru.",
+        "hasLandmarks": true,
+        "landmarkCount": 33,
+        "currentHoldSignalValues": {
+          "alignment": 168.690068,
+          "support": 90.0,
+          "extension": 165.963757
+        },
+        "holdSignalValidity": {
+          "alignment": true,
+          "support": true,
+          "extension": true
+        }
+      }
+    }
+  ]
+}

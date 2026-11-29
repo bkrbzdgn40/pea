@@ -1,0 +1,481 @@
+{
+  "detailedReport": {
+    "isHoldSession": false,
+    "hasRepDetails": true,
+    "hasScoreData": true,
+    "totalReps": 2,
+    "validReps": 2,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "unknownReps": 0,
+    "averageScore": 91.166556,
+    "bestScore": 91.166556,
+    "worstScore": 91.166556,
+    "formWarningCount": 0,
+    "formViolationCount": 0,
+    "coverageDropCount": 0,
+    "sideSwitchCount": 0,
+    "totalHoldSeconds": 0.0,
+    "bestHoldSeconds": 0.0,
+    "formBreakCount": 0,
+    "topIssues": [],
+    "bestReps": [
+      {
+        "repIndex": 1,
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "recordedAt": "2026-01-01T12:00:03.000Z",
+        "validationStatus": "valid",
+        "validationReasons": [],
+        "score": 91.166556,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "feedback": "Başarılı!",
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSideLabel": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "selectedSide": "left",
+        "coverageQuality": 1.0
+      },
+      {
+        "repIndex": 2,
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "recordedAt": "2026-01-01T12:00:05.625Z",
+        "validationStatus": "valid",
+        "validationReasons": [],
+        "score": 91.166556,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "feedback": "Başarılı!",
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSideLabel": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "selectedSide": "left",
+        "coverageQuality": 1.0
+      }
+    ],
+    "weakestReps": [
+      {
+        "repIndex": 1,
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "recordedAt": "2026-01-01T12:00:03.000Z",
+        "validationStatus": "valid",
+        "validationReasons": [],
+        "score": 91.166556,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "feedback": "Başarılı!",
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSideLabel": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "selectedSide": "left",
+        "coverageQuality": 1.0
+      },
+      {
+        "repIndex": 2,
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "recordedAt": "2026-01-01T12:00:05.625Z",
+        "validationStatus": "valid",
+        "validationReasons": [],
+        "score": 91.166556,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "feedback": "Başarılı!",
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSideLabel": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "selectedSide": "left",
+        "coverageQuality": 1.0
+      }
+    ],
+    "summaryMessage": "2 tekrar sayıldı: 2 tanesi geçerli. Ortalama skor 91.",
+    "recommendations": [
+      "Genel kalite dengeli görünüyor; aynı kontrolü koruyarak tekrar sayısını kademeli artır."
+    ]
+  },
+  "summaryOnlyReport": {
+    "isHoldSession": false,
+    "hasRepDetails": false,
+    "hasScoreData": true,
+    "totalReps": 2,
+    "validReps": 2,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "unknownReps": 0,
+    "averageScore": 91.166556,
+    "bestScore": 91.166556,
+    "worstScore": 91.166556,
+    "formWarningCount": 0,
+    "formViolationCount": 0,
+    "coverageDropCount": 0,
+    "sideSwitchCount": 0,
+    "totalHoldSeconds": 0.0,
+    "bestHoldSeconds": 0.0,
+    "formBreakCount": 0,
+    "topIssues": [],
+    "bestReps": [],
+    "weakestReps": [],
+    "summaryMessage": "Bu oturumda tekrar detayları yok; yalnızca özet verileri gösteriliyor.",
+    "recommendations": [
+      "Bu rapor özet veriye dayanıyor; benzer bir sonraki sette tekrar detaylarını da incelemek faydalı olur."
+    ]
+  },
+  "firestoreSessionDocument": {
+    "id": "session_1767268805625000",
+    "ownerId": "replay-owner",
+    "exerciseType": "squat",
+    "analysisKind": "rangeRep",
+    "startedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:00.000Z"
+    },
+    "endedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:05.625Z"
+    },
+    "durationSeconds": 5,
+    "totalReps": 2,
+    "validReps": 2,
+    "lowConfidenceReps": 0,
+    "invalidReps": 0,
+    "averageScore": 91.166556,
+    "bestScore": 91.166556,
+    "worstScore": 91.166556,
+    "formWarningCount": 0,
+    "holdDurationSeconds": 0.0,
+    "bestHoldSeconds": 0.0,
+    "holdFormBreakCount": 0,
+    "preparationOutcome": "passed",
+    "measurementQuality": "high",
+    "averageMeasurementConfidence": 0.973374,
+    "measurementSampleCount": 2,
+    "timezoneOffsetMinutes": 0,
+    "createdAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:05.625Z"
+    },
+    "updatedAt": {
+      "_firestoreTimestamp": "2026-01-01T12:00:05.625Z"
+    }
+  },
+  "firestoreRepDocuments": [
+    {
+      "docId": "rep_0001",
+      "payload": {
+        "id": "rep_0001",
+        "ownerId": "replay-owner",
+        "sessionId": "session_1767268805625000",
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "repIndex": 1,
+        "score": 91.166556,
+        "isValid": true,
+        "validationStatus": "valid",
+        "invalidReason": null,
+        "validationReasons": [],
+        "endedAt": {
+          "_firestoreTimestamp": "2026-01-01T12:00:03.000Z"
+        },
+        "durationSeconds": 1.875,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSide": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "coverageQuality": 1.0,
+        "feedback": "Başarılı!",
+        "createdAt": {
+          "_firestoreTimestamp": "2026-01-01T12:00:03.000Z"
+        }
+      }
+    },
+    {
+      "docId": "rep_0002",
+      "payload": {
+        "id": "rep_0002",
+        "ownerId": "replay-owner",
+        "sessionId": "session_1767268805625000",
+        "exerciseType": "squat",
+        "analysisKind": "rangeRep",
+        "repIndex": 2,
+        "score": 91.166556,
+        "isValid": true,
+        "validationStatus": "valid",
+        "invalidReason": null,
+        "validationReasons": [],
+        "endedAt": {
+          "_firestoreTimestamp": "2026-01-01T12:00:05.625Z"
+        },
+        "durationSeconds": 1.875,
+        "minPrimaryMetric": 84.000333,
+        "worstFormMetric": 90.0,
+        "descentMillis": 750,
+        "ascentMillis": 500,
+        "hadFormViolation": false,
+        "hadCoverageDrop": false,
+        "switchedSideDuringRep": false,
+        "completedPhaseSequence": true,
+        "selectedSide": "left",
+        "measurementConfidence": {
+          "landmarkLikelihood": 0.95,
+          "signalAvailability": 1.0,
+          "geometryPlausibility": 1.0,
+          "temporalContinuity": 0.959683,
+          "combined": 0.973374,
+          "issues": []
+        },
+        "confidence": 0.973374,
+        "primaryRom": 57.999226,
+        "eccentricMillis": 750,
+        "concentricMillis": 500,
+        "tempoMeasurementStatus": "eligible",
+        "tempoMeasurementIssues": [],
+        "tempoQuality": "target",
+        "tempoSeverity": "none",
+        "tempoReasons": [],
+        "tempoIncludedInScore": true,
+        "tempoTotalMillis": 1875,
+        "techniqueObservations": [
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "peak",
+            "referencePhase": "descending",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          },
+          {
+            "type": "torsoDrift",
+            "code": "squat_torso_drift_observed",
+            "severity": "info",
+            "phase": "ascending",
+            "referencePhase": "peak",
+            "measuredValue": 90.0,
+            "referenceValue": 90.0
+          }
+        ],
+        "coverageQuality": 1.0,
+        "feedback": "Başarılı!",
+        "createdAt": {
+          "_firestoreTimestamp": "2026-01-01T12:00:05.625Z"
+        }
+      }
+    }
+  ]
+}

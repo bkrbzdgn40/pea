@@ -39,4 +39,25 @@ void main() {
       82.5,
     );
   });
+
+  test('returns null for averageScore when no scored sessions exist', () {
+    final unscoredStats = WorkoutStatistics(
+      snapshotSessionCount: 2,
+      snapshotTotalReps: 0,
+      currentWeekAnalysisCount: 1,
+      currentWeekRepCount: 0,
+      chronologicalScoreSamples: [],
+      averageScore: null,
+      bestScore: null,
+      exerciseSessionCounts: {},
+    );
+
+    expect(
+      calculator.currentValue(
+        type: WorkoutGoalType.averageScore,
+        statistics: unscoredStats,
+      ),
+      isNull,
+    );
+  });
 }

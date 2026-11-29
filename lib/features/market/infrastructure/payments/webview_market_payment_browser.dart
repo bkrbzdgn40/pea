@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -34,10 +36,10 @@ class _WebViewMarketPaymentBrowser implements MarketPaymentBrowser {
     required MarketPaymentBrowserUriCallback onPageFinished,
     required MarketPaymentBrowserErrorCallback onMainFrameError,
   }) : _controller = WebViewController() {
-    _controller
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0x00000000))
-      ..setNavigationDelegate(
+    unawaited(_controller.setJavaScriptMode(JavaScriptMode.unrestricted));
+    unawaited(_controller.setBackgroundColor(const Color(0x00000000)));
+    unawaited(
+      _controller.setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) {
             final uri = Uri.tryParse(request.url);
@@ -66,8 +68,9 @@ class _WebViewMarketPaymentBrowser implements MarketPaymentBrowser {
             }
           },
         ),
-      )
-      ..loadRequest(initialUri);
+      ),
+    );
+    unawaited(_controller.loadRequest(initialUri));
   }
 
   final WebViewController _controller;

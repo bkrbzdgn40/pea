@@ -10,7 +10,7 @@ class RangeRepRomScoreResult {
   });
 
   final RangeRepRomRegion region;
-  final double score;
+  final double? score;
   final double achievedRom;
   final double minimumAcceptableRom;
   final double targetRom;
@@ -20,11 +20,15 @@ class LegacyRangeRepScorer {
   const LegacyRangeRepScorer();
 
   /// Compatibility scoring for angle-based exercises. The score saturates at
-  /// 100 once the target minimum angle is reached or exceeded.
-  double calculateRomScore({
+  /// 100 once the target minimum angle is reached or exceeded, and returns `null`
+  /// when no positive target angle is configured.
+  double? calculateRomScore({
     required double minAngle,
     required double targetMinAngle,
   }) {
+    if (targetMinAngle <= 0) {
+      return null;
+    }
     return (100 - (minAngle - targetMinAngle)).clamp(0, 100).toDouble();
   }
 
@@ -32,7 +36,7 @@ class LegacyRangeRepScorer {
   ///
   /// The legacy numeric score curve is preserved by expressing the same
   /// target-relative deficit in ROM space. Extra ROM beyond [targetRom] never
-  /// awards more than 100 points.
+  /// awards more than 100 points. Returns `null` score when [targetRom] is 0.
   RangeRepRomScoreResult calculateSaturatingRomScore({
     required double achievedRom,
     required double minimumAcceptableRom,
@@ -50,8 +54,8 @@ class LegacyRangeRepScorer {
         ? RangeRepRomRegion.acceptable
         : RangeRepRomRegion.insufficient;
 
-    final score = normalizedTarget <= 0
-        ? 100.0
+    final double? score = normalizedTarget <= 0
+        ? null
         : (100.0 - (normalizedTarget - normalizedAchievedRom))
               .clamp(0.0, 100.0)
               .toDouble();

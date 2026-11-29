@@ -20,4 +20,4 @@ Aşağıdaki R6 belgeleri ait oldukları eski turda blocker kaydetmiştir:
 - `r6-wave-c-sit-up-results.md`
 - `r6-wave-c-triceps-dip-results.md`
 
-Proje sahibinin 25 Temmuz 2026 tarihli güncel fonksiyonel kontrolünde Jumping Jack, Sit-up ve Bench Dip dahil 18 hareketin tamamı çalıştırılmış ve analiz doğru bulunmuştur. Bu iki kanıt kümesi çelişkili görünmemelidir: biri eski SHA/turun failure kaydı, diğeri metadata'sı eksik güncel fonksiyonel smoke check'tir.
+Bu üç kayıt R6 Wave C'de `rep_count = 0` (`Blocked / Deferred`) ürettiği için güncel matriste de bloklu kalır ve ilgili hareketler `experimental` (`Deneysel`) seviyesinde işaretlenir. Proje sahibinin 25 Temmuz 2026 tarihli metadata'sız smoke beyanı bu R6 teknik kanıtını geçersiz kılmaz; güncel 34 hareketlik doğrulama ve olgunluk durumu için `docs/current_exercise_validation_matrix.md` esas alınır.

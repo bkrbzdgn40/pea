@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 
+import '../../application/common_frame_pose_pipeline.dart';
 import '../../application/preparation_frame_assessment_evaluator.dart';
 import '../../domain/models/setup_camera_view_orientation.dart';
 import '../../domain/models/setup_framing_geometry.dart';
@@ -103,7 +106,7 @@ final preparationPoseDetectorProvider = Provider.autoDispose<PoseDetector>((
   );
 
   ref.onDispose(() {
-    detector.close();
+    unawaited(detector.close());
   });
 
   return detector;
@@ -122,7 +125,7 @@ class PreparationCameraController
 
   final InputImageConverter _inputImageConverter = const InputImageConverter();
   bool _isProcessing = false;
-  DateTime? _lastAnalysisStartedAt;
+  DateTime? _nextAllowedAnalysisAt;
 
   @override
   PreparationCameraState build() {
@@ -143,18 +146,19 @@ class PreparationCameraController
     }
 
     try {
-      final inputImage = _inputImageConverter.convert(
+      final conversionResult = _inputImageConverter.convert(
         image,
         sensorOrientation: sensorOrientation,
         deviceOrientation: deviceOrientation,
         lensDirection: lensDirection,
       );
-      if (inputImage == null) {
-        clear();
-        return;
+      switch (conversionResult) {
+        case InputImageConversionSuccess(:final inputImage):
+          await _processInputImage(inputImage);
+        case InputImageConversionFailure():
+          clear();
+          return;
       }
-
-      await _processInputImage(inputImage);
     } catch (_) {
       clear();
     } finally {
@@ -182,13 +186,20 @@ class PreparationCameraController
   }
 
   bool _beginFrame(DateTime now) {
-    if (_isProcessing ||
-        (_lastAnalysisStartedAt != null &&
-            now.difference(_lastAnalysisStartedAt!) < _analysisFrameInterval)) {
+    if (_isProcessing) {
       return false;
     }
 
-    _lastAnalysisStartedAt = now;
+    final nextDeadline = computeNextFrameDeadline(
+      nextAllowedAt: _nextAllowedAnalysisAt,
+      now: now,
+      interval: _analysisFrameInterval,
+    );
+    if (nextDeadline == null) {
+      return false;
+    }
+
+    _nextAllowedAnalysisAt = nextDeadline;
     _isProcessing = true;
     return true;
   }

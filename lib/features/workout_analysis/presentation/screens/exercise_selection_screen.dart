@@ -292,16 +292,22 @@ class _ExerciseSelectionScreenState
     );
     ref.read(selectedExerciseProvider.notifier).state = definition.type;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+      ),
     );
   }
 
   void _openGuide(ExerciseType exercise) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => GuideScreen(initialExercise: exercise)),
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GuideScreen(initialExercise: exercise),
+        ),
+      ),
     );
   }
 }
@@ -800,14 +806,21 @@ class _ExerciseSelectionCard extends StatelessWidget {
       definition.type.bodyRegion,
     );
     final trackingType = _trackingTypeLabel(context, definition.trackingType);
+    final maturityLabel = _maturityBadgeLabel(
+      localizations,
+      definition.maturity,
+    );
     final actionLabel = isActive
         ? localizations.startAnalysis
         : localizations.openGuide;
+    final semanticsLabel = maturityLabel == null
+        ? '$title, $bodyRegion, $trackingType'
+        : '$title, $bodyRegion, $trackingType, $maturityLabel';
 
     return Semantics(
       button: true,
       enabled: true,
-      label: '$title, $bodyRegion, $trackingType',
+      label: semanticsLabel,
       hint: actionLabel,
       child: AppSurfaceCard(
         padding: EdgeInsets.zero,
@@ -884,6 +897,23 @@ class _ExerciseSelectionCard extends StatelessWidget {
                               label: '$bodyRegion • $trackingType',
                               showIcon: false,
                             ),
+                            if (isActive && maturityLabel != null)
+                              AppStatusChip(
+                                key: ValueKey<String>(
+                                  'exercise-maturity-badge-${definition.type.id}',
+                                ),
+                                label: maturityLabel,
+                                tone:
+                                    definition.maturity ==
+                                        ExerciseMaturity.experimental
+                                    ? AppStatusTone.caution
+                                    : AppStatusTone.accent,
+                                icon:
+                                    definition.maturity ==
+                                        ExerciseMaturity.experimental
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.science_outlined,
+                              ),
                             if (!isActive)
                               AppStatusChip(
                                 label: localizations.guideAvailable,
@@ -925,6 +955,17 @@ String _bodyRegionLabel(
     ExerciseBodyRegion.upperBody => localizations.upperBody,
     ExerciseBodyRegion.core => localizations.core,
     ExerciseBodyRegion.fullBody => localizations.fullBody,
+  };
+}
+
+String? _maturityBadgeLabel(
+  AppLocalizations localizations,
+  ExerciseMaturity maturity,
+) {
+  return switch (maturity) {
+    ExerciseMaturity.validated => null,
+    ExerciseMaturity.beta => localizations.exerciseMaturityBeta,
+    ExerciseMaturity.experimental => localizations.exerciseMaturityExperimental,
   };
 }
 

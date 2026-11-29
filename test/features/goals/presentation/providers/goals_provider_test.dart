@@ -35,7 +35,7 @@ void main() {
   });
 
   test('saved goals use trusted session statistics for progress', () async {
-    final now = DateTime.now();
+    final now = DateTime(2026, 1, 11, 23, 59, 59);
     final weekStart = startOfCurrentWeek(now);
     final repository = _MemoryGoalRepository(
       goals: [
@@ -65,6 +65,7 @@ void main() {
       overrides: [
         currentUserIdProvider.overrideWithValue('user-1'),
         workoutGoalRepositoryProvider.overrideWithValue(repository),
+        goalsClockProvider.overrideWithValue(() => now),
         userSessionsSnapshotProvider.overrideWith(
           (ref) async => UserSessionsSnapshot(
             sessions: [
@@ -102,6 +103,60 @@ void main() {
     expect(state.activeGoal?.currentValue, 2);
     expect(state.pausedGoals.single.currentValue, 20);
   });
+
+  test(
+    'keeps averageScore goal currentValue null when only unscored sessions exist',
+    () async {
+      final now = DateTime.utc(2026, 8, 5, 12);
+      final repository = _MemoryGoalRepository(
+        goals: [
+          UserWorkoutGoal(
+            id: 'averageScore',
+            ownerId: 'user-1',
+            type: WorkoutGoalType.averageScore,
+            period: WorkoutGoalPeriod.allTime,
+            targetValue: 85,
+            status: WorkoutGoalStatus.active,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('user-1'),
+          workoutGoalRepositoryProvider.overrideWithValue(repository),
+          userSessionsSnapshotProvider.overrideWith(
+            (ref) async => UserSessionsSnapshot(
+              sessions: [
+                buildWorkoutSession(
+                  id: 'hold-only',
+                  startedAt: now,
+                  analysisKind: 'hold',
+                  exerciseType: 'plank',
+                  totalReps: 0,
+                  averageScore: null,
+                  bestScore: null,
+                  worstScore: null,
+                  preparationOutcome: PreparationOutcome.passed,
+                  measurementQuality: SessionMeasurementQuality.high,
+                  averageMeasurementConfidence: 0.94,
+                  measurementSampleCount: 10,
+                ),
+              ],
+              source: UserSessionsSnapshotSource.real,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final state = await container.read(goalsProvider.future);
+
+      expect(state.activeGoal?.currentValue, isNull);
+      expect(state.activeGoal?.isCompleted, isFalse);
+    },
+  );
 
   test(
     'activating a goal pauses the previous goal and refreshes state',
@@ -170,6 +225,66 @@ void main() {
       GoalManagementError.invalidTarget,
     );
   });
+
+  test(
+    'isolates weekly progress across Sunday night and Monday midnight using goalsClockProvider',
+    () async {
+      final mondayNow = DateTime(2026, 1, 12, 0, 5);
+      final repository = _MemoryGoalRepository(
+        goals: [
+          UserWorkoutGoal(
+            id: 'weeklySessions',
+            ownerId: 'user-1',
+            type: WorkoutGoalType.weeklySessions,
+            period: WorkoutGoalPeriod.weekly,
+            targetValue: 4,
+            status: WorkoutGoalStatus.active,
+            createdAt: mondayNow,
+            updatedAt: mondayNow,
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('user-1'),
+          workoutGoalRepositoryProvider.overrideWithValue(repository),
+          goalsClockProvider.overrideWithValue(() => mondayNow),
+          userSessionsSnapshotProvider.overrideWith(
+            (ref) async => UserSessionsSnapshot(
+              sessions: [
+                buildWorkoutSession(
+                  id: 'prev-sunday-night',
+                  startedAt: DateTime(2026, 1, 11, 23, 59),
+                  totalReps: 12,
+                  averageScore: 85,
+                  preparationOutcome: PreparationOutcome.passed,
+                  measurementQuality: SessionMeasurementQuality.high,
+                  averageMeasurementConfidence: 0.9,
+                  measurementSampleCount: 12,
+                ),
+                buildWorkoutSession(
+                  id: 'current-monday-early',
+                  startedAt: DateTime(2026, 1, 12, 0, 1),
+                  totalReps: 15,
+                  averageScore: 88,
+                  preparationOutcome: PreparationOutcome.passed,
+                  measurementQuality: SessionMeasurementQuality.high,
+                  averageMeasurementConfidence: 0.92,
+                  measurementSampleCount: 15,
+                ),
+              ],
+              source: UserSessionsSnapshotSource.real,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final state = await container.read(goalsProvider.future);
+
+      expect(state.activeGoal?.currentValue, 1);
+    },
+  );
 }
 
 class _MemoryGoalRepository implements WorkoutGoalRepository {

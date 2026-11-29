@@ -42,10 +42,10 @@ class RangeRepRepTelemetrySnapshot {
     this.lastRepTempoAssessment,
     this.lastRepTempoIncludedInScore = false,
     this.hasLastRepBreakdown = false,
-    this.lastRepRomScore = 0.0,
-    this.lastRepDescentScore = 0.0,
-    this.lastRepAscentScore = 0.0,
-    this.lastRepWorstBackAngle = 0.0,
+    this.lastRepRomScore,
+    this.lastRepDescentScore,
+    this.lastRepAscentScore,
+    this.lastRepWorstBackAngle,
     this.lastRepHadFormViolation = false,
   });
 
@@ -74,10 +74,10 @@ class RangeRepRepTelemetrySnapshot {
   final RepTempoAssessment? lastRepTempoAssessment;
   final bool lastRepTempoIncludedInScore;
   final bool hasLastRepBreakdown;
-  final double lastRepRomScore;
-  final double lastRepDescentScore;
-  final double lastRepAscentScore;
-  final double lastRepWorstBackAngle;
+  final double? lastRepRomScore;
+  final double? lastRepDescentScore;
+  final double? lastRepAscentScore;
+  final double? lastRepWorstBackAngle;
   final bool lastRepHadFormViolation;
 }
 
@@ -270,10 +270,10 @@ class WorkoutCalibrationMetricsBuilder {
       lastRepTempoIncludedInScore:
           lastBreakdown?.tempoIncludedInFinalScore ?? false,
       hasLastRepBreakdown: lastBreakdown != null,
-      lastRepRomScore: lastBreakdown?.romScore ?? 0,
-      lastRepDescentScore: lastBreakdown?.descentScore ?? 0,
-      lastRepAscentScore: lastBreakdown?.ascentScore ?? 0,
-      lastRepWorstBackAngle: lastBreakdown?.worstBackAngle ?? 0,
+      lastRepRomScore: lastBreakdown?.romScore,
+      lastRepDescentScore: lastBreakdown?.descentScore,
+      lastRepAscentScore: lastBreakdown?.ascentScore,
+      lastRepWorstBackAngle: lastBreakdown?.worstBackAngle,
       lastRepHadFormViolation: lastBreakdown?.hadFormViolation ?? false,
     );
   }

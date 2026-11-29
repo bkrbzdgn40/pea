@@ -1,0 +1,3 @@
+# Synthetic JWT fixtures in a redaction test (not real secrets); literal split at HEAD in 97ee1b1.
+df5123ff3f0fc9d5f077f36129336face3e077ce:test/tool/long_session_profile_test.dart:pea-jwt-or-eyj-token:175
+df5123ff3f0fc9d5f077f36129336face3e077ce:test/tool/long_session_profile_test.dart:pea-jwt-or-eyj-token:240

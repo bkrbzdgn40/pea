@@ -103,8 +103,30 @@ void main() {
 
     final statistics = calculator.calculate(sessions);
 
-    expect(statistics.averageScore, 0);
-    expect(statistics.bestScore, 0);
+    expect(statistics.averageScore, isNull);
+    expect(statistics.bestScore, isNull);
+    expect(statistics.chronologicalScoreSamples, isEmpty);
+  });
+
+  test('skips rangeRep sessions whose scores are null', () {
+    final calculator = WorkoutStatisticsCalculator(
+      clock: () => DateTime(2024, 1, 10, 12),
+    );
+    final sessions = [
+      buildWorkoutSession(
+        id: 'unscored-1',
+        startedAt: DateTime(2024, 1, 1, 9),
+        totalReps: 2,
+        averageScore: null,
+        bestScore: null,
+        worstScore: null,
+      ),
+    ];
+
+    final statistics = calculator.calculate(sessions);
+
+    expect(statistics.averageScore, isNull);
+    expect(statistics.bestScore, isNull);
     expect(statistics.chronologicalScoreSamples, isEmpty);
   });
 

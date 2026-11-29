@@ -89,12 +89,43 @@ void main() {
   });
 
   group('ExerciseDefinition.supported', () {
+    test(
+      'stores declared maturity on supported and unsupported definitions',
+      () {
+        final supported = ExerciseDefinition.supported(
+          type: ExerciseType.squat,
+          movementPattern: ExerciseMovementPattern.squat,
+          trackingType: ExerciseTrackingType.repetitions,
+          maturity: ExerciseMaturity.validated,
+          analysisEngines: _rangeRepEngines,
+          metricIds: _rangeRepMetrics,
+          feedbackRuleIds: _rangeRepFeedbackRules,
+          sessionSummaryFields: _rangeRepSummaryFields,
+          engineKind: EngineKind.rangeRep,
+          configAssetPath: 'assets/config/exercises/squat.json',
+          cameraViewContract: _sideViewContract(),
+          setupContract: _setupContract(),
+          rangeRepContract: RangeRepContracts.squat,
+          rangeRepValidationConfig: const RangeRepValidationConfig(),
+        );
+        const unsupported = ExerciseDefinition.unsupported(
+          type: ExerciseType.squat,
+          movementPattern: ExerciseMovementPattern.squat,
+          trackingType: ExerciseTrackingType.repetitions,
+        );
+
+        expect(supported.maturity, ExerciseMaturity.validated);
+        expect(unsupported.maturity, ExerciseMaturity.experimental);
+      },
+    );
+
     test('requires range-rep definitions to provide a validation config', () {
       expect(
         () => ExerciseDefinition.supported(
           type: ExerciseType.squat,
           movementPattern: ExerciseMovementPattern.squat,
           trackingType: ExerciseTrackingType.repetitions,
+          maturity: ExerciseMaturity.beta,
           analysisEngines: _rangeRepEngines,
           metricIds: _rangeRepMetrics,
           feedbackRuleIds: _rangeRepFeedbackRules,
@@ -115,6 +146,7 @@ void main() {
           type: ExerciseType.plank,
           movementPattern: ExerciseMovementPattern.coreHold,
           trackingType: ExerciseTrackingType.hold,
+          maturity: ExerciseMaturity.beta,
           analysisEngines: _holdEngines,
           metricIds: _holdMetrics,
           feedbackRuleIds: _holdFeedbackRules,

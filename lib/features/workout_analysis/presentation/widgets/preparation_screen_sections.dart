@@ -182,17 +182,31 @@ class PreparationNotices extends StatelessWidget {
   const PreparationNotices({
     super.key,
     required this.fallbackMessage,
+    this.cameraLensFallbackMessage,
     required this.hasConfigError,
     required this.onRetryConfig,
   });
 
   final String? fallbackMessage;
+  final String? cameraLensFallbackMessage;
   final bool hasConfigError;
   final VoidCallback onRetryConfig;
 
   @override
   Widget build(BuildContext context) {
-    if (fallbackMessage == null && !hasConfigError) {
+    final items = <Widget>[
+      if (fallbackMessage != null)
+        PreparationMessageCard(message: fallbackMessage!),
+      if (cameraLensFallbackMessage != null)
+        PreparationMessageCard(
+          key: const ValueKey<String>(
+            'preparation-camera-lens-fallback-notice',
+          ),
+          message: cameraLensFallbackMessage!,
+        ),
+      if (hasConfigError) PreparationConfigError(onRetry: onRetryConfig),
+    ];
+    if (items.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -201,11 +215,10 @@ class PreparationNotices extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (fallbackMessage != null)
-            PreparationMessageCard(message: fallbackMessage!),
-          if (fallbackMessage != null && hasConfigError)
-            const SizedBox(height: AppSpacing.xs),
-          if (hasConfigError) PreparationConfigError(onRetry: onRetryConfig),
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.xs),
+            items[i],
+          ],
         ],
       ),
     );

@@ -447,12 +447,15 @@ class _SecondaryWorkoutMetricCard extends ConsumerWidget {
     final isLowConfidenceLastRep =
         metric.lastValidationStatus == 'low confidence' ||
         metric.lastValidationStatus == 'lowConfidence';
-    final hasRepScore = metric.repCount > 0 && !isInvalidLastAttempt;
+    final hasRepScore =
+        metric.repCount > 0 &&
+        !isInvalidLastAttempt &&
+        metric.lastRepScore != null;
     final String value;
     if (isHoldAnalysis) {
       value = formatHoldSeconds(metric.bestHoldSeconds);
     } else if (hasRepScore) {
-      value = metric.lastRepScore.toString();
+      value = metric.lastRepScore!.toString();
     } else {
       value = '—';
     }
