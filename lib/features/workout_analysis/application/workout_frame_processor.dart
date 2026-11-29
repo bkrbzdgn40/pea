@@ -142,12 +142,14 @@ class WorkoutFrameProcessor {
         const ExerciseMetricsExtractor(),
     PoseQualityPolicy poseQualityPolicy = const PoseQualityPolicy(),
     Duration poseDetectionTimeout = defaultWorkoutPoseDetectionTimeout,
+    Stopwatch Function() processingStopwatchFactory = Stopwatch.new,
   }) : _runtime = runtime,
        _clock = clock,
        _callbacks = callbacks,
        _metricsExtractor = metricsExtractor,
        _poseQualityPolicy = poseQualityPolicy,
-       _poseDetectionTimeout = poseDetectionTimeout {
+       _poseDetectionTimeout = poseDetectionTimeout,
+       _processingStopwatchFactory = processingStopwatchFactory {
     if (poseDetectionTimeout <= Duration.zero) {
       throw ArgumentError.value(
         poseDetectionTimeout,
@@ -163,6 +165,7 @@ class WorkoutFrameProcessor {
   final ExerciseMetricsExtractor _metricsExtractor;
   final PoseQualityPolicy _poseQualityPolicy;
   final Duration _poseDetectionTimeout;
+  final Stopwatch Function() _processingStopwatchFactory;
 
   bool _isSuspendedAfterTimeout = false;
   bool _hasTemporalCameraContext = false;
@@ -231,7 +234,7 @@ class WorkoutFrameProcessor {
       return const WorkoutFrameProcessingOutcome.throttledDrop();
     }
 
-    final processingStopwatch = Stopwatch()..start();
+    final processingStopwatch = _processingStopwatchFactory()..start();
     if (_diagnosticsEnabled) {
       _diagnostics.recordAnalysisAttempt();
     }
@@ -290,7 +293,7 @@ class WorkoutFrameProcessor {
     }
 
     final now = _clock();
-    final processingStopwatch = Stopwatch()..start();
+    final processingStopwatch = _processingStopwatchFactory()..start();
     if (_diagnosticsEnabled) {
       _diagnostics.recordAnalysisAttempt();
     }

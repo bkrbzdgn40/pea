@@ -25,7 +25,9 @@ void main() {
     expect(controller.state.countdownValue, isNull);
   });
 
-  test('runs a 3-2-1 countdown after stable readiness', () async {
+  testWidgets('runs a 3-2-1 countdown after stable readiness', (
+    WidgetTester tester,
+  ) async {
     final controller = LivePauseController(
       thresholds: LivePauseThresholds(
         countdownFrom: 3,
@@ -45,13 +47,13 @@ void main() {
     expect(controller.state.phase, LivePausePhase.resumeCountingDown);
     expect(controller.state.countdownValue, 3);
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(controller.state.countdownValue, 2);
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(controller.state.countdownValue, 1);
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(controller.state.phase, LivePausePhase.active);
   });
 

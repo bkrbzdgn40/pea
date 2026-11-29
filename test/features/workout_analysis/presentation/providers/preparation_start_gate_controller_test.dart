@@ -6,7 +6,9 @@ import 'package:pose_estimation_app/features/workout_analysis/presentation/provi
 void main() {
   final startedAt = DateTime.utc(2026, 7, 26, 12);
 
-  test('counts down before approving stable readiness', () async {
+  testWidgets('counts down before approving stable readiness', (
+    WidgetTester tester,
+  ) async {
     var now = startedAt;
     final controller = PreparationStartGateController(
       thresholds: PreparationStartGateThresholds(
@@ -16,39 +18,43 @@ void main() {
       clock: () => now,
       initialReadiness: _snapshot(SetupReadinessPhase.noPerson, now),
     );
-    addTearDown(controller.dispose);
+    try {
+      controller.arm();
+      expect(controller.state.phase, PreparationStartGatePhase.monitoring);
 
-    controller.arm();
-    expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+      now = now.add(const Duration(seconds: 2));
+      controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
 
-    now = now.add(const Duration(seconds: 2));
-    controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
+      expect(controller.state.phase, PreparationStartGatePhase.countingDown);
+      expect(controller.state.countdownValue, 3);
+      expect(
+        controller.state.approvalSource,
+        PreparationStartApprovalSource.readiness,
+      );
 
-    expect(controller.state.phase, PreparationStartGatePhase.countingDown);
-    expect(controller.state.countdownValue, 3);
-    expect(
-      controller.state.approvalSource,
-      PreparationStartApprovalSource.readiness,
-    );
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(controller.state.countdownValue, 2);
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
-    expect(controller.state.countdownValue, 2);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(controller.state.countdownValue, 1);
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
-    expect(controller.state.countdownValue, 1);
+      now = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 20));
 
-    now = now.add(const Duration(seconds: 3));
-    await Future<void>.delayed(const Duration(milliseconds: 25));
-
-    expect(controller.state.phase, PreparationStartGatePhase.approved);
-    expect(
-      controller.state.approvalSource,
-      PreparationStartApprovalSource.readiness,
-    );
-    expect(controller.state.approvedAt, now);
+      expect(controller.state.phase, PreparationStartGatePhase.approved);
+      expect(
+        controller.state.approvalSource,
+        PreparationStartApprovalSource.readiness,
+      );
+      expect(controller.state.approvedAt, now);
+    } finally {
+      controller.dispose();
+    }
   });
 
-  test('cancels readiness countdown when readiness is lost', () async {
+  testWidgets('cancels readiness countdown when readiness is lost', (
+    WidgetTester tester,
+  ) async {
     var now = startedAt;
     final controller = PreparationStartGateController(
       thresholds: PreparationStartGateThresholds(
@@ -58,23 +64,27 @@ void main() {
       clock: () => now,
       initialReadiness: _snapshot(SetupReadinessPhase.ready, now),
     );
-    addTearDown(controller.dispose);
+    try {
+      controller.arm();
+      expect(controller.state.phase, PreparationStartGatePhase.countingDown);
 
-    controller.arm();
-    expect(controller.state.phase, PreparationStartGatePhase.countingDown);
+      now = now.add(const Duration(seconds: 1));
+      controller.updateReadiness(_snapshot(SetupReadinessPhase.offCenter, now));
 
-    now = now.add(const Duration(seconds: 1));
-    controller.updateReadiness(_snapshot(SetupReadinessPhase.offCenter, now));
+      expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+      expect(controller.state.countdownValue, isNull);
+      expect(controller.state.approvalSource, isNull);
 
-    expect(controller.state.phase, PreparationStartGatePhase.monitoring);
-    expect(controller.state.countdownValue, isNull);
-    expect(controller.state.approvalSource, isNull);
-
-    await Future<void>.delayed(const Duration(milliseconds: 70));
-    expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+    } finally {
+      controller.dispose();
+    }
   });
 
-  test('pauses a readiness countdown during brief evidence loss', () async {
+  testWidgets('pauses a readiness countdown during brief evidence loss', (
+    WidgetTester tester,
+  ) async {
     var now = startedAt;
     final controller = PreparationStartGateController(
       thresholds: PreparationStartGateThresholds(
@@ -84,33 +94,37 @@ void main() {
       clock: () => now,
       initialReadiness: _snapshot(SetupReadinessPhase.ready, now),
     );
-    addTearDown(controller.dispose);
+    try {
+      controller.arm();
+      expect(controller.state.countdownValue, 3);
 
-    controller.arm();
-    expect(controller.state.countdownValue, 3);
+      now = now.add(const Duration(milliseconds: 70));
+      controller.updateReadiness(
+        _snapshot(SetupReadinessPhase.temporarilyLost, now),
+      );
 
-    now = now.add(const Duration(milliseconds: 70));
-    controller.updateReadiness(
-      _snapshot(SetupReadinessPhase.temporarilyLost, now),
-    );
+      expect(controller.state.phase, PreparationStartGatePhase.countingDown);
+      expect(controller.state.countdownValue, 3);
 
-    expect(controller.state.phase, PreparationStartGatePhase.countingDown);
-    expect(controller.state.countdownValue, 3);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controller.state.countdownValue, 3);
 
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(controller.state.countdownValue, 3);
+      now = now.add(const Duration(milliseconds: 430));
+      controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
 
-    now = now.add(const Duration(milliseconds: 430));
-    controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(controller.state.countdownValue, 3);
 
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(controller.state.countdownValue, 3);
-
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(controller.state.countdownValue, 2);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(controller.state.countdownValue, 2);
+    } finally {
+      controller.dispose();
+    }
   });
 
-  test('pauses countdown for a transient start-pose mismatch', () async {
+  testWidgets('pauses countdown for a transient start-pose mismatch', (
+    WidgetTester tester,
+  ) async {
     var now = startedAt;
     final controller = PreparationStartGateController(
       thresholds: PreparationStartGateThresholds(
@@ -120,33 +134,35 @@ void main() {
       clock: () => now,
       initialReadiness: _snapshot(SetupReadinessPhase.ready, now),
     );
-    addTearDown(controller.dispose);
+    try {
+      controller.arm();
+      now = now.add(const Duration(milliseconds: 70));
+      controller.updateReadiness(
+        _snapshot(
+          SetupReadinessPhase.temporarilyLost,
+          now,
+          rawPhase: SetupReadinessPhase.startPoseMissing,
+        ),
+      );
 
-    controller.arm();
-    now = now.add(const Duration(milliseconds: 70));
-    controller.updateReadiness(
-      _snapshot(
-        SetupReadinessPhase.temporarilyLost,
-        now,
-        rawPhase: SetupReadinessPhase.startPoseMissing,
-      ),
-    );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controller.state.countdownValue, 3);
 
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(controller.state.countdownValue, 3);
+      now = now.add(const Duration(milliseconds: 250));
+      controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
 
-    now = now.add(const Duration(milliseconds: 250));
-    controller.updateReadiness(_snapshot(SetupReadinessPhase.ready, now));
-
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(controller.state.countdownValue, 3);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(controller.state.countdownValue, 2);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(controller.state.countdownValue, 3);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(controller.state.countdownValue, 2);
+    } finally {
+      controller.dispose();
+    }
   });
 
-  test(
+  testWidgets(
     'cancels a paused countdown after readiness loss becomes conclusive',
-    () async {
+    (WidgetTester tester) async {
       final controller = PreparationStartGateController(
         thresholds: PreparationStartGateThresholds(
           manualOverrideDelay: const Duration(seconds: 10),
@@ -155,42 +171,43 @@ void main() {
         clock: () => startedAt,
         initialReadiness: _snapshot(SetupReadinessPhase.ready, startedAt),
       );
-      addTearDown(controller.dispose);
+      try {
+        controller.arm();
+        controller.updateReadiness(
+          _snapshot(SetupReadinessPhase.temporarilyLost, startedAt),
+        );
+        controller.updateReadiness(
+          _snapshot(SetupReadinessPhase.noPerson, startedAt),
+        );
 
-      controller.arm();
-      controller.updateReadiness(
-        _snapshot(SetupReadinessPhase.temporarilyLost, startedAt),
-      );
-      controller.updateReadiness(
-        _snapshot(SetupReadinessPhase.noPerson, startedAt),
-      );
+        expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+        expect(controller.state.countdownValue, isNull);
 
-      expect(controller.state.phase, PreparationStartGatePhase.monitoring);
-      expect(controller.state.countdownValue, isNull);
-
-      await Future<void>.delayed(const Duration(milliseconds: 70));
-      expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(controller.state.phase, PreparationStartGatePhase.monitoring);
+      } finally {
+        controller.dispose();
+      }
     },
   );
 
-  test(
-    'offers a controlled override and counts down before approval',
-    () async {
-      final controller = PreparationStartGateController(
-        thresholds: PreparationStartGateThresholds(
-          manualOverrideDelay: const Duration(milliseconds: 5),
-          countdownStepDuration: const Duration(milliseconds: 5),
-        ),
-        clock: () => startedAt,
-        initialReadiness: _snapshot(
-          SetupReadinessPhase.startPoseMissing,
-          startedAt,
-        ),
-      );
-      addTearDown(controller.dispose);
-
+  testWidgets('offers a controlled override and counts down before approval', (
+    WidgetTester tester,
+  ) async {
+    final controller = PreparationStartGateController(
+      thresholds: PreparationStartGateThresholds(
+        manualOverrideDelay: const Duration(milliseconds: 5),
+        countdownStepDuration: const Duration(milliseconds: 5),
+      ),
+      clock: () => startedAt,
+      initialReadiness: _snapshot(
+        SetupReadinessPhase.startPoseMissing,
+        startedAt,
+      ),
+    );
+    try {
       controller.arm();
-      await Future<void>.delayed(const Duration(milliseconds: 12));
+      await tester.pump(const Duration(milliseconds: 5));
 
       expect(
         controller.state.phase,
@@ -212,15 +229,17 @@ void main() {
       );
       expect(controller.state.phase, PreparationStartGatePhase.countingDown);
 
-      await Future<void>.delayed(const Duration(milliseconds: 25));
+      await tester.pump(const Duration(milliseconds: 25));
 
       expect(controller.state.phase, PreparationStartGatePhase.approved);
       expect(
         controller.state.approvalSource,
         PreparationStartApprovalSource.manualOverride,
       );
-    },
-  );
+    } finally {
+      controller.dispose();
+    }
+  });
 
   test('cancel resets monitoring and countdown phases', () {
     final controller = PreparationStartGateController(
@@ -247,7 +266,9 @@ void main() {
     expect(controller.state.countdownValue, isNull);
   });
 
-  test('launch can begin only after countdown approval', () async {
+  testWidgets('launch can begin only after countdown approval', (
+    WidgetTester tester,
+  ) async {
     final controller = PreparationStartGateController(
       thresholds: PreparationStartGateThresholds(
         manualOverrideDelay: Duration.zero,
@@ -256,20 +277,22 @@ void main() {
       clock: () => startedAt,
       initialReadiness: _snapshot(SetupReadinessPhase.ready, startedAt),
     );
-    addTearDown(controller.dispose);
+    try {
+      expect(controller.beginLaunch(), isFalse);
 
-    expect(controller.beginLaunch(), isFalse);
+      controller.arm();
+      expect(controller.state.phase, PreparationStartGatePhase.countingDown);
+      expect(controller.beginLaunch(), isFalse);
 
-    controller.arm();
-    expect(controller.state.phase, PreparationStartGatePhase.countingDown);
-    expect(controller.beginLaunch(), isFalse);
+      await tester.pump(const Duration(milliseconds: 25));
 
-    await Future<void>.delayed(const Duration(milliseconds: 25));
-
-    expect(controller.state.phase, PreparationStartGatePhase.approved);
-    expect(controller.beginLaunch(), isTrue);
-    expect(controller.state.phase, PreparationStartGatePhase.launching);
-    expect(controller.beginLaunch(), isFalse);
+      expect(controller.state.phase, PreparationStartGatePhase.approved);
+      expect(controller.beginLaunch(), isTrue);
+      expect(controller.state.phase, PreparationStartGatePhase.launching);
+      expect(controller.beginLaunch(), isFalse);
+    } finally {
+      controller.dispose();
+    }
   });
 }
 

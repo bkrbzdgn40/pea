@@ -160,7 +160,7 @@ void main() {
     controller.emitFrame();
     controller.emitFrame();
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(handledFrameCount, 1);
     expect(coordinator.hasInFlightFrame, isTrue);
@@ -227,10 +227,10 @@ void main() {
     await coordinator.waitForIdle();
 
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     final stopFuture = coordinator.stop();
     controller.emitFrame();
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     expect(handledFrameCount, 1);
 
