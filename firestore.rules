@@ -234,9 +234,6 @@ service cloud.firestore {
         'validReps',
         'lowConfidenceReps',
         'invalidReps',
-        'averageScore',
-        'bestScore',
-        'worstScore',
         'formWarningCount',
         'holdDurationSeconds',
         'bestHoldSeconds',
@@ -268,9 +265,9 @@ service cloud.firestore {
         request.resource.data.validReps +
           request.resource.data.lowConfidenceReps <=
           request.resource.data.totalReps &&
-        isScore(request.resource.data.averageScore) &&
-        isScore(request.resource.data.bestScore) &&
-        isScore(request.resource.data.worstScore) &&
+        isNullableScore(request.resource.data.get('averageScore', null)) &&
+        isNullableScore(request.resource.data.get('bestScore', null)) &&
+        isNullableScore(request.resource.data.get('worstScore', null)) &&
         isNonNegativeInt(request.resource.data.formWarningCount) &&
         isNonNegativeNumber(request.resource.data.holdDurationSeconds) &&
         isNonNegativeNumber(request.resource.data.bestHoldSeconds) &&

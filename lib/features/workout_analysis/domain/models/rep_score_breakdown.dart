@@ -14,7 +14,7 @@ class RepScoreComponents {
   final double rom;
   final double tempo;
   final double technique;
-  final double consistency;
+  final double? consistency;
   final double? confidence;
 }
 

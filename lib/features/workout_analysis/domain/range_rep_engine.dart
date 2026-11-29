@@ -134,9 +134,9 @@ class RangeRepEngine implements RangeRepAnalysisEngine, TempoMetricsSource {
 
   // Compatibility ROM value for the most recently completed repetition.
   double _lastRepRom = 180.0;
-  double get lastRepScore => _legacyScoreTracker.lastRepScore;
+  double? get lastRepScore => _legacyScoreTracker.lastRepScore;
 
-  set lastRepScore(double value) {
+  set lastRepScore(double? value) {
     _legacyScoreTracker.lastRepScore = value;
   }
 

@@ -8,8 +8,9 @@ WorkoutSession buildWorkoutSession({
   String exerciseType = 'squat',
   String analysisKind = 'rangeRep',
   int totalReps = 0,
-  double averageScore = 0,
+  double? averageScore = 0,
   double? bestScore,
+  double? worstScore,
   int durationSec = 600,
   PreparationOutcome preparationOutcome = PreparationOutcome.legacyUnknown,
   SessionMeasurementQuality measurementQuality =
@@ -28,7 +29,9 @@ WorkoutSession buildWorkoutSession({
     totalReps: totalReps,
     averageScore: averageScore,
     bestScore: bestScore ?? averageScore,
-    worstScore: averageScore > 0 ? averageScore : 0,
+    worstScore:
+        worstScore ??
+        (averageScore == null ? null : (averageScore > 0 ? averageScore : 0)),
     validReps: totalReps,
     invalidReps: 0,
     formWarningCount: 0,

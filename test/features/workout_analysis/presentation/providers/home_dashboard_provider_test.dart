@@ -206,9 +206,9 @@ void main() {
       expect(data.source, entry.value);
       expect(data.hasRealData, isFalse);
       expect(data.totalAnalyses, 0);
-      expect(data.averageScore, 0);
+      expect(data.averageScore, isNull);
       expect(data.thisWeekCount, 0);
-      expect(data.bestScore, 0);
+      expect(data.bestScore, isNull);
       expect(data.scoreTrend, isEmpty);
       expect(data.exerciseDistribution, isEmpty);
       expect(data.latestSession, isNull);

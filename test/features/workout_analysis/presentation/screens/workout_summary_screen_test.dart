@@ -800,6 +800,49 @@ void main() {
     expect(_summaryMetricText('Sınırlı'), findsOneWidget);
     expect(_summaryMetricText('8 ölçüm örneği'), findsOneWidget);
   });
+
+  testWidgets(
+    'renders em-dash for unscored range-rep sessions instead of zero',
+    (WidgetTester tester) async {
+      final startedAt = DateTime(2024, 1, 5, 9, 30);
+      final session = WorkoutSession(
+        id: 'summary-unscored-range',
+        ownerId: 'owner-1',
+        exerciseType: 'squat',
+        analysisKind: 'rangeRep',
+        startedAt: startedAt,
+        endedAt: startedAt.add(const Duration(minutes: 2)),
+        durationSec: 120,
+        totalReps: 0,
+        averageScore: null,
+        bestScore: null,
+        worstScore: null,
+        validReps: 0,
+        invalidReps: 0,
+        formWarningCount: 0,
+      );
+
+      await pumpTestApp(
+        tester,
+        home: const WorkoutSummaryScreen(),
+        overrides: [completedSessionProvider.overrideWith((ref) => session)],
+      );
+      await tester.pump();
+
+      final primaryValue = tester.widget<Text>(
+        find.byKey(const ValueKey<String>('workout-summary-primary-value')),
+      );
+      expect(primaryValue.data, '—');
+
+      await _expandSummaryDetails(tester);
+
+      expect(
+        _summaryMetricText('En iyi form ve hareket aralığı skoru'),
+        findsOneWidget,
+      );
+      expect(_summaryMetricText('—'), findsOneWidget);
+    },
+  );
 }
 
 HomeDashboardData _dashboardData() {

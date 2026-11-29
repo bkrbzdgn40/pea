@@ -38,6 +38,8 @@ void main() {
       final engine = _buildEngine(clock);
 
       _completeLeftRep(engine, clock, peak: 100);
+      expect(engine.averageRomDifference, isNull);
+      expect(engine.averageTempoDifference, isNull);
       _completeLeftRep(engine, clock, peak: 90);
       _completeRightRep(engine, clock, peak: 110);
 

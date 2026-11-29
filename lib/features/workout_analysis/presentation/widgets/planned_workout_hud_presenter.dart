@@ -35,11 +35,12 @@ PlannedSecondaryMetricPresentation plannedSecondaryMetricPresentation({
   required bool isHoldAnalysis,
   required bool hasCurrentProgress,
   required int bestHoldSeconds,
-  required int lastRepScore,
+  required int? lastRepScore,
   required bool isInvalidLastAttempt,
   required bool isLowConfidenceLastRep,
 }) {
-  if (!hasCurrentProgress || (!isHoldAnalysis && isInvalidLastAttempt)) {
+  if (!hasCurrentProgress ||
+      (!isHoldAnalysis && (isInvalidLastAttempt || lastRepScore == null))) {
     return const PlannedSecondaryMetricPresentation(
       value: '—',
       tone: PlannedWorkoutHudTone.muted,
@@ -52,7 +53,7 @@ PlannedSecondaryMetricPresentation plannedSecondaryMetricPresentation({
     );
   }
   return PlannedSecondaryMetricPresentation(
-    value: lastRepScore.toString(),
+    value: lastRepScore!.toString(),
     tone: isLowConfidenceLastRep
         ? PlannedWorkoutHudTone.caution
         : PlannedWorkoutHudTone.positive,
@@ -130,9 +131,9 @@ int displayWholeSeconds(double seconds) {
   return Duration(milliseconds: (seconds * 1000).round()).inSeconds;
 }
 
-int displayScore(double value) {
-  if (!value.isFinite) {
-    return 0;
+int? displayScore(double? value) {
+  if (value == null || !value.isFinite) {
+    return null;
   }
   return value.toInt();
 }

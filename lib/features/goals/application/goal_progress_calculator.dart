@@ -4,7 +4,7 @@ import '../domain/models/user_workout_goal.dart';
 class GoalProgressCalculator {
   const GoalProgressCalculator();
 
-  double currentValue({
+  double? currentValue({
     required WorkoutGoalType type,
     required WorkoutStatistics statistics,
   }) {

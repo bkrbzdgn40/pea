@@ -118,9 +118,9 @@ void main() {
 
     final sessionTempo = engine.tempoSessionSummary;
     expect(sessionTempo.repCount, 1);
-    expect(sessionTempo.averageRepDuration.inMilliseconds, 300);
-    expect(sessionTempo.fastestRepDuration.inMilliseconds, 300);
-    expect(sessionTempo.slowestRepDuration.inMilliseconds, 300);
+    expect(sessionTempo.averageRepDuration?.inMilliseconds, 300);
+    expect(sessionTempo.fastestRepDuration?.inMilliseconds, 300);
+    expect(sessionTempo.slowestRepDuration?.inMilliseconds, 300);
     expect(sessionTempo.consistencyScore, 100);
   });
 }

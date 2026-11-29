@@ -97,11 +97,22 @@ void main() {
           returnMs: 1000,
         );
 
+        final emptySummary = TempoEngine().sessionSummary;
+        expect(emptySummary.repCount, 0);
+        expect(emptySummary.averageRepDuration, isNull);
+        expect(emptySummary.fastestRepDuration, isNull);
+        expect(emptySummary.slowestRepDuration, isNull);
+        expect(emptySummary.consistencyScore, isNull);
+        expect(emptySummary.averageEccentricDuration, isNull);
+        expect(emptySummary.averageBottomPauseDuration, isNull);
+        expect(emptySummary.averageConcentricDuration, isNull);
+        expect(emptySummary.averageTopPauseDuration, isNull);
+
         final summary = engine.sessionSummary;
         expect(summary.repCount, 2);
-        expect(summary.averageRepDuration.inMilliseconds, 1500);
-        expect(summary.fastestRepDuration.inMilliseconds, 1000);
-        expect(summary.slowestRepDuration.inMilliseconds, 2000);
+        expect(summary.averageRepDuration?.inMilliseconds, 1500);
+        expect(summary.fastestRepDuration?.inMilliseconds, 1000);
+        expect(summary.slowestRepDuration?.inMilliseconds, 2000);
         expect(summary.consistencyScore, closeTo(66.666, 0.01));
       },
     );

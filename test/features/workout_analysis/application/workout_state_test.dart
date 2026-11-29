@@ -70,7 +70,7 @@ void main() {
       expect(state.hadHoldFormBreak, isTrue);
       expect(state.currentPhase, 'HOLDING');
       expect(state.repCount, 0);
-      expect(state.lastRepScore, 0);
+      expect(state.lastRepScore, isNull);
       expect(state.lastRepROM, 0);
       expect(state.calibrationMetrics.analysisKind.name, 'hold');
     });

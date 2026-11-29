@@ -17,7 +17,7 @@ class WorkoutGoal {
   final String id;
   final String title;
   final double targetValue;
-  final double currentValue;
+  final double? currentValue;
   final String unit;
   final String description;
   final bool isCompleted;
@@ -42,8 +42,9 @@ class WorkoutGoal {
   String get typeId => resolvedType?.storageValue ?? id;
 
   double get progress {
-    if (!progressAvailable || targetValue <= 0) return 0;
+    final value = currentValue;
+    if (!progressAvailable || value == null || targetValue <= 0) return 0;
 
-    return (currentValue / targetValue).clamp(0, 1).toDouble();
+    return (value / targetValue).clamp(0, 1).toDouble();
   }
 }

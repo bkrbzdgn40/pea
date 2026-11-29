@@ -135,11 +135,67 @@ void main() {
 
       expect(document['exerciseType'], 'hollow_hold');
       expect(document['analysisKind'], 'hold');
+      expect(document['averageScore'], isNull);
+      expect(document['bestScore'], isNull);
+      expect(document['worstScore'], isNull);
       expect(restored.exerciseType, 'hollow_hold');
       expect(restored.analysisKind, 'hold');
+      expect(restored.averageScore, isNull);
+      expect(restored.bestScore, isNull);
+      expect(restored.worstScore, isNull);
       expect(restored.bestHoldSeconds, 8.0);
       expect(restored.formBreakCount, 1);
     });
+
+    test(
+      'maps legacy hold 0 scores and missing score fields to null on read',
+      () {
+        final legacyHold = mapper.fromDocument(
+          <String, dynamic>{
+            'id': 'legacy_hold_1',
+            'ownerId': 'owner_1',
+            'exerciseType': 'plank',
+            'analysisKind': 'hold',
+            'startedAt': Timestamp.fromDate(DateTime.utc(2026, 1, 1, 12)),
+            'endedAt': Timestamp.fromDate(DateTime.utc(2026, 1, 1, 12, 1)),
+            'durationSeconds': 60,
+            'totalReps': 0,
+            'averageScore': 0.0,
+            'bestScore': 0,
+            'worstScore': 0.0,
+            'formWarningCount': 0,
+            'holdDurationSeconds': 25.0,
+            'bestHoldSeconds': 15.0,
+            'holdFormBreakCount': 1,
+          },
+          fallbackId: 'fallback',
+          fallbackOwnerId: 'fallback-owner',
+        );
+
+        final missingScoresRangeRep = mapper.fromDocument(
+          <String, dynamic>{
+            'id': 'legacy_range_1',
+            'ownerId': 'owner_1',
+            'exerciseType': 'squat',
+            'analysisKind': 'rangeRep',
+            'startedAt': Timestamp.fromDate(DateTime.utc(2026, 1, 1, 12)),
+            'endedAt': Timestamp.fromDate(DateTime.utc(2026, 1, 1, 12, 1)),
+            'durationSeconds': 60,
+            'totalReps': 0,
+            'formWarningCount': 0,
+          },
+          fallbackId: 'fallback',
+          fallbackOwnerId: 'fallback-owner',
+        );
+
+        expect(legacyHold.averageScore, isNull);
+        expect(legacyHold.bestScore, isNull);
+        expect(legacyHold.worstScore, isNull);
+        expect(missingScoresRangeRep.averageScore, isNull);
+        expect(missingScoresRangeRep.bestScore, isNull);
+        expect(missingScoresRangeRep.worstScore, isNull);
+      },
+    );
   });
 }
 

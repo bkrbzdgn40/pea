@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/app/localization/app_localizations.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_engine.dart';
+import 'package:pose_estimation_app/features/workout_analysis/application/workout_state.dart';
+import 'package:pose_estimation_app/features/workout_analysis/domain/models/exercise_type.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/workout_controller.dart';
+import 'package:pose_estimation_app/features/workout_analysis/presentation/providers/workout_plan_session_provider.dart';
 import 'package:pose_estimation_app/features/workout_analysis/presentation/widgets/planned_workout_live_hud.dart';
 
 void main() {
@@ -139,6 +145,102 @@ void main() {
     expect(finishCount, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'renders open-ended rep progress and em-dash when target and score are null',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[
+            workoutPlanSessionProvider.overrideWith(
+              () => _StubWorkoutPlanSessionController(),
+            ),
+            workoutControllerProvider.overrideWith(
+              () => _StubWorkoutController(),
+            ),
+          ],
+          child: _HudTestApp(
+            child: PlannedWorkoutLiveHud(
+              topInset: 24,
+              compact: false,
+              isFinishing: false,
+              onPause: () {},
+              onFinish: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('3 tekrar'), findsOneWidget);
+      expect(find.textContaining('/ 0'), findsNothing);
+      expect(find.text('—'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _StubWorkoutPlanSessionController extends WorkoutPlanSessionController {
+  @override
+  WorkoutPlanSessionState build() {
+    final plan = WorkoutPlan(
+      exercises: const <WorkoutExerciseBlock>[
+        WorkoutExerciseBlock(
+          exercise: ExerciseType.squat,
+          target: WorkoutTarget.repetitions(10),
+        ),
+      ],
+    );
+    final snapshot = WorkoutEngineSnapshot(
+      phase: WorkoutEnginePhase.active,
+      currentExercise: ExerciseType.squat,
+      roundNumber: 1,
+      totalRounds: 1,
+      exerciseIndex: 0,
+      exerciseCount: 1,
+      setNumber: 1,
+      setsInCurrentExercise: 1,
+      completedSets: 0,
+      totalSets: 1,
+      currentRepetitions: 3,
+      targetRepetitions: null,
+      currentHoldDuration: Duration.zero,
+      targetHoldDuration: null,
+      restAfterSet: const Duration(seconds: 60),
+      progress: 0.3,
+      startedAt: DateTime.utc(2026),
+      completedAt: null,
+      completedSetResults: const <WorkoutSetResult>[],
+      summary: WorkoutEngineSummary(
+        completedSets: 0,
+        totalSets: 1,
+        totalRepetitions: 3,
+        totalHoldDuration: Duration.zero,
+        startedAt: DateTime.utc(2026),
+        completedAt: null,
+        exerciseAggregates: const <ExerciseType, WorkoutExerciseAggregate>{},
+      ),
+    );
+    return WorkoutPlanSessionState(plan: plan, snapshot: snapshot);
+  }
+}
+
+class _StubWorkoutController extends WorkoutController {
+  @override
+  WorkoutState build() {
+    return WorkoutState.rangeRep(
+      feedbackMessage: 'Pozisyonunu koru.',
+      analysis: const RangeRepWorkoutAnalysisState(
+        repCount: 3,
+        lastRepScore: null,
+      ),
+    );
+  }
 }
 
 class _HudTestApp extends StatelessWidget {

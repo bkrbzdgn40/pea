@@ -12,7 +12,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 0.0,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "WAITING",
         "feedbackCode": "bodyNotVisible",
@@ -39,10 +39,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -67,7 +67,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 171.998728,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "AWAITING_NEUTRAL",
         "feedbackCode": "awaitNeutral",
@@ -94,10 +94,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -122,7 +122,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 171.998728,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -149,10 +149,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -179,7 +179,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 171.998728,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -206,10 +206,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -234,7 +234,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 169.49947,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -261,10 +261,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -289,7 +289,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 165.999032,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -316,10 +316,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -344,7 +344,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 159.998863,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -371,10 +371,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -399,7 +399,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 151.9992,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -426,10 +426,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -454,7 +454,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 141.99956,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "NEUTRAL",
         "feedbackCode": "ready",
@@ -481,10 +481,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -509,7 +509,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 131.999081,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -536,10 +536,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -566,7 +566,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 121.999607,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -593,10 +593,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -621,7 +621,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 112.000033,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -648,10 +648,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -676,7 +676,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 102.400248,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -703,10 +703,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -731,7 +731,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 93.600161,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -758,10 +758,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -786,7 +786,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 86.800318,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "DESCENDING",
         "feedbackCode": "descend",
@@ -813,10 +813,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -841,7 +841,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 84.000333,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "PEAK",
         "feedbackCode": "ascend",
@@ -878,10 +878,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -908,7 +908,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 85.599803,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "PEAK",
         "feedbackCode": "ascend",
@@ -945,10 +945,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -973,7 +973,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 91.799353,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "PEAK",
         "feedbackCode": "ascend",
@@ -1010,10 +1010,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1038,7 +1038,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 102.199771,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "PEAK",
         "feedbackCode": "ascend",
@@ -1075,10 +1075,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1103,7 +1103,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 115.599848,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "PEAK",
         "feedbackCode": "ascend",
@@ -1140,10 +1140,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1168,7 +1168,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 129.599989,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "ASCENDING",
         "feedbackCode": "ascend",
@@ -1205,10 +1205,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1235,7 +1235,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 142.800773,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "ASCENDING",
         "feedbackCode": "ascend",
@@ -1272,10 +1272,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1300,7 +1300,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 154.20067,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "ASCENDING",
         "feedbackCode": "ascend",
@@ -1337,10 +1337,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {
@@ -1365,7 +1365,7 @@
         "repCount": 0,
         "isFormBad": false,
         "currentAngle": 162.59998,
-        "lastRepScore": 0.0,
+        "lastRepScore": null,
         "lastRepRom": 0.0,
         "currentPhase": "ASCENDING",
         "feedbackCode": "ascend",
@@ -1402,10 +1402,10 @@
           "rangeRepLowConfidenceCount": 0,
           "rangeRepInvalidCount": 0,
           "hasLastRepBreakdown": false,
-          "lastRepRomScore": 0.0,
-          "lastRepDescentScore": 0.0,
-          "lastRepAscentScore": 0.0,
-          "lastRepWorstBackAngle": 0.0
+          "lastRepRomScore": null,
+          "lastRepDescentScore": null,
+          "lastRepAscentScore": null,
+          "lastRepWorstBackAngle": null
         }
       },
       "diagnosticsUpdate": {

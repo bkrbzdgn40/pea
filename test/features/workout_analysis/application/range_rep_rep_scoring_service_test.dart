@@ -27,13 +27,14 @@ void main() {
       ),
     );
 
-    expect(result.finalScore, 80.0);
+    expect(result!.finalScore, 80.0);
     expect(result.breakdown.romScore, 80.0);
     expect(result.breakdown.descentScore, 90.0);
     expect(result.breakdown.ascentScore, 100.0);
     expect(result.breakdown.weightedBaseScore, 80.0);
     expect(result.breakdown.tempoIncludedInFinalScore, isFalse);
     expect(result.breakdown.phaseQualityPenalty, isNull);
+    expect(result.breakdown.scoreComponents?.consistency, isNull);
     expect(result.breakdown.penaltyTraces.map((trace) => trace.code), <String>[
       'rom_target_shortfall',
     ]);
@@ -63,7 +64,7 @@ void main() {
         ),
       );
 
-      expect(result.breakdown.runtimeBaseScore, 87.5);
+      expect(result!.breakdown.runtimeBaseScore, 87.5);
       expect(result.breakdown.phaseQualityPenalty, 10.0);
       expect(result.finalScore, 77.5);
       expect(result.breakdown.tempoIncludedInFinalScore, isTrue);
@@ -100,7 +101,7 @@ void main() {
       ),
     );
 
-    expect(result.finalScore, 80.0);
+    expect(result!.finalScore, 80.0);
     expect(result.breakdown.tempoIncludedInFinalScore, isFalse);
     expect(result.breakdown.phaseQualityPenalty, isNull);
     expect(result.breakdown.scoreComponents?.tempo, 95.0);
@@ -133,7 +134,7 @@ void main() {
       ),
     );
 
-    expect(result.breakdown.romScore, 100.0);
+    expect(result!.breakdown.romScore, 100.0);
     expect(result.breakdown.runtimeBaseScore, 50.0);
     expect(result.breakdown.phaseQualityPenalty, 5.0);
     expect(result.finalScore, 45.0);
@@ -168,10 +169,43 @@ void main() {
       ),
     );
 
-    expect(result.breakdown.romRegion, RangeRepRomRegion.acceptable);
+    expect(result!.breakdown.romRegion, RangeRepRomRegion.acceptable);
     expect(result.breakdown.romScore, 80.0);
     expect(result.finalScore, 80.0);
     expect(result.breakdown.penaltyTraces.single.referenceValue, 80.0);
+  });
+
+  test('returns null when primaryRom is missing or target ROM is zero', () {
+    final missingRom = service.score(
+      _request(completedRepCoreData: _completedRep(primaryRom: null)),
+    );
+    final zeroTargetIncreasing = service.score(
+      _request(
+        config: _config(
+          thresholdNeutral: 100,
+          thresholdActive: 100,
+          thresholdPeak: 100,
+          targetMinAngle: 0,
+          targetMaxAngle: 100,
+        ),
+        contract: RangeRepContracts.calfRaise,
+        completedRepCoreData: _completedRep(
+          minAngle: 100,
+          startAngle: 100,
+          primaryRom: 40,
+        ),
+      ),
+    );
+    final zeroTargetDecreasing = service.score(
+      _request(
+        config: _config(targetMinAngle: 0),
+        completedRepCoreData: _completedRep(startAngle: 0, primaryRom: 40),
+      ),
+    );
+
+    expect(missingRom, isNull);
+    expect(zeroTargetIncreasing, isNull);
+    expect(zeroTargetDecreasing, isNull);
   });
 }
 
@@ -225,8 +259,8 @@ ExerciseConfig _config({
 
 RangeRepCompletedRepCoreData _completedRep({
   double minAngle = 90,
-  double startAngle = 170,
-  double primaryRom = 80,
+  double? startAngle = 170,
+  double? primaryRom = 80,
   double worstFormMetric = 35,
   Duration descentDuration = const Duration(milliseconds: 1500),
   Duration ascentDuration = const Duration(seconds: 1),

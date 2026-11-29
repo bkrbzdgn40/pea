@@ -50,7 +50,7 @@ void main() {
       expect(snapshot.lastObservedRepCount, 0);
       expect(snapshot.repScoreSum, 0);
       expect(snapshot.scoredRepCount, 0);
-      expect(snapshot.bestScore, 0);
+      expect(snapshot.bestScore, isNull);
       expect(snapshot.formWarningCount, 0);
       expect(snapshot.previousFormBad, isFalse);
       expect(snapshot.totalHoldSeconds, 0);
@@ -283,6 +283,47 @@ void main() {
       expect(invalidationCount, 1);
     },
   );
+
+  test(
+    'finalizing a range-rep session with zero scored reps writes null session scores',
+    () async {
+      var now = DateTime.utc(2030, 1, 1, 12);
+      final repository = _FakeSessionRepository();
+      final controller = WorkoutSessionLifecycleController(
+        sessionRepository: repository,
+        resolveOwnerId: () => 'owner-1',
+        resolvePreparationOutcome: () => PreparationOutcome.passed,
+        invalidateUserSessionsSnapshot: () {},
+        publishCompletedSession: (_) {},
+        clock: () => now,
+      );
+
+      controller.startSession(exercise: ExerciseType.squat);
+      now = now.add(const Duration(seconds: 2));
+      final unscoredState = _rangeRepState(
+        repCount: 0,
+        lastRepScore: 0,
+        isFormBad: false,
+        feedbackMessage: 'Gecersiz deneme',
+        validatedRepIndex: 1,
+        validationStatus: 'invalid',
+        validationReasons: const <String>['insufficientRom'],
+        minPrimaryMetric: 120,
+        worstFormMetric: 170,
+        descentMillis: 400,
+        ascentMillis: 300,
+      );
+      controller.collect(unscoredState);
+
+      expect(controller.beginFinish(), isTrue);
+      final result = await controller.finishSession(finalState: unscoredState);
+
+      expect(result.isSuccess, isTrue);
+      expect(result.session!.averageScore, isNull);
+      expect(result.session!.bestScore, isNull);
+      expect(result.session!.worstScore, isNull);
+    },
+  );
   test(
     'reward sync hook runs after persistence and cannot fail the session',
     () async {
@@ -510,9 +551,9 @@ void main() {
       expect(session.endedAt, DateTime.utc(2030, 1, 1, 12));
       expect(session.durationSec, 0);
       expect(session.totalReps, 0);
-      expect(session.averageScore, 0);
-      expect(session.bestScore, 0);
-      expect(session.worstScore, 0);
+      expect(session.averageScore, isNull);
+      expect(session.bestScore, isNull);
+      expect(session.worstScore, isNull);
       expect(session.validReps, 0);
       expect(session.lowConfidenceReps, 0);
       expect(session.invalidReps, 0);

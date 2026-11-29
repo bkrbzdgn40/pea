@@ -31,6 +31,9 @@ class TempoRepResult {
 }
 
 /// Aggregated session-level tempo metrics.
+///
+/// Nullable duration and consistency fields mean no completed reps have been
+/// recorded yet. Missing tempo data is deliberately not represented as `0`.
 class TempoSessionSummary {
   const TempoSessionSummary({
     required this.repCount,
@@ -46,29 +49,30 @@ class TempoSessionSummary {
 
   static const empty = TempoSessionSummary(
     repCount: 0,
-    averageRepDuration: Duration.zero,
-    fastestRepDuration: Duration.zero,
-    slowestRepDuration: Duration.zero,
-    consistencyScore: 0,
-    averageEccentricDuration: Duration.zero,
-    averageBottomPauseDuration: Duration.zero,
-    averageConcentricDuration: Duration.zero,
-    averageTopPauseDuration: Duration.zero,
+    averageRepDuration: null,
+    fastestRepDuration: null,
+    slowestRepDuration: null,
+    consistencyScore: null,
+    averageEccentricDuration: null,
+    averageBottomPauseDuration: null,
+    averageConcentricDuration: null,
+    averageTopPauseDuration: null,
   );
 
   final int repCount;
-  final Duration averageRepDuration;
-  final Duration fastestRepDuration;
-  final Duration slowestRepDuration;
+  final Duration? averageRepDuration;
+  final Duration? fastestRepDuration;
+  final Duration? slowestRepDuration;
 
   /// 0-100 score derived from mean absolute deviation of rep durations.
-  /// One completed rep is treated as perfectly consistent.
-  final double consistencyScore;
+  /// One completed rep is treated as perfectly consistent; `null` before any
+  /// rep completes.
+  final double? consistencyScore;
 
-  final Duration averageEccentricDuration;
-  final Duration averageBottomPauseDuration;
-  final Duration averageConcentricDuration;
-  final Duration averageTopPauseDuration;
+  final Duration? averageEccentricDuration;
+  final Duration? averageBottomPauseDuration;
+  final Duration? averageConcentricDuration;
+  final Duration? averageTopPauseDuration;
 }
 
 /// Reusable accumulator for session-level tempo facts.
@@ -107,8 +111,12 @@ class TempoSessionAccumulator {
       averageRepDuration: Duration(
         milliseconds: (_totalRepDurationMs / count).round(),
       ),
-      fastestRepDuration: Duration(milliseconds: _fastestRepMs ?? 0),
-      slowestRepDuration: Duration(milliseconds: _slowestRepMs ?? 0),
+      fastestRepDuration: _fastestRepMs == null
+          ? null
+          : Duration(milliseconds: _fastestRepMs!),
+      slowestRepDuration: _slowestRepMs == null
+          ? null
+          : Duration(milliseconds: _slowestRepMs!),
       consistencyScore: consistencyScore,
       averageEccentricDuration: Duration(
         milliseconds: (_totalEccentricMs / count).round(),

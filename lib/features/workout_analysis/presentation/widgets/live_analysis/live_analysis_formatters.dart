@@ -5,9 +5,9 @@ int displayWholeSeconds(double seconds) {
   return Duration(milliseconds: (seconds * 1000).round()).inSeconds;
 }
 
-int displayScore(double value) {
-  if (!value.isFinite) {
-    return 0;
+int? displayScore(double? value) {
+  if (value == null || !value.isFinite) {
+    return null;
   }
   return value.toInt();
 }

@@ -1345,8 +1345,8 @@ void main() {
             ),
           ),
         );
-        expect(decScore.finalScore, 100.0);
-        expect(incScore.finalScore, 100.0);
+        expect(decScore!.finalScore, 100.0);
+        expect(incScore!.finalScore, 100.0);
       },
     );
   });

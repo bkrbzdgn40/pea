@@ -70,7 +70,7 @@ void main() {
       RangeRepValidationStatus.invalid,
     );
     expect(result.validatedRepEvent.finalScore, isNull);
-    expect(result.lastRepScore, 0);
+    expect(result.lastRepScore, isNull);
     expect(result.lastAcceptedRepRom, 0);
     expect(result.lastRepScoreBreakdown, isNull);
     expect(tracker.rangeRepAcceptedCount, 0);
@@ -142,11 +142,46 @@ void main() {
       contains(RangeRepValidationReason.insufficientRom),
     );
     expect(result.validatedRepEvent.acceptedRepIndex, isNull);
-    expect(result.lastRepScore, 0);
+    expect(result.lastRepScore, isNull);
     expect(result.lastAcceptedRepRom, 0);
     expect(result.lastRepScoreBreakdown, isNull);
     expect(result.shouldClearTempoAssessment, isTrue);
     expect(tracker.rangeRepInvalidCount, 1);
+  });
+
+  test('valid completion without primaryRom yields null scores', () {
+    const validationConfig = RangeRepValidationConfig(
+      minAcceptableRomDelta: 40,
+    );
+    final tracker = _tracker(validationConfig);
+    _trackLeftRepContext(tracker);
+
+    final result = processor.processCompleted(
+      outcomeTracker: tracker,
+      completedRepCoreData: const RangeRepCompletedRepCoreData(
+        repIndex: 1,
+        minAngle: 90,
+        startAngle: 170,
+        primaryRom: null,
+        worstFormMetric: 35,
+        descentDuration: Duration(seconds: 2),
+        ascentDuration: Duration(seconds: 1),
+        hadFormViolation: false,
+        completedPhaseSequence: true,
+      ),
+      postUpdateDiagnostics: const RangeRepDiagnosticsSnapshot(),
+      tempoAssessment: null,
+      completedAt: DateTime.utc(2030),
+      engineLastRepRom: 80,
+      config: _config(),
+      rangeRepContract: RangeRepContracts.squat,
+      rangeRepValidationConfig: validationConfig,
+    );
+
+    expect(result, isNotNull);
+    expect(result!.lastRepScore, isNull);
+    expect(result.validatedRepEvent.finalScore, isNull);
+    expect(result.lastRepScoreBreakdown, isNull);
   });
 }
 

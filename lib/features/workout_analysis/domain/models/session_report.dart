@@ -139,9 +139,9 @@ class SessionReport {
   final int lowConfidenceReps;
   final int invalidReps;
   final int unknownReps;
-  final double averageScore;
-  final double bestScore;
-  final double worstScore;
+  final double? averageScore;
+  final double? bestScore;
+  final double? worstScore;
   final int formWarningCount;
   final int formViolationCount;
   final int coverageDropCount;
@@ -198,9 +198,9 @@ class SessionReport {
       lowConfidenceReps: 0,
       invalidReps: 0,
       unknownReps: 0,
-      averageScore: 0,
-      bestScore: 0,
-      worstScore: 0,
+      averageScore: null,
+      bestScore: null,
+      worstScore: null,
       formWarningCount: 0,
       formViolationCount: 0,
       coverageDropCount: 0,
@@ -217,9 +217,13 @@ class SessionReport {
   }
 
   static bool _sessionHasScoreData(WorkoutSession session) {
-    return session.averageScore > 0 ||
-        session.bestScore > 0 ||
-        session.worstScore > 0;
+    if (session.isHoldSession) {
+      return false;
+    }
+
+    return (session.averageScore ?? 0) > 0 ||
+        (session.bestScore ?? 0) > 0 ||
+        (session.worstScore ?? 0) > 0;
   }
 
   static Map<String, int> _issueCounts(List<WorkoutRep> reps) {
@@ -287,7 +291,7 @@ class SessionReport {
     required int lowConfidenceReps,
     required int invalidReps,
     required int unknownReps,
-    required double averageScore,
+    required double? averageScore,
     required List<String> topIssues,
   }) {
     if (totalReps <= 0) {
@@ -312,7 +316,7 @@ class SessionReport {
     if (topIssues.isNotEmpty) {
       return '$summary En sık sorun: ${topIssues.first}.';
     }
-    if (averageScore > 0) {
+    if (averageScore != null && averageScore > 0) {
       return '$summary Ortalama skor ${averageScore.toStringAsFixed(0)}.';
     }
 
@@ -320,7 +324,7 @@ class SessionReport {
   }
 
   static List<String> _buildRangeRepRecommendations({
-    required double averageScore,
+    required double? averageScore,
     required int formWarningCount,
     required int formViolationCount,
     required int coverageDropCount,
@@ -344,7 +348,7 @@ class SessionReport {
         'Tekrarları tam iniş ve tam çıkış döngüsüyle tamamlamaya odaklan.',
       );
     }
-    if (averageScore > 0 && averageScore < 75) {
+    if (averageScore != null && averageScore > 0 && averageScore < 75) {
       recommendations.add(
         'Tekrarlar arasında hareket açıklığını, gövde kontrolünü ve ritmi daha tutarlı korumaya çalış.',
       );
@@ -392,7 +396,8 @@ class SessionReport {
         'Form uyarıları görüldüğü için sonraki sette hareket çizgisini daha kontrollü koru.',
       );
     }
-    if (session.averageScore > 0 && session.averageScore < 75) {
+    final averageScore = session.averageScore;
+    if (averageScore != null && averageScore > 0 && averageScore < 75) {
       recommendations.add(
         'Tekrarlar arasında hareket açıklığını, gövde kontrolünü ve ritmi daha tutarlı korumaya çalış.',
       );

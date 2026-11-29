@@ -715,7 +715,7 @@ void main() {
         );
         expect(metrics.phaseQualityPenalty, isNull);
         expect(metrics.phaseAdjustedScore, isNull);
-        expect(state.lastRepScore, closeTo(metrics.lastRepRomScore, 0.001));
+        expect(state.lastRepScore, closeTo(metrics.lastRepRomScore!, 0.001));
         expect(diagnostics.analysisKind, 'rangeRep');
         expect(diagnostics.acceptedPoseFrameCount, greaterThan(0));
         expect(
@@ -2186,7 +2186,7 @@ void main() {
       expect(state.selectedHoldSide, HoldSide.left);
       expect(state.isHolding, isTrue);
       expect(state.repCount, 0);
-      expect(state.lastRepScore, 0);
+      expect(state.lastRepScore, isNull);
       expect(state.lastRepROM, 0);
       expect(state.holdFeedbackCode, HoldFeedbackCode.holdPosition);
       expect(state.holdEnginePhase, HoldPhase.holding);

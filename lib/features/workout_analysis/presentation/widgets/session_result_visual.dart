@@ -16,10 +16,13 @@ SessionResultTone sessionResultTone(WorkoutSession session) {
     return SessionResultTone.completed;
   }
 
-  if (session.averageScore <= 0) return SessionResultTone.completed;
-  if (session.averageScore >= 90) return SessionResultTone.excellent;
-  if (session.averageScore >= 80) return SessionResultTone.strong;
-  if (session.averageScore >= 70) return SessionResultTone.steady;
+  final averageScore = session.averageScore;
+  if (averageScore == null || averageScore <= 0) {
+    return SessionResultTone.completed;
+  }
+  if (averageScore >= 90) return SessionResultTone.excellent;
+  if (averageScore >= 80) return SessionResultTone.strong;
+  if (averageScore >= 70) return SessionResultTone.steady;
   return SessionResultTone.focus;
 }
 

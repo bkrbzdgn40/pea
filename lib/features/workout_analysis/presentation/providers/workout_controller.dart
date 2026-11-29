@@ -1030,11 +1030,9 @@ class WorkoutController extends AutoDisposeNotifier<WorkoutState> {
       );
 
       final tempoSummary = _eligibleTempoSessionAccumulator.summary;
-      if (tempoSummary.repCount > 0) {
-        sessionBuilder.set(
-          ExerciseMetricRegistry.tempo,
-          tempoSummary.averageRepDuration,
-        );
+      final averageRepDuration = tempoSummary.averageRepDuration;
+      if (tempoSummary.repCount > 0 && averageRepDuration != null) {
+        sessionBuilder.set(ExerciseMetricRegistry.tempo, averageRepDuration);
       }
 
       final alternating = _validatedRepEventTracker;

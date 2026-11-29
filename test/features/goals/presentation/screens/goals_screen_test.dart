@@ -398,6 +398,55 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'hides remaining countdown and shows em-dash when averageScore progress is null',
+    (WidgetTester tester) async {
+      await pumpTestApp(
+        tester,
+        home: const GoalsScreen(),
+        overrides: [
+          goalsProvider.overrideWith(
+            (ref) => const GoalsState(
+              source: GoalsDataSource.real,
+              ownerId: 'user-1',
+              goals: <WorkoutGoal>[
+                WorkoutGoal(
+                  id: 'averageScore',
+                  type: WorkoutGoalType.averageScore,
+                  title: '',
+                  targetValue: 85,
+                  currentValue: null,
+                  unit: '',
+                  description: '',
+                  isCompleted: false,
+                  progressAvailable: true,
+                ),
+              ],
+            ),
+          ),
+          _challengeOverride(),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final activeGoalCard = find.byKey(
+        const ValueKey<String>('active-goal-card'),
+      );
+      expect(activeGoalCard, findsOneWidget);
+      expect(
+        find.descendant(of: activeGoalCard, matching: find.textContaining('—')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: activeGoalCard,
+          matching: find.textContaining('kaldı'),
+        ),
+        findsNothing,
+      );
+    },
+  );
 }
 
 Override _challengeOverride() {
