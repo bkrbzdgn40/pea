@@ -1,0 +1,125 @@
+# CLAUDE.md — PEA (Pose Estimation App)
+
+Bu dosya bu repoda çalışan AI ajanları ve geliştiriciler için bağlayıcı kuralları içerir.
+Belge ile kod çelişirse kod doğrudur; çelişki aynı PR içinde belge güncellenerek kapatılır.
+
+## 1. Proje Özeti ve Klasör Düzeni
+
+- **Uygulama:** Flutter (`Dart ^3.11`, `.fvmrc` ile `3.41.2` pini `[1.2 merge sonrası]`) mobil pose-analiz uygulaması; kamera + Google ML Kit ile form analizi, tekrar sayımı (`rangeRep`) ve bekleme süresi (`hold`).
+- **Platform:** Android ve iOS (web/desktop desteklenmez; `lib/firebase_options.dart` `UnsupportedError` fırlatır).
+- **Yığın:** Riverpod 2, Firebase Auth (anonim), Cloud Firestore, Cloud Functions (TypeScript / Node 22, `functions/` — PayTR ödeme; `[0.4b merge sonrası]` istemci market girişleri `MARKET_ENABLED=false` bayrağı arkasındadır).
+- **Dil ve Tema:** TR (varsayılan) ve EN (`lib/app/localization/app_localizations.dart`); yalnızca koyu tema.
+- **Egzersizler:** 34 desteklenen egzersiz (30 `rangeRep` + 4 `hold`); katalog `ExerciseCatalog`, eşikler `assets/config/exercises/*.json` (`[1.8 merge sonrası]`: 6 `validated`, 25 `beta`, 3 `experimental`).
+- **Klasörler:**
+  - `lib/app/`, `lib/core/`, `lib/features/<feature>/{domain,application,infrastructure,presentation}/`
+  - `test/` (`lib/` yapısını aynalar), `functions/src/`, `functions/test/`
+  - `docs/beta/*` tarihseldir. Güncel referanslar: `docs/current_exercise_validation_matrix.md`, `docs/feature_status_matrix.md`, `docs/development/adding-exercises.md`, `docs/frontend/FRONTEND_ENGINEERING.md`, `functions/README.md`.
+
+## 2. Doğrulama Komutları (Bash ve Windows PowerShell)
+
+### 2.1 `main` üzerinde bugün geçerli komutlar
+
+```bash
+# Bash
+flutter pub get
+dart format --set-exit-if-changed .
+flutter analyze --no-pub
+flutter test --no-pub --coverage          # Tek dosya: flutter test --no-pub test/widget_test.dart
+npm ci --prefix functions --no-audit --no-fund
+npm run check --prefix functions
+
+# Firestore / Auth emulator testleri (canlı Firebase projesine dokunmaz; Java 21+ gerekir)
+REQUIRE_FIREBASE_EMULATORS=true GCLOUD_PROJECT=demo-pea-rules \
+  firebase emulators:exec --project demo-pea-rules --only auth,firestore \
+  "flutter test test/firestore_rules_test.dart"
+
+GCLOUD_PROJECT=demo-pea-rules \
+  firebase emulators:exec --project demo-pea-rules --only firestore \
+  "npm run test:emulator --prefix functions"
+```
+
+```powershell
+# Windows PowerShell (`emulators:exec` alt komutu `cmd.exe` ile çalıştığından env önceden atanır)
+flutter pub get
+dart format --set-exit-if-changed .
+flutter analyze --no-pub
+flutter test --no-pub --coverage
+npm ci --prefix functions --no-audit --no-fund
+npm run check --prefix functions
+
+if ($env:JAVA_HOME) { $env:PATH = "$env:JAVA_HOME\bin;$env:PATH" }
+$env:REQUIRE_FIREBASE_EMULATORS = "true"
+$env:GCLOUD_PROJECT = "demo-pea-rules"
+firebase emulators:exec --project demo-pea-rules --only auth,firestore "flutter test test/firestore_rules_test.dart"
+firebase emulators:exec --project demo-pea-rules --only firestore "npm run test:emulator --prefix functions"
+```
+
+*(Etkileşimli geliştirme emulator'ü: `firebase emulators:start --project demo-pea-rules` — Auth `9099`, Firestore `8080`, Functions `5001`.)*
+
+### 2.2 Faz 0–1 branch'leri merge edildikten sonra devreye girecek ek kapı komutları
+
+- **Coverage kapısı (`1.2 merge sonrası`):** `dart run tool/coverage_gate.dart coverage/lcov.info` (toplam `>= %85`, `workout_analysis/domain` `>= %90`, `workout_analysis/application` `>= %90`).
+- **Mimari katman ve döngü ratchet'i (`1.11 merge sonrası`):** `flutter test test/architecture/layer_rules_test.dart`
+- **Replay harness (`1.5a merge sonrası`):** `flutter test test/replay/`
+- **Karakterizasyon snapshot (`1.6 merge sonrası`):** `flutter test test/characterization/`
+  - Golden güncelleme (yalnız bilinçli davranış değişikliğinde): Bash `UPDATE_GOLDENS=1 flutter test test/characterization/` | PowerShell `$env:UPDATE_GOLDENS="1"; flutter test test/characterization/; Remove-Item Env:UPDATE_GOLDENS`
+- **Egzersiz JSON şema ratchet'i (`1.7 merge sonrası`):** `flutter test test/features/workout_analysis/domain/models/exercise_config_schema_audit_test.dart`
+- **Ödül eşik tablosu üretimi (`0.3 merge sonrası`):** `dart run tool/gen_reward_rules_table.dart`
+- **Secret taraması (`0.1 merge sonrası`, yerel `gitleaks` kuruluysa):** `gitleaks git . --config .gitleaks.toml --redact --no-banner`
+
+## 3. Tamamlanma Kapısı
+
+Bir iş yalnızca aşağıdaki kontrollerin tamamı yeşil olduğunda biter:
+1. `dart format --set-exit-if-changed .` (0 değişiklik)
+2. `flutter analyze --no-pub` (0 uyarı/hata)
+3. Etkilenen testler + `flutter test --no-pub --coverage` (+ `1.2 merge sonrası` `coverage_gate.dart`)
+4. `functions/` değiştiyse `npm run check --prefix functions` ve `--project demo-pea-rules` emulator testleri
+5. `firestore.rules` değiştiyse `--project demo-pea-rules` ile `test/firestore_rules_test.dart`
+6. Kamera/poz analiz davranışı değiştiyse gerçek cihazda profile smoke testi; sonucu commit SHA ile matrise işlenir.
+
+Test silerek, assertion gevşeterek veya gerekçesiz `skip` ekleyerek kapı geçilmez.
+
+## 4. Mimari, Lint Ratchet ve Kod Kuralları
+
+- **Bağımlılık yönü:** `presentation → application → domain`; `infrastructure` arayüzleri uygular. `domain` katmanı Flutter, Firebase, `camera`, ML Kit veya iç (`application`/`presentation`/`infrastructure`) dosya import etmez.
+- **Ratchet kuralı (`1.11 merge sonrası`):** `test/architecture/layer_rules_baseline.json` (5 domain vendor, 1 `app→infra`, 14 `pres→infra`, 31 `app` ML Kit, 7 karşılıklı feature döngüsü / 6 SCC üyesi feature) **yalnızca azalabilir**. Mevcut bir ihlal temizlendiğinde aynı PR'da baseline dosyası daraltılır; yeni ihlal veya yeni feature döngüsü yasaktır.
+- **Lint (`1.11 merge sonrası`):** `always_declare_return_types`, `avoid_print`, `unawaited_futures`, `discarded_futures`, `cancel_subscriptions`, `close_sinks`, `strict-casts` ve `strict-raw-types` aktiftir (`strict-inference` Kademe 2'ye bırakılmıştır). `// ignore_for_file` yasaktır; bilinçli fire-and-forget Future'lar `unawaited(...)` ile sarılır.
+- **Deterministik zaman (`1.4 merge sonrası`):** Üretim kodunda `DateTime.now()` yerine enjekte edilen clock kullanılır; testlerde gerçek zamanlı `Future.delayed` yerine `fakeAsync`, sahte clock veya `tester.pump` kullanılır.
+- **Lokalizasyon ve UI:** Kullanıcı metinleri yalnız `lib/app/localization/app_localizations.dart` içinde `pick(tr:, en:)` ile yazılır (`pick(` ve `isTurkish` bu dosya dışında yasaktır). Domain kullanıcı metni üretmez, kod/enum döner. Yeni sayfalar `AppDestination` + `app_routes.dart` üzerinden eklenir; renk/boşluk/animasyon token'ları (`AppColors`, `AppSpacing`, `AppRadii`, `AppMotionDurations`) ve `tooltip`'li 48dp `AppIconButton` kullanılır.
+
+## 5. Veri Doğruluğu ("Sahte Veri Yok"), Replay ve Golden Kuralları
+
+- **"Sahte veri yok" ilkesi:** Bilinmeyen veya ölçülemeyen skor, metrik, açı ya da hold süresi `null` bırakılır; asla `0`, `0.0` veya varsayılanla doldurulmaz.
+- **Egzersiz config'leri:** `assets/config/exercises/*.json` dosyalarında `threshold`/tempo/form alanları eksiksiz tanımlanır (`1.7 merge sonrası` şema istisnaları genişletilemez). Eşik sıralaması yöne uygun ve `|N-A| >= 5°`, `|N-P| >= 10°` olur.
+- **Gerçek cihaz kanıtı (`1.8 merge sonrası`):** SHA-pinned diagnostics JSON + PASS doğrulama kanıtı olmadan hiçbir hareket `validated` ("cihazda doğrulandı") ilan edilmez; matris ve `README.md` sayıları her zaman tutarlı tutulur.
+- **Replay fixture'ları (`1.5a merge sonrası`):** `test/replay/fixtures/<exercise>/<id>.landmarks.jsonl` yalnızca timestamp ve 33 landmark içerir; görüntü/video asla eklenmez. `.expected.json` içinde bilinmeyen alanlar `null` yazılır.
+- **Karakterizasyon golden'ları (`1.6 merge sonrası`):** Normal koşuda `test/characterization/goldens/*.json` salt okunurdur. Yalnızca kasıtlı davranış değişikliğinde `UPDATE_GOLDENS=1` ile güncellenir ve PR'da JSON diff'i açıklanır; saf refaktör PR'larında golden çıktısı değişemez.
+
+## 6. Güvenlik, Gizlilik, Loglama ve Hesap Silme
+
+- **Secret kuralları (`0.1`):** API secret'ı, token, keystore (`key.properties`, `*.jks`), `.env*` ve `functions/.secret.local` asla commit edilmez, ekrana veya loga yazdırılmaz. `[0.1 merge sonrası]` `.gitleaks.toml` allowlist'i genişletilmez ve `secret-scan.yml` geçilmeden PR birleştirilmez.
+- **Log ve telemetri kuralları (`0.1`, `0.7`):** `performance_logs/`, `*.log`, `*.logcat*`, `.dart_appdata/` ve ham/UTF-16 logcat dökümleri asla commit edilmez (repo publictir; performans kanıtı için yalnız `--pid` filtrelenmiş ve token/FID/konum redakte edilmiş özet kullanılır). Üretim kodunda `print` yasaktır (`avoid_print`); hata/tanı günlükleri yalnız `if (kDebugMode)` içinde tutulur (`0.7 merge sonrası`: `bootstrap_failure_app.dart`). Non-fatal/crash kayıtlarına kamera görüntüsü, landmark veya PII yazılmaz.
+- **Firestore rules ve ödül bütünlüğü (`0.3`, `1.10a`, `1.10b`):** Kurallar gevşetilmez; her değişiklikte `--project demo-pea-rules` emulator'ünde pozitif ve negatif testler çalıştırılır. `[0.3 merge sonrası]` ödül eşikleri `rewardThresholdsFor` sabit tablosuyla denetlenir. `[1.10a/1.10b merge sonrası]` istemci yazmaları `hasOnly`, tip, string/liste `size()` ve `request.time` sınırlarına bağlıdır (`users/{uid}` kök belgesine istemci create/update kapalıdır).
+- **Ödeme ve Android imzalama (`0.2`, `0.4`, `0.6`):** PayTR ayarları güvenli varsayılanlardan (`default: 1` yasağı) arındırılır, callback `test_mode` kontrolü yapar, istemci IP'si güvenilir XFF/`req.ip`'den alınır (`0.2 merge sonrası`). Ödeme WebView'u host allowlist dışına izin vermez (`0.4`). Android release imzası `key.properties` gerektirir, debug key'e düşmez (`0.6 merge sonrası`).
+- **Hesap silme yolu (`0.5` — KVKK):** Kullanıcıya ait yeni bir Firestore koleksiyonu/alt koleksiyonu (`users/{uid}/**` veya `uid`/`ownerId` içeren belge) ya da kalıcı yerel anahtar (`SharedPreferences`, outbox) eklendiğinde **aynı PR'da** silme/anonimleştirme kapsamı güncellenir:
+  - `main`'de istemci tarafı: `lib/features/workout_analysis/application/user_data_management_controller.dart`
+  - `[0.5 merge sonrası]` sunucu `functions/src/account/delete_user_data.ts` (`DELETED_USER_SUBCOLLECTIONS` / sipariş anonimleştirme; yalnız kimliği doğrulanmış `auth.uid` ile çalışır, dışarıdan `uid` almaz), yerel outbox temizliği ve `functions/test/delete_user_data*.test.ts` eşlik/emulator testleri.
+- **Kalıcı kimlikler:** `ExerciseType` adları, koleksiyon/alan adları, achievement/ürün ID'leri migration olmadan değiştirilmez.
+
+## 7. Git ve Yasaklar
+
+- Kullanıcı onayı olmadan `commit`, `push` veya `main`'e doğrudan push yapılmaz; geçmişi yeniden yazan (`--force`, `rebase`, `reset --hard`, `filter-*`) komutlar ve canlı Firebase/PayTR erişimi yasaktır.
+- `lib/main.dart` başlangıç akışında yakalanmamış istisna bırakılmaz; `BootstrapFailureApp` (`0.7 merge sonrası`) kurtarılabilir hata ekranı sağlar.
+
+---
+
+## Yerleştirme notu
+
+Bu dosya ajan davranışını proje sahibinin onayı olmadan değiştirmemek için **`docs/proposals/CLAUDE.md.proposed`** konumunda taslak olarak oluşturulmuştur.
+Proje sahibi içeriği ve bekleyen Faz 0–1 merge sırasını onayladığında kök dizine taşınmalıdır:
+
+```powershell
+git mv docs/proposals/CLAUDE.md.proposed CLAUDE.md
+```
+
+Faz 0–1 branch'leri `main`'e merge edildikçe ilgili maddelerdeki `(... merge sonrası)` etiketleri kaldırılabilir.
