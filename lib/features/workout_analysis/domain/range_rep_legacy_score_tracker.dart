@@ -29,7 +29,7 @@ class RangeRepLegacyScoreTracker {
       RangeRepPrimaryMetricDirection.decreasingToPeak =>
         _scorer.calculateRomScore(
           minAngle: completedRepCoreData.minAngle,
-          targetMinAngle: config.targetMinAngle,
+          targetMinAngle: config.effectiveTargetMinAngle,
         ),
       RangeRepPrimaryMetricDirection.increasingToPeak =>
         _scorer

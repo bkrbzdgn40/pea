@@ -349,6 +349,8 @@ class WallSitPostureConfig {
   }
 }
 
+const double _disabledConfigNumericValue = 0.0;
+
 class ExerciseConfig {
   final String name;
   final PoseLandmarkType primaryJoint;
@@ -365,7 +367,9 @@ class ExerciseConfig {
   /// Relative dead band around configured tempo targets.
   /// A value of 0.25 means 25% natural timing variation is tolerated.
   final double tempoToleranceRatio;
+  final bool formCheckEnabled;
   final double formThreshold;
+  final bool targetMinAngleEnabled;
   final double targetMinAngle;
   final double? targetMaxAngle;
   final double tempoPenaltyPerSecond;
@@ -388,8 +392,10 @@ class ExerciseConfig {
     this.idealDescentSeconds = 2.0,
     this.idealAscentSeconds = 1.0,
     this.tempoToleranceRatio = 0.0,
-    this.formThreshold = 45.0,
-    this.targetMinAngle = 70.0,
+    double? formThreshold,
+    bool? formCheckEnabled,
+    double? targetMinAngle,
+    bool? targetMinAngleEnabled,
     this.targetMaxAngle,
     this.tempoPenaltyPerSecond = 20.0,
     this.holdPosture,
@@ -399,7 +405,27 @@ class ExerciseConfig {
     this.rangeRepScoreWeights,
     this.rangeRepPhaseQuality,
     this.rangeRepSignals,
-  });
+  }) : formCheckEnabled = formCheckEnabled ?? ((formThreshold ?? 45.0) > 0.0),
+       formThreshold = formCheckEnabled == false
+           ? (formThreshold ?? _disabledConfigNumericValue)
+           : (formThreshold ?? 45.0),
+       targetMinAngleEnabled =
+           targetMinAngleEnabled ??
+           (targetMinAngle != null
+               ? targetMinAngle > 0.0
+               : targetMaxAngle == null),
+       targetMinAngle = targetMinAngleEnabled == false
+           ? (targetMinAngle ?? _disabledConfigNumericValue)
+           : (targetMinAngle ??
+                 (targetMaxAngle != null ? _disabledConfigNumericValue : 70.0));
+
+  double? get activeFormThreshold => formCheckEnabled ? formThreshold : null;
+
+  double? get activeTargetMinAngle =>
+      targetMinAngleEnabled ? targetMinAngle : null;
+
+  double get effectiveTargetMinAngle =>
+      targetMinAngleEnabled ? targetMinAngle : _disabledConfigNumericValue;
 
   HoldPostureConfig get resolvedHoldPosture {
     return holdPosture ?? HoldPostureConfig.legacy(this);
@@ -417,6 +443,9 @@ class ExerciseConfig {
   }
 
   double resolveFormThreshold({double offset = 0.0}) {
+    if (!formCheckEnabled) {
+      return _disabledConfigNumericValue;
+    }
     return (formThreshold + offset).clamp(0.0, 180.0).toDouble();
   }
 
@@ -430,42 +459,98 @@ class ExerciseConfig {
     final rangeRepPhaseQuality = _readRangeRepPhaseQualityOrNull(reader);
     final rangeRepSignals = _readRangeRepSignalsOrNull(reader);
 
-    return ExerciseConfig(
-      name: reader.requiredString('name'),
-      primaryJoint: reader.requiredPoseLandmark('primaryJoint'),
-      joint1: reader.requiredPoseLandmark('joint1'),
-      joint2: reader.requiredPoseLandmark('joint2'),
-      thresholdNeutral: reader.requiredDouble(
-        'thresholdNeutral',
-        fallback:
+    final isHoldConfig =
+        holdPosture != null ||
+        hollowHoldPosture != null ||
+        wallSitPosture != null ||
+        holdSignals != null;
+
+    if (isHoldConfig) {
+      return ExerciseConfig(
+        name: reader.requiredString('name'),
+        primaryJoint: reader.requiredPoseLandmark('primaryJoint'),
+        joint1: reader.requiredPoseLandmark('joint1'),
+        joint2: reader.requiredPoseLandmark('joint2'),
+        thresholdNeutral:
+            reader.optionalDouble('thresholdNeutral') ??
             holdPosture?.activePostureAngle ??
             hollowHoldPosture?.activePostureMaxAngle ??
-            wallSitPosture?.activeKneeMaxAngle,
-      ),
-      thresholdActive: reader.requiredDouble(
-        'thresholdActive',
-        fallback:
+            wallSitPosture?.activeKneeMaxAngle ??
+            reader.requiredDouble('thresholdNeutral'),
+        thresholdActive:
+            reader.optionalDouble('thresholdActive') ??
             holdPosture?.bodyLineEntryAngle ??
             hollowHoldPosture?.compressionEntryMaxAngle ??
-            wallSitPosture?.kneeMaxAngle,
-      ),
-      thresholdPeak: reader.requiredDouble('thresholdPeak', fallback: 0.0),
-      idealDescentSeconds: reader.requiredDouble(
-        'idealDescentSeconds',
-        fallback: 0.0,
-      ),
-      idealAscentSeconds: reader.requiredDouble(
-        'idealAscentSeconds',
-        fallback: 0.0,
-      ),
-      tempoToleranceRatio: reader.optionalDouble('tempoToleranceRatio') ?? 0.0,
-      formThreshold: reader.requiredDouble('formThreshold', fallback: 0.0),
-      targetMinAngle: reader.requiredDouble('targetMinAngle', fallback: 0.0),
-      targetMaxAngle: reader.optionalDouble('targetMaxAngle'),
-      tempoPenaltyPerSecond: reader.requiredDouble(
-        'tempoPenaltyPerSecond',
-        fallback: 0.0,
-      ),
+            wallSitPosture?.kneeMaxAngle ??
+            reader.requiredDouble('thresholdActive'),
+        thresholdPeak:
+            reader.optionalDouble('thresholdPeak') ??
+            _disabledConfigNumericValue,
+        idealDescentSeconds:
+            reader.optionalDouble('idealDescentSeconds') ??
+            _disabledConfigNumericValue,
+        idealAscentSeconds:
+            reader.optionalDouble('idealAscentSeconds') ??
+            _disabledConfigNumericValue,
+        tempoToleranceRatio:
+            reader.optionalDouble('tempoToleranceRatio') ??
+            _disabledConfigNumericValue,
+        formCheckEnabled: reader.optionalBool('formCheckEnabled') ?? false,
+        formThreshold:
+            reader.optionalDouble('formThreshold') ??
+            _disabledConfigNumericValue,
+        targetMinAngleEnabled:
+            reader.optionalBool('targetMinAngleEnabled') ?? false,
+        targetMinAngle:
+            reader.optionalDouble('targetMinAngle') ??
+            _disabledConfigNumericValue,
+        targetMaxAngle: reader.optionalDouble('targetMaxAngle'),
+        tempoPenaltyPerSecond:
+            reader.optionalDouble('tempoPenaltyPerSecond') ??
+            _disabledConfigNumericValue,
+        holdPosture: holdPosture,
+        hollowHoldPosture: hollowHoldPosture,
+        wallSitPosture: wallSitPosture,
+        holdSignals: holdSignals,
+        rangeRepScoreWeights: rangeRepScoreWeights,
+        rangeRepPhaseQuality: rangeRepPhaseQuality,
+        rangeRepSignals: rangeRepSignals,
+      );
+    }
+
+    final name = reader.requiredString('name');
+    final primaryJoint = reader.requiredPoseLandmark('primaryJoint');
+    final joint1 = reader.requiredPoseLandmark('joint1');
+    final joint2 = reader.requiredPoseLandmark('joint2');
+    final thresholdNeutral = reader.requiredDouble('thresholdNeutral');
+    final thresholdActive = reader.requiredDouble('thresholdActive');
+    final thresholdPeak = reader.requiredDouble('thresholdPeak');
+    final idealDescentSeconds = reader.requiredDouble('idealDescentSeconds');
+    final idealAscentSeconds = reader.requiredDouble('idealAscentSeconds');
+    final tempoToleranceRatio = reader.requiredDouble('tempoToleranceRatio');
+    final formCheckConfig = _readRangeRepFormCheck(reader);
+    final targetAngleConfig = _readRangeRepTargetAngles(reader);
+    final tempoPenaltyPerSecond = reader.requiredDouble(
+      'tempoPenaltyPerSecond',
+    );
+
+    return ExerciseConfig(
+      name: name,
+      primaryJoint: primaryJoint,
+      joint1: joint1,
+      joint2: joint2,
+      thresholdNeutral: thresholdNeutral,
+      thresholdActive: thresholdActive,
+      thresholdPeak: thresholdPeak,
+      idealDescentSeconds: idealDescentSeconds,
+      idealAscentSeconds: idealAscentSeconds,
+      tempoToleranceRatio: tempoToleranceRatio,
+      formCheckEnabled: formCheckConfig.formCheckEnabled,
+      formThreshold: formCheckConfig.formThreshold,
+      targetMinAngleEnabled: targetAngleConfig.targetMinAngleEnabled,
+      targetMinAngle: targetAngleConfig.targetMinAngle,
+      targetMaxAngle: targetAngleConfig.targetMaxAngle,
+      tempoPenaltyPerSecond: tempoPenaltyPerSecond,
       holdPosture: holdPosture,
       hollowHoldPosture: hollowHoldPosture,
       wallSitPosture: wallSitPosture,
@@ -473,6 +558,100 @@ class ExerciseConfig {
       rangeRepScoreWeights: rangeRepScoreWeights,
       rangeRepPhaseQuality: rangeRepPhaseQuality,
       rangeRepSignals: rangeRepSignals,
+    );
+  }
+
+  static ({bool formCheckEnabled, double formThreshold}) _readRangeRepFormCheck(
+    _StrictConfigMapReader reader,
+  ) {
+    final explicitFlag = reader.optionalBool('formCheckEnabled');
+    if (explicitFlag == true) {
+      final threshold = reader.requiredDouble('formThreshold');
+      if (threshold <= 0.0) {
+        throw const FormatException(
+          'ExerciseConfig.formThreshold must be > 0 when formCheckEnabled is true.',
+        );
+      }
+      return (formCheckEnabled: true, formThreshold: threshold);
+    }
+    if (explicitFlag == false) {
+      final optionalThreshold = reader.optionalDouble('formThreshold');
+      if (optionalThreshold != null && optionalThreshold != 0.0) {
+        throw const FormatException(
+          'ExerciseConfig.formThreshold must be omitted or 0 when formCheckEnabled is false.',
+        );
+      }
+      return (
+        formCheckEnabled: false,
+        formThreshold: _disabledConfigNumericValue,
+      );
+    }
+
+    // Legacy JSON compatibility: maps without explicit formCheckEnabled treat
+    // formThreshold: 0 as disabled and positive values as enabled.
+    final legacyThreshold = reader.requiredDouble('formThreshold');
+    if (legacyThreshold < 0.0) {
+      throw const FormatException('ExerciseConfig.formThreshold must be >= 0.');
+    }
+    return (
+      formCheckEnabled: legacyThreshold > 0.0,
+      formThreshold: legacyThreshold,
+    );
+  }
+
+  static ({
+    bool targetMinAngleEnabled,
+    double targetMinAngle,
+    double? targetMaxAngle,
+  })
+  _readRangeRepTargetAngles(_StrictConfigMapReader reader) {
+    final explicitFlag = reader.optionalBool('targetMinAngleEnabled');
+    final targetMaxAngle = reader.optionalDouble('targetMaxAngle');
+    if (explicitFlag == true) {
+      final minAngle = reader.requiredDouble('targetMinAngle');
+      if (minAngle <= 0.0) {
+        throw const FormatException(
+          'ExerciseConfig.targetMinAngle must be > 0 when targetMinAngleEnabled is true.',
+        );
+      }
+      return (
+        targetMinAngleEnabled: true,
+        targetMinAngle: minAngle,
+        targetMaxAngle: targetMaxAngle,
+      );
+    }
+    if (explicitFlag == false) {
+      final maxAngle = reader.requiredDouble('targetMaxAngle');
+      if (maxAngle <= 0.0) {
+        throw const FormatException(
+          'ExerciseConfig.targetMaxAngle must be > 0 when targetMinAngleEnabled is false.',
+        );
+      }
+      final optionalMin = reader.optionalDouble('targetMinAngle');
+      if (optionalMin != null && optionalMin != 0.0) {
+        throw const FormatException(
+          'ExerciseConfig.targetMinAngle must be omitted or 0 when targetMinAngleEnabled is false.',
+        );
+      }
+      return (
+        targetMinAngleEnabled: false,
+        targetMinAngle: _disabledConfigNumericValue,
+        targetMaxAngle: maxAngle,
+      );
+    }
+
+    // Legacy JSON compatibility: maps without explicit targetMinAngleEnabled
+    // treat targetMinAngle: 0 (used by increasingToPeak configs) as disabled.
+    final legacyMin = reader.requiredDouble('targetMinAngle');
+    if (legacyMin < 0.0) {
+      throw const FormatException(
+        'ExerciseConfig.targetMinAngle must be >= 0.',
+      );
+    }
+    return (
+      targetMinAngleEnabled: legacyMin > 0.0,
+      targetMinAngle: legacyMin,
+      targetMaxAngle: targetMaxAngle,
     );
   }
 
@@ -782,12 +961,9 @@ class _StrictConfigMapReader {
     throw FormatException('${_childPath(key)} must be a String.');
   }
 
-  double requiredDouble(String key, {double? fallback}) {
-    final Object? value = _map[key];
+  double requiredDouble(String key) {
+    final value = _map[key];
     if (value == null) {
-      if (fallback != null) {
-        return fallback;
-      }
       throw FormatException('${_childPath(key)} must be a number.');
     }
 
@@ -803,12 +979,21 @@ class _StrictConfigMapReader {
     return _parseDouble(key, value);
   }
 
-  int requiredInt(String key, {int? fallback}) {
-    final Object? value = _map[key];
+  bool? optionalBool(String key) {
+    final value = _map[key];
     if (value == null) {
-      if (fallback != null) {
-        return fallback;
-      }
+      return null;
+    }
+    if (value is bool) {
+      return value;
+    }
+
+    throw FormatException('${_childPath(key)} must be a boolean.');
+  }
+
+  int requiredInt(String key) {
+    final value = _map[key];
+    if (value == null) {
       throw FormatException('${_childPath(key)} must be an integer.');
     }
 

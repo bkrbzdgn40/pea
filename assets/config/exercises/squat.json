@@ -9,7 +9,9 @@
   "idealDescentSeconds": 1.5,
   "idealAscentSeconds": 1.0,
   "tempoToleranceRatio": 0.25,
+  "formCheckEnabled": true,
   "formThreshold": 45.0,
+  "targetMinAngleEnabled": true,
   "targetMinAngle": 70.0,
   "tempoPenaltyPerSecond": 20.0,
   "rangeRepSignals": {

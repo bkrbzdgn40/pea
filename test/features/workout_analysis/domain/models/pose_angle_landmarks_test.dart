@@ -16,6 +16,14 @@ void main() {
         'thresholdNeutral': 160.0,
         'thresholdActive': 150.0,
         'thresholdPeak': 95.0,
+        'idealDescentSeconds': 1.5,
+        'idealAscentSeconds': 1.0,
+        'tempoToleranceRatio': 0.25,
+        'formCheckEnabled': true,
+        'formThreshold': 45.0,
+        'targetMinAngleEnabled': true,
+        'targetMinAngle': 70.0,
+        'tempoPenaltyPerSecond': 20.0,
         'rangeRepSignals': <String, dynamic>{
           'postureAngle': <String, dynamic>{
             'first': 'leftShoulder',

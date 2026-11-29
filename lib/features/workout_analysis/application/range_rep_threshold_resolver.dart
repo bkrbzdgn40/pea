@@ -41,6 +41,15 @@ class RangeRepThresholdResolver {
       );
     }
 
+    if (!config.formCheckEnabled) {
+      return RangeRepThresholdResolution.fallback(
+        baseThreshold: baseThreshold,
+        decisionReason: 'form_check_disabled',
+        sampleCount: sampleCount,
+        baselineSideLabel: baselineSideLabel,
+      );
+    }
+
     if (baseline == null || baseline.analysisKind != analysisKind) {
       return RangeRepThresholdResolution.fallback(
         baseThreshold: baseThreshold,

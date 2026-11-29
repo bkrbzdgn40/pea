@@ -78,7 +78,9 @@ class RangeRepRepScoringService {
         ? null
         : switch (rangeRepContract.primaryMetricDirection) {
             RangeRepPrimaryMetricDirection.decreasingToPeak =>
-              (startAngle - config.targetMinAngle).clamp(0.0, 180.0).toDouble(),
+              (startAngle - config.effectiveTargetMinAngle)
+                  .clamp(0.0, 180.0)
+                  .toDouble(),
             RangeRepPrimaryMetricDirection.increasingToPeak =>
               ((config.targetMaxAngle ?? config.thresholdPeak) - startAngle)
                   .clamp(0.0, 180.0)
@@ -98,7 +100,7 @@ class RangeRepRepScoringService {
           RangeRepPrimaryMetricDirection.decreasingToPeak =>
             _scorer.calculateRomScore(
               minAngle: completedRepCoreData.minAngle,
-              targetMinAngle: config.targetMinAngle,
+              targetMinAngle: config.effectiveTargetMinAngle,
             ),
           RangeRepPrimaryMetricDirection.increasingToPeak =>
             primaryRom == null || targetRom == null
@@ -233,7 +235,7 @@ class RangeRepRepScoringService {
               : 'primary_rom_observation',
           penaltyPoints: 100.0 - romScore,
           observedValue: primaryRom ?? completedRepCoreData.minAngle,
-          referenceValue: targetRom ?? config.targetMinAngle,
+          referenceValue: targetRom ?? config.effectiveTargetMinAngle,
           observationUnit: 'degrees',
         ),
       );
@@ -290,7 +292,7 @@ class RangeRepRepScoringService {
           evidenceCode: 'legacy_form_threshold_violation',
           penaltyPoints: 50.0,
           observedValue: completedRepCoreData.worstFormMetric,
-          referenceValue: config.formThreshold,
+          referenceValue: config.formCheckEnabled ? config.formThreshold : 0.0,
           observationUnit: 'degrees',
         ),
       );
