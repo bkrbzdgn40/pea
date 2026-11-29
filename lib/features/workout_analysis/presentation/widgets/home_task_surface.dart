@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -172,7 +173,7 @@ class _HomeGreetingHeaderState extends State<HomeGreetingHeader>
     if (MediaQuery.of(context).disableAnimations) {
       _controller.value = 1;
     } else {
-      _controller.forward();
+      unawaited(_controller.forward());
     }
   }
 
@@ -613,7 +614,7 @@ class _HomePrimaryActionCardState extends State<_HomePrimaryActionCard>
     if (MediaQuery.of(context).disableAnimations) {
       _controller.value = 1;
     } else {
-      _controller.forward();
+      unawaited(_controller.forward());
     }
   }
 

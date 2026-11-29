@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -682,12 +683,14 @@ void main() {
               body: Center(
                 child: ElevatedButton(
                   onPressed: () {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) => WorkoutDiagnosticsPanel(
-                        snapshotReader: () => _snapshot(),
-                        onReset: () {},
+                    unawaited(
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => WorkoutDiagnosticsPanel(
+                          snapshotReader: () => _snapshot(),
+                          onReset: () {},
+                        ),
                       ),
                     );
                   },

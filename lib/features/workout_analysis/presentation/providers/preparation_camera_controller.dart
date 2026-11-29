@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -103,7 +105,7 @@ final preparationPoseDetectorProvider = Provider.autoDispose<PoseDetector>((
   );
 
   ref.onDispose(() {
-    detector.close();
+    unawaited(detector.close());
   });
 
   return detector;

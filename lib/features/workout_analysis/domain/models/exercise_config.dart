@@ -783,7 +783,7 @@ class _StrictConfigMapReader {
   }
 
   double requiredDouble(String key, {double? fallback}) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       if (fallback != null) {
         return fallback;
@@ -795,7 +795,7 @@ class _StrictConfigMapReader {
   }
 
   double? optionalDouble(String key) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       return null;
     }
@@ -804,7 +804,7 @@ class _StrictConfigMapReader {
   }
 
   int requiredInt(String key, {int? fallback}) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       if (fallback != null) {
         return fallback;
@@ -816,7 +816,7 @@ class _StrictConfigMapReader {
   }
 
   int? optionalInt(String key) {
-    final value = _map[key];
+    final Object? value = _map[key];
     if (value == null) {
       return null;
     }

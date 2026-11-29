@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +48,7 @@ final cameraProvider = FutureProvider.autoDispose<CameraController>((
     await initializedController.initialize();
 
     ref.onDispose(() {
-      initializedController.dispose();
+      unawaited(initializedController.dispose());
     });
 
     return initializedController;

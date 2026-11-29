@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pose_estimation_app/app/localization/app_localizations.dart';
@@ -495,11 +497,13 @@ class _NavigationRootHost extends StatelessWidget {
       body: Center(
         child: FilledButton(
           onPressed: () {
-            Navigator.push<void>(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const _DrawerHost(currentPage: AppDestination.settings),
+            unawaited(
+              Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      const _DrawerHost(currentPage: AppDestination.settings),
+                ),
               ),
             );
           },

@@ -335,9 +335,11 @@ class PlannedWorkoutFlowController {
       if (!_isMounted()) {
         return false;
       }
-      Navigator.pushReplacement(
-        _context(),
-        MaterialPageRoute(builder: (_) => const WorkoutPlanSummaryScreen()),
+      unawaited(
+        Navigator.pushReplacement(
+          _context(),
+          MaterialPageRoute(builder: (_) => const WorkoutPlanSummaryScreen()),
+        ),
       );
       return true;
     }

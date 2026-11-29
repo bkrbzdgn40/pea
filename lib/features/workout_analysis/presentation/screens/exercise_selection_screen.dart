@@ -292,16 +292,22 @@ class _ExerciseSelectionScreenState
     );
     ref.read(selectedExerciseProvider.notifier).state = definition.type;
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+      ),
     );
   }
 
   void _openGuide(ExerciseType exercise) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => GuideScreen(initialExercise: exercise)),
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GuideScreen(initialExercise: exercise),
+        ),
+      ),
     );
   }
 }

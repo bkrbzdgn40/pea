@@ -221,9 +221,11 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
       return;
     }
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+    unawaited(
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const CameraPermissionScreen()),
+      ),
     );
   }
 
@@ -510,10 +512,12 @@ class _PreparationScreenState extends ConsumerState<PreparationScreen>
           title: localizations.selectExerciseBeforePreparationTitle,
           message: localizations.selectExerciseBeforePreparationMessage,
           onSelectExercise: () {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const ExerciseSelectionScreen(),
+            unawaited(
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ExerciseSelectionScreen(),
+                ),
               ),
             );
           },

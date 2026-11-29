@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -222,7 +224,9 @@ class _MarketProductDetail extends ConsumerWidget {
 }
 
 void _openMarketCart(BuildContext context) {
-  Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(builder: (_) => const MarketCartScreen()),
+  unawaited(
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const MarketCartScreen()),
+    ),
   );
 }

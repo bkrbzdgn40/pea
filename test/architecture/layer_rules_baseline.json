@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "packageName": "pose_estimation_app",
+  "domainVendorImports": {
+    "features/market/domain/models/market_cart.dart": [
+      "package:flutter/foundation.dart"
+    ],
+    "features/market/domain/models/market_cart_line.dart": [
+      "package:flutter/foundation.dart"
+    ],
+    "features/market/domain/models/market_product.dart": [
+      "package:flutter/foundation.dart"
+    ],
+    "features/market/domain/models/money.dart": [
+      "package:flutter/foundation.dart"
+    ],
+    "features/workout_analysis/domain/models/exercise_config.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ]
+  },
+  "applicationToInfrastructureImports": {
+    "features/workout_analysis/application/common_frame_pose_pipeline.dart": [
+      "features/workout_analysis/infrastructure/converters/input_image_converter.dart"
+    ]
+  },
+  "presentationToInfrastructureImports": {
+    "features/achievements/presentation/providers/achievement_event_providers.dart": [
+      "features/achievements/infrastructure/local/shared_preferences_achievement_event_outbox.dart",
+      "features/achievements/infrastructure/repositories/firestore_achievement_event_repository.dart"
+    ],
+    "features/auth/presentation/providers/auth_providers.dart": [
+      "features/auth/infrastructure/repositories/firebase_auth_repository.dart"
+    ],
+    "features/challenges/presentation/providers/challenge_progress_providers.dart": [
+      "features/challenges/infrastructure/repositories/firestore_challenge_progress_repository.dart"
+    ],
+    "features/chat/presentation/providers/chat_provider.dart": [
+      "features/chat/infrastructure/repositories/demo_chat_repository.dart"
+    ],
+    "features/goals/presentation/providers/goals_provider.dart": [
+      "features/goals/infrastructure/repositories/firestore_workout_goal_repository.dart"
+    ],
+    "features/market/presentation/providers/market_catalog_provider.dart": [
+      "features/market/infrastructure/repositories/preview_market_catalog_repository.dart"
+    ],
+    "features/market/presentation/providers/market_payment_session_provider.dart": [
+      "features/market/infrastructure/payments/http_market_payment_session_repository.dart",
+      "features/market/infrastructure/payments/http_market_payment_status_repository.dart",
+      "features/market/infrastructure/payments/market_payment_api_config.dart",
+      "features/market/infrastructure/payments/webview_market_payment_browser.dart"
+    ],
+    "features/rewards/presentation/providers/reward_providers.dart": [
+      "features/rewards/infrastructure/repositories/firestore_reward_ledger_repository.dart"
+    ],
+    "features/workout_analysis/presentation/providers/exercise_config_provider.dart": [
+      "features/workout_analysis/infrastructure/config/asset_exercise_config_source.dart"
+    ],
+    "features/workout_analysis/presentation/providers/feedback_delivery_provider.dart": [
+      "features/workout_analysis/infrastructure/services/audio_feedback_service.dart"
+    ],
+    "features/workout_analysis/presentation/providers/preparation_camera_controller.dart": [
+      "features/workout_analysis/infrastructure/converters/input_image_converter.dart"
+    ],
+    "features/workout_analysis/presentation/providers/saved_workout_plans_provider.dart": [
+      "features/workout_analysis/infrastructure/local/shared_preferences_workout_plan_repository.dart"
+    ],
+    "features/workout_analysis/presentation/providers/session_repository_provider.dart": [
+      "features/workout_analysis/infrastructure/remote/firebase_session_write_auth_guard.dart",
+      "features/workout_analysis/infrastructure/remote/firestore_session_remote_source.dart",
+      "features/workout_analysis/infrastructure/repositories/firestore_session_repository.dart"
+    ],
+    "features/workout_analysis/presentation/widgets/workout_diagnostics_panel.dart": [
+      "features/workout_analysis/infrastructure/services/diagnostics_json_file_exporter.dart"
+    ]
+  },
+  "applicationMlkitImports": {
+    "features/workout_analysis/application/assessment_measurement_extractor.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/assessment_pose_quality_policy.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/biceps_curl_range_rep_analysis_extension.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/biceps_torso_inclination_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/calf_raise_movement_evidence.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/common_frame_pose_pipeline.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/exercise_landmark_requirements.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/exercise_metrics.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/exercise_metrics_extractor.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/hold_coordinator.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/hollow_hold_limb_elevation_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/plank_hip_deviation_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/plank_shoulder_elbow_offset_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/pose_landmark_mirror.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/pose_quality_policy.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/preparation_frame_assessment_evaluator.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/push_up_hip_deviation_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/range_rep_coordinator_base.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/range_rep_extension_pose_utils.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/range_rep_primary_metric_normalizer.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/range_rep_temporal_continuity_tracker.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/setup_camera_view_pose_adapter.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/setup_framing_pose_adapter.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/setup_start_pose_adapter.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/shoulder_press_range_rep_analysis_extension.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/side_plank_hip_clearance_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/side_plank_support_stacking_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/squat_hip_depth_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/squat_torso_inclination_measurement.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/workout_frame_processor.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ],
+    "features/workout_analysis/application/workout_state.dart": [
+      "package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart"
+    ]
+  },
+  "mutualFeatureCyclePairs": [
+    "achievements <-> rewards",
+    "achievements <-> workout_analysis",
+    "auth <-> rewards",
+    "auth <-> workout_analysis",
+    "goals <-> rewards",
+    "goals <-> workout_analysis",
+    "rewards <-> workout_analysis"
+  ],
+  "cyclicSccsFeatures": [
+    "achievements",
+    "auth",
+    "challenges",
+    "goals",
+    "rewards",
+    "workout_analysis"
+  ],
+  "cyclicFeatureEdges": [
+    "achievements -> auth",
+    "achievements -> challenges",
+    "achievements -> rewards",
+    "achievements -> workout_analysis",
+    "auth -> rewards",
+    "auth -> workout_analysis",
+    "challenges -> workout_analysis",
+    "goals -> achievements",
+    "goals -> auth",
+    "goals -> challenges",
+    "goals -> rewards",
+    "goals -> workout_analysis",
+    "rewards -> achievements",
+    "rewards -> auth",
+    "rewards -> challenges",
+    "rewards -> goals",
+    "rewards -> workout_analysis",
+    "workout_analysis -> achievements",
+    "workout_analysis -> auth",
+    "workout_analysis -> goals",
+    "workout_analysis -> rewards"
+  ]
+}
