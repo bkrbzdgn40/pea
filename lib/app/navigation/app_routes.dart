@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/achievements/presentation/screens/achievements_screen.dart';
+import '../../features/food_analysis/presentation/screens/food_analysis_screen.dart';
 import '../../features/goals/presentation/screens/goals_screen.dart';
 import '../../features/market/presentation/screens/market_screen.dart';
 import '../../features/workout_analysis/presentation/screens/analytics_screen.dart';
@@ -30,6 +31,9 @@ abstract final class AppRoutes {
       AppDestination.achievements.routeName: (_) => const AchievementsScreen(),
       AppDestination.goals.routeName: (_) => const GoalsScreen(),
       AppDestination.guide.routeName: (_) => const GuideScreen(),
+      AppDestination.foodAnalysis.routeName: (_) =>
+          const FoodAnalysisScreen(),
+      AppDestination.foodAnalysis.routeName: (_) => const FoodAnalysisScreen(),
       if (marketEnabled)
         AppDestination.market.routeName: (_) => const MarketScreen(),
       AppDestination.settings.routeName: (_) => const SettingsScreen(),
