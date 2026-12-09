@@ -14,7 +14,6 @@ enum AppDestination {
   achievements(icon: Icons.emoji_events_rounded, routeName: '/achievements'),
   goals(icon: Icons.flag_rounded, routeName: '/goals'),
   guide(icon: Icons.menu_book_rounded, routeName: '/guide'),
-  foodAnalysis(icon: Icons.restaurant_rounded, routeName: '/food-analysis'),
   market(icon: Icons.storefront_rounded, routeName: '/market'),
   settings(icon: Icons.settings_rounded, routeName: '/settings');
 
@@ -42,7 +41,6 @@ enum AppDestination {
       AppDestination.achievements => localizations.achievements,
       AppDestination.goals => localizations.goals,
       AppDestination.guide => localizations.exerciseGuide,
-      AppDestination.foodAnalysis => localizations.foodAnalysis,
       AppDestination.market => localizations.market,
       AppDestination.settings => localizations.settings,
     };
