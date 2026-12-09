@@ -62,5 +62,3 @@ performance_logs/
 **/*.keystore
 **/*.jks
 **/*.p12
-.env
-!.env.example

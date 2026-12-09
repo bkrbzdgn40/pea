@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app/app.dart';
 import 'app/bootstrap/bootstrap_failure_app.dart';
 import 'core/firebase/firebase_bootstrap.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 typedef AppRunner = FutureOr<void> Function(Widget app);
 
 void registerGlobalErrorHandlers({
@@ -64,5 +64,4 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerGlobalErrorHandlers();
   await launchPoseAnalysisApp();
-  await dotenv.load(fileName: ".env");
 }
