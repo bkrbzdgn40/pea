@@ -13,8 +13,7 @@ class FoodAnalysisScreen extends ConsumerStatefulWidget {
   const FoodAnalysisScreen({super.key});
 
   @override
-  ConsumerState<FoodAnalysisScreen> createState() =>
-      _FoodAnalysisScreenState();
+  ConsumerState<FoodAnalysisScreen> createState() => _FoodAnalysisScreenState();
 }
 
 class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
@@ -45,9 +44,9 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fotoğraf seçilemedi: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Fotoğraf seçilemedi: $e')));
     }
   }
 
@@ -61,9 +60,9 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
   Future<void> _send() async {
     final l10n = AppLocalizations.of(context);
     if (_imageBytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.foodAnalysisPhotoRequired)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.foodAnalysisPhotoRequired)));
       return;
     }
     final prompt = _promptController.text.trim();
@@ -77,15 +76,21 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
       _showForm = false;
     });
 
-    await ref.read(foodAnalysisProvider.notifier).analyze(
+    await ref
+        .read(foodAnalysisProvider.notifier)
+        .analyze(
           imageBytes: bytes,
           mimeType: mime,
           prompt: prompt.isEmpty ? null : prompt,
         );
   }
 
-  void _showDeleteDialog(BuildContext context, AppLocalizations l10n, String id) {
-    showDialog(
+  Future<void> _showDeleteDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    String id,
+  ) async {
+    await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.primarySurface,
@@ -97,9 +102,7 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
             child: Text(l10n.cancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () {
               Navigator.pop(ctx);
               ref.read(foodAnalysisProvider.notifier).deleteEntry(id);
@@ -110,6 +113,7 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -157,16 +161,18 @@ class _FoodAnalysisScreenState extends ConsumerState<FoodAnalysisScreen> {
                     child: state.entries.isEmpty
                         ? _buildEmptyState(l10n, theme)
                         : ListView.builder(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                             itemCount: state.entries.length,
                             itemBuilder: (context, index) {
                               final entry = state.entries[index];
                               return FoodAnalysisCard(
                                 entry: entry,
-                                onRetry: () => ref.read(foodAnalysisProvider.notifier).retry(entry),
+                                onRetry: () => ref
+                                    .read(foodAnalysisProvider.notifier)
+                                    .retry(entry),
                                 // SİLME İŞLEMİ BURADA BAĞLANIYOR:
-                                onDelete: () => _showDeleteDialog(context, l10n, entry.id),
+                                onDelete: () =>
+                                    _showDeleteDialog(context, l10n, entry.id),
                               );
                             },
                           ),

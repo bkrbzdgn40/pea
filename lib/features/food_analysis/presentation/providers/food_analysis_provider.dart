@@ -23,8 +23,8 @@ class FoodAnalysisState {
 
 class FoodAnalysisNotifier extends StateNotifier<FoodAnalysisState> {
   FoodAnalysisNotifier({GeminiFoodAnalyzer? analyzer})
-      : _analyzer = analyzer ?? GeminiFoodAnalyzer(),
-        super(const FoodAnalysisState());
+    : _analyzer = analyzer ?? GeminiFoodAnalyzer(),
+      super(const FoodAnalysisState());
 
   final GeminiFoodAnalyzer _analyzer;
 
@@ -97,13 +97,11 @@ class FoodAnalysisNotifier extends StateNotifier<FoodAnalysisState> {
 
   void _replace(String id, FoodAnalysisEntry updated) {
     state = state.copyWith(
-      entries: [
-        for (final e in state.entries) e.id == id ? updated : e,
-      ],
+      entries: [for (final e in state.entries) e.id == id ? updated : e],
     );
   }
 
-    void deleteEntry(String id) {
+  void deleteEntry(String id) {
     state = state.copyWith(
       entries: state.entries.where((e) => e.id != id).toList(),
     );
@@ -129,6 +127,5 @@ class FoodAnalysisNotifier extends StateNotifier<FoodAnalysisState> {
 
 final foodAnalysisProvider =
     StateNotifierProvider<FoodAnalysisNotifier, FoodAnalysisState>((ref) {
-  return FoodAnalysisNotifier();
-});
-
+      return FoodAnalysisNotifier();
+    });

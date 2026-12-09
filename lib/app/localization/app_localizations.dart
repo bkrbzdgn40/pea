@@ -163,14 +163,10 @@ class AppLocalizations {
   String get home => pick(tr: 'Ana Sayfa', en: 'Home');
   String get howToUse => pick(tr: 'Nasıl Kullanılır', en: 'How to Use');
   String get selectExercise => pick(tr: 'Hareket Seç', en: 'Select Exercise');
-  String get foodAnalysis =>
-    pick(tr: 'Yemek Analizi', en: 'Food Analysis');
-  String get foodAnalysisNew =>
-      pick(tr: 'Yeni Analiz Yap', en: 'New Analysis');
-  String get foodAnalysisPickCamera =>
-      pick(tr: 'Kamera', en: 'Camera');
-  String get foodAnalysisPickGallery =>
-      pick(tr: 'Galeri', en: 'Gallery');
+  String get foodAnalysis => pick(tr: 'Yemek Analizi', en: 'Food Analysis');
+  String get foodAnalysisNew => pick(tr: 'Yeni Analiz Yap', en: 'New Analysis');
+  String get foodAnalysisPickCamera => pick(tr: 'Kamera', en: 'Camera');
+  String get foodAnalysisPickGallery => pick(tr: 'Galeri', en: 'Gallery');
   String get foodAnalysisPromptHint => pick(
     tr: 'Görseli metin olarak detaylandır — ör. "az yağlı", "yarım porsiyon"',
     en: 'Add a prompt (optional) — e.g. "low fat", "half portion"',
@@ -204,15 +200,13 @@ class AppLocalizations {
   );
 
   String get foodAnalysisDeleteTitle =>
-    pick(tr: 'Analizi Sil', en: 'Delete Analysis');
+      pick(tr: 'Analizi Sil', en: 'Delete Analysis');
   String get foodAnalysisDeleteMessage => pick(
     tr: 'Bu yemek analizini kalıcı olarak silmek istediğine emin misin?',
     en: 'Are you sure you want to permanently delete this food analysis?',
   );
-  String get foodAnalysisTapToExpand => pick(
-    tr: 'Detaylar için dokun',
-    en: 'Tap for details',
-  );
+  String get foodAnalysisTapToExpand =>
+      pick(tr: 'Detaylar için dokun', en: 'Tap for details');
   String get sessionHistory =>
       pick(tr: 'Geçmiş Oturumlar', en: 'Session History');
   String get exerciseGuide => pick(tr: 'Hareket Rehberi', en: 'Exercise Guide');
@@ -756,7 +750,7 @@ class AppLocalizations {
   String get plannedWorkoutSubtitle =>
       pick(tr: 'Set, tur ve hedef akışı', en: 'Sets, rounds, and target flow');
   String get assessment => pick(tr: 'Kamera Ölçümü', en: 'Camera Measurement');
-  
+
   String get assessmentSubtitle => pick(
     tr: 'Squat, tek ayak duruşu ve omuz hareketi',
     en: 'Squat, single-leg stance, and shoulder movement',

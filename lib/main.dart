@@ -8,6 +8,7 @@ import 'app/app.dart';
 import 'app/bootstrap/bootstrap_failure_app.dart';
 import 'core/firebase/firebase_bootstrap.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 typedef AppRunner = FutureOr<void> Function(Widget app);
 
 void registerGlobalErrorHandlers({

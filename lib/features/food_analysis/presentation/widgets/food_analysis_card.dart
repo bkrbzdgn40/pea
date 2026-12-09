@@ -48,7 +48,7 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildHeader(context, l10n, theme, entry),
-                  
+
                   // Animasyonlu Detay Alanı
                   AnimatedSize(
                     duration: AppMotionDurations.standard,
@@ -57,7 +57,12 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
                     child: _isExpanded
                         ? Padding(
                             padding: const EdgeInsets.only(top: AppSpacing.md),
-                            child: _buildExpandedContent(context, l10n, theme, entry),
+                            child: _buildExpandedContent(
+                              context,
+                              l10n,
+                              theme,
+                              entry,
+                            ),
                           )
                         : const SizedBox.shrink(),
                   ),
@@ -104,7 +109,9 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                entry.prompt?.isNotEmpty == true ? entry.prompt! : 'Yemek Analizi',
+                entry.prompt?.isNotEmpty == true
+                    ? entry.prompt!
+                    : 'Yemek Analizi',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: AppFontWeights.semibold,
                 ),
@@ -129,7 +136,7 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
             ],
           ),
         ),
-        
+
         // Sağ Taraf: İkonlar (Sil, Aç/Kapat)
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -143,7 +150,9 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
               onPressed: widget.onDelete,
             ),
             Icon(
-              _isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+              _isExpanded
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
               color: AppColors.secondaryForeground,
             ),
           ],
@@ -161,12 +170,15 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
     if (entry.status == FoodAnalysisStatus.analyzing) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (entry.status == FoodAnalysisStatus.failed) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(entry.error ?? 'Bilinmeyen hata', style: theme.textTheme.bodyMedium),
+          Text(
+            entry.error ?? 'Bilinmeyen hata',
+            style: theme.textTheme.bodyMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: widget.onRetry,
@@ -220,10 +232,10 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
   }
 
   String _confidenceLabel(String c) => switch (c) {
-        'high' => 'Yüksek',
-        'medium' => 'Orta',
-        _ => 'Düşük',
-      };
+    'high' => 'Yüksek',
+    'medium' => 'Orta',
+    _ => 'Düşük',
+  };
 }
 
 class _MacroTable extends StatelessWidget {

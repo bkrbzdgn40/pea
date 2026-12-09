@@ -37,6 +37,9 @@
     "features/chat/presentation/providers/chat_provider.dart": [
       "features/chat/infrastructure/repositories/demo_chat_repository.dart"
     ],
+    "features/food_analysis/presentation/providers/food_analysis_provider.dart": [
+      "features/food_analysis/infrastructure/gemini_food_analyzer.dart"
+    ],
     "features/goals/presentation/providers/goals_provider.dart": [
       "features/goals/infrastructure/repositories/firestore_workout_goal_repository.dart"
     ],

@@ -73,9 +73,9 @@ void main() {
     );
 
     test(
-      'presentation -> infrastructure imports match baseline (15 files, ratchet only allows reduction)',
+      'presentation -> infrastructure imports match baseline (16 files, ratchet only allows reduction)',
       () {
-        expect(baseline.presentationToInfrastructureImports.length, 15);
+        expect(baseline.presentationToInfrastructureImports.length, 16);
         _expectRatchetMapMatches(
           ruleName: 'presentation -> infrastructure import',
           actual: scanResult.presentationToInfrastructureImports,

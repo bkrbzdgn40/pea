@@ -9,13 +9,12 @@ class MacroRange {
   final String unit;
 
   factory MacroRange.fromJson(Map<String, dynamic> json) => MacroRange(
-        min: (json['min'] as num).toDouble(),
-        max: (json['max'] as num).toDouble(),
-        unit: (json['unit'] as String?) ?? 'g',
-      );
+    min: (json['min'] as num).toDouble(),
+    max: (json['max'] as num).toDouble(),
+    unit: (json['unit'] as String?) ?? 'g',
+  );
 
-  Map<String, dynamic> toJson() =>
-      {'min': min, 'max': max, 'unit': unit};
+  Map<String, dynamic> toJson() => {'min': min, 'max': max, 'unit': unit};
 }
 
 class DetectedFood {
@@ -24,12 +23,14 @@ class DetectedFood {
   final String portionEstimate;
 
   factory DetectedFood.fromJson(Map<String, dynamic> json) => DetectedFood(
-        name: json['name'] as String,
-        portionEstimate: json['portion_estimate'] as String,
-      );
+    name: json['name'] as String,
+    portionEstimate: json['portion_estimate'] as String,
+  );
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'portion_estimate': portionEstimate};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'portion_estimate': portionEstimate,
+  };
 }
 
 class FoodAnalysisResult {
@@ -66,14 +67,14 @@ class FoodAnalysisResult {
   }
 
   Map<String, dynamic> toJson() => {
-        'foods': foods.map((e) => e.toJson()).toList(),
-        'protein': protein.toJson(),
-        'carbs': carbs.toJson(),
-        'fat': fat.toJson(),
-        'calories': calories.toJson(),
-        'confidence': confidence,
-        'notes': notes,
-      };
+    'foods': foods.map((e) => e.toJson()).toList(),
+    'protein': protein.toJson(),
+    'carbs': carbs.toJson(),
+    'fat': fat.toJson(),
+    'calories': calories.toJson(),
+    'confidence': confidence,
+    'notes': notes,
+  };
 }
 
 class FoodAnalysisEntry {

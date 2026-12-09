@@ -39,7 +39,7 @@ void main() {
       AppDestination.achievements,
       AppDestination.goals,
       AppDestination.guide,
-      AppDestination.foodAnalysis,  
+      AppDestination.foodAnalysis,
       AppDestination.market,
       AppDestination.settings,
     ]);
@@ -59,7 +59,7 @@ void main() {
         'Başarılar',
         'Hedefler',
         'Hareket Rehberi',
-        'Yemek Analizi',                     // 👈 YENİ
+        'Yemek Analizi', // 👈 YENİ
         'Market',
         'Ayarlar',
       },
@@ -80,7 +80,7 @@ void main() {
         'Achievements',
         'Goals',
         'Exercise Guide',
-        'Food Analysis',                     // 👈 YENİ
+        'Food Analysis', // 👈 YENİ
         'Market',
         'Settings',
       },
@@ -96,7 +96,7 @@ void main() {
         '/achievements',
         '/goals',
         '/guide',
-        '/food-analysis',                    // 👈 YENİ
+        '/food-analysis', // 👈 YENİ
         '/market',
         '/settings',
       },
@@ -112,7 +112,7 @@ void main() {
         Icons.emoji_events_rounded,
         Icons.flag_rounded,
         Icons.menu_book_rounded,
-        Icons.restaurant_rounded,            // 👈 YENİ
+        Icons.restaurant_rounded, // 👈 YENİ
         Icons.storefront_rounded,
         Icons.settings_rounded,
       ],

@@ -31,8 +31,7 @@ abstract final class AppRoutes {
       AppDestination.achievements.routeName: (_) => const AchievementsScreen(),
       AppDestination.goals.routeName: (_) => const GoalsScreen(),
       AppDestination.guide.routeName: (_) => const GuideScreen(),
-      AppDestination.foodAnalysis.routeName: (_) =>
-          const FoodAnalysisScreen(),
+      AppDestination.foodAnalysis.routeName: (_) => const FoodAnalysisScreen(),
       AppDestination.foodAnalysis.routeName: (_) => const FoodAnalysisScreen(),
       if (marketEnabled)
         AppDestination.market.routeName: (_) => const MarketScreen(),
