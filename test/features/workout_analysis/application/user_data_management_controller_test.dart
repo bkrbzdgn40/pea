@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pose_estimation_app/core/platform/daily_activity_channel.dart';
 import 'package:pose_estimation_app/features/achievements/application/outbox/achievement_event_outbox.dart';
 import 'package:pose_estimation_app/features/achievements/domain/models/achievement_event.dart';
 import 'package:pose_estimation_app/features/achievements/infrastructure/local/shared_preferences_achievement_event_outbox.dart';
@@ -416,6 +417,21 @@ void main() {
       final auth = _RecordingAuthRepository('owner-1');
       final sessions = _RecordingSessionRepository();
       var remoteCalls = 0;
+      final dailyActivityCalls = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(DailyActivityChannel.channel, (
+        call,
+      ) async {
+        dailyActivityCalls.add(call.method);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          DailyActivityChannel.channel,
+          null,
+        ),
+      );
 
       final container = ProviderContainer(
         overrides: [
@@ -450,6 +466,7 @@ void main() {
 
       expect(remoteCalls, 1);
       expect(auth.deleteCalls, 1);
+      expect(dailyActivityCalls, ['clear']);
       expect(await outbox.listPending(ownerId: 'owner-1'), isEmpty);
       expect(preferences.getString('settings.language'), isNull);
       expect(

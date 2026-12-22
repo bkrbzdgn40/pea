@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
@@ -15,6 +16,10 @@ enum AppDestination {
   goals(icon: Icons.flag_rounded, routeName: '/goals'),
   guide(icon: Icons.menu_book_rounded, routeName: '/guide'),
   foodAnalysis(icon: Icons.restaurant_rounded, routeName: '/food-analysis'),
+  dailyActivity(
+    icon: Icons.directions_walk_rounded,
+    routeName: '/daily-activity',
+  ),
   market(icon: Icons.storefront_rounded, routeName: '/market'),
   settings(icon: Icons.settings_rounded, routeName: '/settings');
 
@@ -24,11 +29,15 @@ enum AppDestination {
   final String routeName;
 
   static List<AppDestination> visibleValues({required bool marketEnabled}) {
-    if (marketEnabled) {
-      return values;
-    }
     return values
-        .where((destination) => destination != AppDestination.market)
+        .where(
+          (destination) => switch (destination) {
+            AppDestination.market => marketEnabled,
+            AppDestination.dailyActivity =>
+              defaultTargetPlatform == TargetPlatform.android,
+            _ => true,
+          },
+        )
         .toList(growable: false);
   }
 
@@ -43,6 +52,7 @@ enum AppDestination {
       AppDestination.goals => localizations.goals,
       AppDestination.guide => localizations.exerciseGuide,
       AppDestination.foodAnalysis => localizations.foodAnalysis,
+      AppDestination.dailyActivity => localizations.dailyActivity,
       AppDestination.market => localizations.market,
       AppDestination.settings => localizations.settings,
     };

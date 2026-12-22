@@ -227,6 +227,118 @@ class AppLocalizations {
   );
   String get foodAnalysisTapToExpand =>
       pick(tr: 'Detaylar için dokun', en: 'Tap for details');
+  String get dailyActivity => pick(tr: 'Günlük Aktivite', en: 'Daily Activity');
+  String get dailyActivityRefresh => pick(tr: 'Yenile', en: 'Refresh');
+  String get dailyActivitySave => pick(tr: 'Kaydet', en: 'Save');
+  String get dailyActivityTracking =>
+      pick(tr: 'Takibi aç', en: 'Turn on tracking');
+  String get dailyActivityTrackingDescription => pick(
+    tr: 'Adımlarını sayar ve uygulama limitlerini uygular. Açıkken bir bildirim görünür.',
+    en: 'Counts your steps and applies app limits. A notification shows while it is on.',
+  );
+  String get dailyActivityLockedToday => pick(
+    tr: 'Bugünkü süre doldu. Yarın değiştirebilirsin.',
+    en: 'Today\'s time is up. You can change this tomorrow.',
+  );
+  String get dailyActivityStepsTitle =>
+      pick(tr: 'Adım ve kalori', en: 'Steps and calories');
+  String get dailyActivityStepsSource => pick(
+    tr: 'Adımlar takibi açtığın andan itibaren sayılır.',
+    en: 'Steps count from the moment you turn on tracking.',
+  );
+  String get dailyActivityWeightNeeded => pick(
+    tr: 'Yürüyüş kalorisini hesaplamak için kilonu gir.',
+    en: 'Enter your weight to estimate walking calories.',
+  );
+  String get dailyActivityEnterWeight =>
+      pick(tr: 'Kilonu gir', en: 'Enter your weight');
+  String get dailyActivityChangeWeight =>
+      pick(tr: 'Kiloyu değiştir', en: 'Change weight');
+  String get dailyActivityWeightPrivacy => pick(
+    tr: 'Yalnızca bu telefonda saklanır.',
+    en: 'Stored only on this phone.',
+  );
+  String get dailyActivityWeightInvalid => pick(
+    tr: '30 ile 300 kg arasında bir değer gir.',
+    en: 'Enter a value between 30 and 300 kg.',
+  );
+  String get dailyActivityScreenTime =>
+      pick(tr: 'Ekran süresi', en: 'Screen time');
+  String get dailyActivityUsageAccessMessage => pick(
+    tr: 'Hangi uygulamayı ne kadar kullandığını görebilmek için "Kullanım erişimi" izni gerekiyor. Bu bilgi telefonunda kalır, sunucuya gönderilmez. Açılan listeden pose_estimation_app uygulamasını seçip izin ver.',
+    en: '"Usage access" is needed to see how long you use each app. This information stays on your phone and is never sent to a server. Choose pose_estimation_app in the list and allow access.',
+  );
+  String get dailyActivityOverlayAccessMessage => pick(
+    tr: 'Süre dolunca engel ekranını gösterebilmek için "Diğer uygulamaların üzerinde göster" izni gerekiyor.',
+    en: '"Display over other apps" is needed to show the block screen when time runs out.',
+  );
+  String get dailyActivityGrantAccess =>
+      pick(tr: 'İzin ver', en: 'Allow access');
+  String get dailyActivityNoCompletedDay => pick(
+    tr: 'Henüz ölçülmüş tam bir gün yok. Rapor ilk tam günden sonra oluşur.',
+    en: 'No full day has been measured yet. The report appears after the first full day.',
+  );
+  String get dailyActivityStandardNote => pick(
+    tr: 'Dünya Sağlık Örgütü hareketsiz süreyi azaltmayı önerir ama yetişkinler için saat sınırı vermez. Hedefin bu yüzden kendi ortalamana göre hesaplanır. 7.000 adım hedefi 2025 tarihli bir Lancet Public Health incelemesine dayanır. Bunlar tıbbi tavsiye değildir.',
+    en: 'The World Health Organization advises less sedentary time but sets no hourly limit for adults, so your target is based on your own average. The 7,000-step target comes from a 2025 Lancet Public Health review. This is not medical advice.',
+  );
+  String get dailyActivityChartLabel =>
+      pick(tr: 'Günlere göre ekran süresi grafiği', en: 'Screen time by day');
+  String get dailyActivityLimits =>
+      pick(tr: 'Uygulama limitleri', en: 'App limits');
+  String get dailyActivityLimitsDescription => pick(
+    tr: 'Önerilen limit, uygulamadaki günlük ortalamanın %20 altıdır.',
+    en: 'The suggested limit is 20% below your daily average in the app.',
+  );
+  String get dailyActivityEarnRules => pick(
+    tr: '4.000 adımdan sonra her 1.000 adım 5 dk, her 10 geçerli şınav 5 dk kazandırır. Günde en fazla 30 dk.',
+    en: 'Every 1,000 steps after 4,000 earns 5 min, and every 10 valid push-ups earns 5 min. Up to 30 min a day.',
+  );
+  String get dailyActivityNoApps => pick(
+    tr: 'Limit koyulabilecek uygulama henüz yok.',
+    en: 'There are no apps to limit yet.',
+  );
+  String get dailyActivityDecreaseLimit =>
+      pick(tr: 'Limiti 5 dakika azalt', en: 'Decrease limit by 5 minutes');
+  String get dailyActivityIncreaseLimit =>
+      pick(tr: 'Limiti 5 dakika artır', en: 'Increase limit by 5 minutes');
+  String dailyActivityDuration(int minutes) {
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return pick(tr: '$rest dk', en: '$rest min');
+    return pick(tr: '$hours sa $rest dk', en: '$hours h $rest min');
+  }
+
+  String dailyActivityHours(int hours) =>
+      pick(tr: '$hours sa', en: '$hours h');
+  String dailyActivitySteps(int steps, int target) =>
+      pick(tr: '$steps / $target adım', en: '$steps / $target steps');
+  String dailyActivityCalories(int calories) => pick(
+    tr: 'Yürüyüşten yaklaşık $calories kcal (tahmini)',
+    en: 'About $calories kcal from walking (estimate)',
+  );
+  String dailyActivityLastDays(int days) =>
+      pick(tr: 'Son $days gün', en: 'Last $days days');
+  String dailyActivityToday(String duration) =>
+      pick(tr: 'Bugün: $duration', en: 'Today: $duration');
+  String dailyActivityAverage(int days, String average, String target) => pick(
+    tr: 'Ölçülen $days tam günde ortalama: $average. Hedefin: $target.',
+    en: 'Average over $days measured full days: $average. Your target: $target.',
+  );
+  String dailyActivityEarned(int remaining, int earned) => pick(
+    tr: 'Kazanılan ek süre: $earned dk, kalan $remaining dk',
+    en: 'Extra time earned: $earned min, $remaining min left',
+  );
+  String dailyActivityPushUps(int count) => pick(
+    tr: 'Bugün sayılan geçerli şınav: $count',
+    en: 'Valid push-ups counted today: $count',
+  );
+  String dailyActivityAppUsage(String average, String today) => pick(
+    tr: 'Ortalama $average · Bugün $today',
+    en: 'Average $average · Today $today',
+  );
+  String dailyActivityLimit(String duration) =>
+      pick(tr: 'Günlük limit: $duration', en: 'Daily limit: $duration');
   String get sessionHistory =>
       pick(tr: 'Geçmiş Oturumlar', en: 'Session History');
   String get exerciseGuide => pick(tr: 'Hareket Rehberi', en: 'Exercise Guide');

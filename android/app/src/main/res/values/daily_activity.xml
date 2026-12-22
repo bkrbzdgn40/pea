@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_activity">Günlük Aktivite</string>
+    <string name="daily_activity_running">Adımların sayılıyor, uygulama limitlerin takip ediliyor.</string>
+    <string name="block_title">%1$s için bugünkü süren doldu</string>
+    <string name="block_message">Biraz yürü ya da şınav çek, süre kazan: 4.000 adımdan sonra her 1.000 adım 5 dk, her 10 geçerli şınav 5 dk.</string>
+    <string name="block_open_app">PEA ile hareket et</string>
+    <string name="block_emergency">Acil: 5 dk aç (günde 1 kez)</string>
+    <string name="block_home">Ana ekrana dön</string>
+</resources>
