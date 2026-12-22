@@ -163,6 +163,70 @@ class AppLocalizations {
   String get home => pick(tr: 'Ana Sayfa', en: 'Home');
   String get howToUse => pick(tr: 'Nasıl Kullanılır', en: 'How to Use');
   String get selectExercise => pick(tr: 'Hareket Seç', en: 'Select Exercise');
+  String get foodAnalysis => pick(tr: 'Yemek Analizi', en: 'Food Analysis');
+  String get foodAnalysisNew => pick(tr: 'Yeni Analiz Yap', en: 'New Analysis');
+  String get foodAnalysisPickCamera => pick(tr: 'Kamera', en: 'Camera');
+  String get foodAnalysisPickGallery => pick(tr: 'Galeri', en: 'Gallery');
+  String get foodAnalysisPromptHint => pick(
+    tr: 'Görseli metin olarak detaylandır — ör. "az yağlı", "yarım porsiyon"',
+    en: 'Add a prompt (optional) — e.g. "low fat", "half portion"',
+  );
+  String get foodAnalysisSend => pick(tr: 'Gönder', en: 'Send');
+  String get foodAnalysisAnalyzing =>
+      pick(tr: 'Analiz yapılıyor...', en: 'Analyzing...');
+  String get foodAnalysisError =>
+      pick(tr: 'Analiz başarısız', en: 'Analysis failed');
+  String get foodAnalysisNotConfigured => pick(
+    tr: 'Yemek analizi bu sürümde kullanıma açık değil.',
+    en: 'Food analysis is not available in this version.',
+  );
+  String get foodAnalysisLimitReached => pick(
+    tr: 'Günlük analiz limitine ulaştın. Yarın tekrar deneyebilirsin.',
+    en: 'You reached the daily analysis limit. Try again tomorrow.',
+  );
+  String get foodAnalysisTimeout => pick(
+    tr: 'Analiz çok uzun sürdü. Bağlantını kontrol edip tekrar dene.',
+    en: 'The analysis took too long. Check your connection and retry.',
+  );
+  String get foodAnalysisUnavailable => pick(
+    tr: 'Analiz şu anda yapılamadı. Lütfen tekrar dene.',
+    en: 'The analysis could not be completed. Please try again.',
+  );
+  String get foodAnalysisPrivacyNotice => pick(
+    tr: 'Gönderdiğinde fotoğraf ve notun analiz için Google Gemini hizmetine iletilir. PEA fotoğrafı sunucusunda saklamaz.',
+    en: 'When you send, your photo and note go to Google Gemini for analysis. PEA does not store the photo on its servers.',
+  );
+  String get foodAnalysisRetry => pick(tr: 'Tekrar Dene', en: 'Retry');
+  String get foodAnalysisPhotoRequired =>
+      pick(tr: 'Önce bir fotoğraf seç.', en: 'Pick a photo first.');
+  String get foodAnalysisDetectedFoods =>
+      pick(tr: 'Tespit Edilen Yemekler', en: 'Detected Foods');
+  String get foodAnalysisMacros =>
+      pick(tr: 'Tahmini Makrolar', en: 'Estimated Macros');
+  String get foodAnalysisProtein => pick(tr: 'Protein', en: 'Protein');
+  String get foodAnalysisCarbs => pick(tr: 'Karbonhidrat', en: 'Carbs');
+  String get foodAnalysisFat => pick(tr: 'Yağ', en: 'Fat');
+  String get foodAnalysisCalories => pick(tr: 'Kalori', en: 'Calories');
+  String get foodAnalysisConfidence => pick(tr: 'Güven', en: 'Confidence');
+  String get foodAnalysisDisclaimer => pick(
+    tr: 'Bu yalnızca kamera tabanlı bir tahmindir; tıbbi veya beslenme tavsiyesi değildir.',
+    en: 'This is a camera-based estimate only; not medical or nutritional advice.',
+  );
+  String get foodAnalysisEmptyTitle =>
+      pick(tr: 'Henüz analiz yok', en: 'No analyses yet');
+  String get foodAnalysisEmptyMessage => pick(
+    tr: 'Yukarıdaki "Yeni Analiz Yap" butonuyla ilk yemek fotoğrafını analiz et.',
+    en: 'Tap "New Analysis" above to analyze your first meal photo.',
+  );
+
+  String get foodAnalysisDeleteTitle =>
+      pick(tr: 'Analizi Sil', en: 'Delete Analysis');
+  String get foodAnalysisDeleteMessage => pick(
+    tr: 'Bu yemek analizini kalıcı olarak silmek istediğine emin misin?',
+    en: 'Are you sure you want to permanently delete this food analysis?',
+  );
+  String get foodAnalysisTapToExpand =>
+      pick(tr: 'Detaylar için dokun', en: 'Tap for details');
   String get sessionHistory =>
       pick(tr: 'Geçmiş Oturumlar', en: 'Session History');
   String get exerciseGuide => pick(tr: 'Hareket Rehberi', en: 'Exercise Guide');
@@ -706,6 +770,7 @@ class AppLocalizations {
   String get plannedWorkoutSubtitle =>
       pick(tr: 'Set, tur ve hedef akışı', en: 'Sets, rounds, and target flow');
   String get assessment => pick(tr: 'Kamera Ölçümü', en: 'Camera Measurement');
+
   String get assessmentSubtitle => pick(
     tr: 'Squat, tek ayak duruşu ve omuz hareketi',
     en: 'Squat, single-leg stance, and shoulder movement',

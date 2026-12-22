@@ -155,7 +155,8 @@ test('deleteUserData covers every users/{uid} subcollection and user-linked top-
 
   const rulesUserSubcollections = extractFirestoreRulesUserSubcollections(rulesSource);
   const dartUserSubcollections = extractDartUserSubcollections(dartPathsSource);
-  const functionsUserOrderSubcollections = [
+  const functionsUserSubcollections = [
+    'foodAnalysisUsage',
     'orders',
     'orders/paymentAttempts',
     'orders/paymentEvents',
@@ -165,7 +166,7 @@ test('deleteUserData covers every users/{uid} subcollection and user-linked top-
     ...new Set([
       ...rulesUserSubcollections,
       ...dartUserSubcollections,
-      ...functionsUserOrderSubcollections,
+      ...functionsUserSubcollections,
     ]),
   ].sort();
 
@@ -180,6 +181,7 @@ test('deleteUserData covers every users/{uid} subcollection and user-linked top-
     'users',
     ANONYMIZED_ORDERS_COLLECTION,
     ...ANONYMIZED_OR_CLEANED_TOP_LEVEL_COLLECTIONS,
+    'foodAnalysisUsage',
     'orders',
     'paymentAttempts',
     'paymentEvents',

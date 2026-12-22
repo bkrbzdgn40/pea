@@ -19,6 +19,7 @@ export const ANONYMIZED_ORDERS_COLLECTION = '_anonymizedOrders';
 export const DELETED_USER_SUBCOLLECTIONS = [
   'achievementEvents',
   'activityDays',
+  'foodAnalysisUsage',
   'goals',
   'orders',
   'orders/paymentAttempts',

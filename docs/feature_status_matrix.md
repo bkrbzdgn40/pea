@@ -29,6 +29,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - Chat / AI Coach
 - Goals
 - Achievements
+- Food Analysis
 - Settings
 
 ## B. Feature Durum Sınıflandırması
@@ -161,6 +162,16 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - `Navigation entry points:` Home içindeki Başarılar preview kartı.
 - `Future integration notes:` Kalıcı unlock geçmişi veya daha karmaşık değerlendirme eklenirse ayrı achievement evaluation/persistence sözleşmesi oluşturulmalıdır.
 
+### Food Analysis
+
+- `Status:` Real
+- `Purpose:` Yemek fotoğrafından tahmini yemek, porsiyon ve makro aralıkları gösterir.
+- `Current data source:` `analyzeFood` Cloud Function üzerinden Google Gemini. API anahtarı yalnız sunucuda secret olarak durur; `ANALYZE_FOOD_URL` tanımlı değilse yüzey analiz yapmaz.
+- `Persistence:` Fotoğraf ve sonuçlar yalnız uygulama belleğindedir. Firestore'da yalnız günlük kullanım sayacı (`users/{uid}/foodAnalysisUsage/daily`) tutulur ve `deleteUserData` ile silinir.
+- `Current limitation:` Kullanıcı başına günlük 20 analiz denemesi. Sonuçlar tahmindir; tıbbi veya beslenme tavsiyesi değildir.
+- `Navigation entry points:` Drawer içindeki Yemek Analizi.
+- `Future integration notes:` Sonuçlar kalıcı hale getirilirse hesap silme yolu aynı PR'da güncellenmelidir.
+
 ### Settings
 
 - `Status:` Real
@@ -191,6 +202,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - Exercise Selection
 - Session History
 - Guide
+- Food Analysis
 - Settings
 
 ### Analysis flow surfaces
@@ -220,6 +232,7 @@ Drawer ana gezinme yüzeylerini taşır:
 - Exercise Selection
 - Session History
 - Guide
+- Food Analysis
 - Settings
 
 ### Contextual navigation
