@@ -179,7 +179,7 @@ Bu belge yaşayan ürün dokümantasyonudur. Kod davranışı değiştiğinde ay
 - `Purpose:` Adım, yürüyüş kalorisi ve ekran süresini gösterir; seçilen uygulamalara günlük limit koyar.
 - `Current data source:` Ekran süresi Android `UsageStatsManager` geçmişinden (son 2 veya 7 tam gün), adımlar takip açıldıktan sonra cihazın adım sensöründen gelir. Kalori, kullanıcının girdiği kiloyla dakikada 100 adım / 3 MET varsayımına dayanan tahmindir.
 - `Target:` Önerilen hedef kullanıcının kendi ortalamasının %20 altıdır; DSÖ yetişkinler için saat sınırı vermez.
-- `Earned time:` 4.000 adımdan sonra her 1.000 adım 5 dk, güvenilir ölçümlü oturumlardaki her 10 geçerli şınav 5 dk; günde en fazla 30 dk. Acil geçiş günde bir kez 5 dk. Kurallar `ActivityRules.kt` içindedir.
+- `Extra time:` Süre dolunca günde 3 kez, hareket şartı olmadan 10 dk eklenebilir. Hareket isteğe bağlı bonustur: 4.000 adımdan sonra her 1.000 adım 5 dk, güvenilir ölçümlü oturumlardaki her 10 geçerli şınav 5 dk; günde en fazla 30 dk. Süresi dolan limit onayla gevşetilebilir. Kurallar `ActivityRules.kt` içindedir.
 - `Persistence:` Veriler yalnız cihazdadır (`daily_activity` SharedPreferences ve `daily_activity.weight_kg`); hesap silinirken temizlenir, Firestore'a yazılmaz.
 - `Current limitation:` Kullanıcı Android ayarlarından izni kapatarak limiti aşabilir. iOS'ta menüde görünmez.
 - `Navigation entry points:` Drawer içindeki Günlük Aktivite.

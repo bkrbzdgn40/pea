@@ -30,17 +30,17 @@ class ActivityStore(context: Context) {
 
     fun spentMs(day: String): Long = preferences.getLong("spent_$day", 0)
 
-    fun emergencyUsed(day: String): Boolean = preferences.getBoolean("emergency_$day", false)
+    fun extensions(day: String): Int = preferences.getInt("extensions_$day", 0)
 
-    fun earnedMinutes(day: String): Int =
-        ActivityRules.earnedMinutes(steps(day), pushUps(day), emergencyUsed(day))
+    fun extraMinutes(day: String): Int =
+        ActivityRules.extraMinutes(steps(day), pushUps(day), extensions(day))
 
     fun addSpent(day: String, elapsedMs: Long) {
         preferences.edit().putLong("spent_$day", spentMs(day) + elapsedMs).apply()
     }
 
-    fun useEmergency(day: String) {
-        preferences.edit().putBoolean("emergency_$day", true).apply()
+    fun addExtension(day: String) {
+        preferences.edit().putInt("extensions_$day", extensions(day) + 1).apply()
     }
 
     fun addPushUps(sessionId: String, reps: Int) {

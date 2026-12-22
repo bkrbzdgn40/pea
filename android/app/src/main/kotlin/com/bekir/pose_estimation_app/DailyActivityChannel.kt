@@ -18,6 +18,7 @@ class DailyActivityChannel(
 
     init {
         MethodChannel(messenger, "pea/daily_activity").setMethodCallHandler(this)
+        if (store.enabled) DailyActivityService.start(activity)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -79,7 +80,7 @@ class DailyActivityChannel(
             "enabled" to store.enabled,
             "steps" to store.steps(today),
             "pushUps" to store.pushUps(today),
-            "earnedMinutes" to store.earnedMinutes(today),
+            "extraMinutes" to store.extraMinutes(today),
             "spentMinutes" to (store.spentMs(today) / ActivityRules.MINUTE_MS).toInt(),
             "limits" to limits,
             "days" to daily.map { (date, apps) -> mapOf("date" to date, "apps" to apps) },

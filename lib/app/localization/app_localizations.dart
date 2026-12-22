@@ -236,10 +236,13 @@ class AppLocalizations {
     tr: 'Adımlarını sayar ve uygulama limitlerini uygular. Açıkken bir bildirim görünür.',
     en: 'Counts your steps and applies app limits. A notification shows while it is on.',
   );
-  String get dailyActivityLockedToday => pick(
-    tr: 'Bugünkü süre doldu. Yarın değiştirebilirsin.',
-    en: 'Today\'s time is up. You can change this tomorrow.',
+  String get dailyActivityTimeUp =>
+      pick(tr: 'Bugünkü süren doldu', en: 'Your time is up today');
+  String get dailyActivityChangeQuestion => pick(
+    tr: 'Yine de değiştirmek istiyor musun?',
+    en: 'Do you still want to change it?',
   );
+  String get dailyActivityChange => pick(tr: 'Değiştir', en: 'Change');
   String get dailyActivityStepsTitle =>
       pick(tr: 'Adım ve kalori', en: 'Steps and calories');
   String get dailyActivityStepsSource => pick(
@@ -291,8 +294,8 @@ class AppLocalizations {
     en: 'The suggested limit is 20% below your daily average in the app.',
   );
   String get dailyActivityEarnRules => pick(
-    tr: '4.000 adımdan sonra her 1.000 adım 5 dk, her 10 geçerli şınav 5 dk kazandırır. Günde en fazla 30 dk.',
-    en: 'Every 1,000 steps after 4,000 earns 5 min, and every 10 valid push-ups earns 5 min. Up to 30 min a day.',
+    tr: 'Süren dolunca günde 3 kez 10 dk ekleyebilirsin. Hareket etmek zorunlu değil: 4.000 adımdan sonra her 1.000 adım ve her 10 geçerli şınav 5 dk daha kazandırır (günde en fazla 30 dk).',
+    en: 'When time is up you can add 10 min, 3 times a day. Moving is optional: every 1,000 steps after 4,000 and every 10 valid push-ups earn 5 more min (up to 30 min a day).',
   );
   String get dailyActivityNoApps => pick(
     tr: 'Limit koyulabilecek uygulama henüz yok.',
@@ -325,9 +328,9 @@ class AppLocalizations {
     tr: 'Ölçülen $days tam günde ortalama: $average. Hedefin: $target.',
     en: 'Average over $days measured full days: $average. Your target: $target.',
   );
-  String dailyActivityEarned(int remaining, int earned) => pick(
-    tr: 'Kazanılan ek süre: $earned dk, kalan $remaining dk',
-    en: 'Extra time earned: $earned min, $remaining min left',
+  String dailyActivityExtraTime(int remaining, int total) => pick(
+    tr: 'Ek süre: $total dk, kalan $remaining dk',
+    en: 'Extra time: $total min, $remaining min left',
   );
   String dailyActivityPushUps(int count) => pick(
     tr: 'Bugün sayılan geçerli şınav: $count',

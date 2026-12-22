@@ -13,15 +13,18 @@ import '../../support/presentation_test_support.dart';
 
 const int _minute = 60000;
 
-Map<String, Object?> _payload({bool usageAccess = true}) => {
+Map<String, Object?> _payload({
+  bool usageAccess = true,
+  Map<String, int> limits = const {},
+}) => {
   'usageAccess': usageAccess,
   'overlayAccess': true,
   'enabled': true,
   'steps': 5000,
   'pushUps': 10,
-  'earnedMinutes': 10,
+  'extraMinutes': 10,
   'spentMinutes': 0,
-  'limits': <String, int>{},
+  'limits': limits,
   'days': [
     {
       'date': '2026-12-21',
@@ -123,6 +126,34 @@ void main() {
     final call = calls.firstWhere((call) => call.method == 'setLimit');
     expect(call.arguments, {'package': 'video', 'minutes': 60});
     expectNoPresentationExceptions(tester);
+  });
+
+  testWidgets('asks before loosening a limit when time is up', (tester) async {
+    payload = _payload(limits: {'video': 10});
+    await pumpTestApp(
+      tester,
+      home: const DailyActivityScreen(),
+      configuration: const PresentationTestConfiguration(),
+    );
+    await tester.pumpAndSettle();
+
+    final increase = find.byTooltip('Limiti 5 dakika artır');
+    await tester.scrollUntilVisible(
+      increase,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(increase);
+    await tester.pumpAndSettle();
+    await tester.tap(increase);
+    await tester.pumpAndSettle();
+    expect(find.text('Yine de değiştirmek istiyor musun?'), findsOneWidget);
+    expect(calls.where((call) => call.method == 'setLimit'), isEmpty);
+
+    await tester.tap(find.text('Değiştir'));
+    await tester.pumpAndSettle();
+    final call = calls.firstWhere((call) => call.method == 'setLimit');
+    expect(call.arguments, {'package': 'video', 'minutes': 15});
   });
 
   test('records only push-ups with trusted measurement', () async {

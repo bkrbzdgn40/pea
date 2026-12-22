@@ -45,23 +45,24 @@ class ForegroundTracker {
 
 object ActivityRules {
     const val MINUTE_MS = 60_000L
+    const val MAX_EXTENSIONS = 3
     private const val FREE_STEPS = 4_000
     private const val STEPS_PER_REWARD = 1_000
     private const val PUSH_UPS_PER_REWARD = 10
     private const val REWARD_MINUTES = 5
     private const val MAX_EARNED_MINUTES = 30
-    private const val EMERGENCY_MINUTES = 5
+    private const val EXTENSION_MINUTES = 10
     private const val MAX_STEP_GAP_MS = 2 * 60 * MINUTE_MS
 
-    fun earnedMinutes(steps: Int, pushUps: Int, emergencyUsed: Boolean): Int {
+    fun extraMinutes(steps: Int, pushUps: Int, extensions: Int): Int {
         val walking = (steps - FREE_STEPS).coerceAtLeast(0) / STEPS_PER_REWARD
         val exercise = pushUps / PUSH_UPS_PER_REWARD
         val earned = ((walking + exercise) * REWARD_MINUTES).coerceAtMost(MAX_EARNED_MINUTES)
-        return earned + if (emergencyUsed) EMERGENCY_MINUTES else 0
+        return earned + extensions * EXTENSION_MINUTES
     }
 
-    fun isBlocked(usedMs: Long, limitMinutes: Int, spentMs: Long, earnedMinutes: Int): Boolean =
-        usedMs >= limitMinutes * MINUTE_MS && spentMs >= earnedMinutes * MINUTE_MS
+    fun isBlocked(usedMs: Long, limitMinutes: Int, spentMs: Long, extraMinutes: Int): Boolean =
+        usedMs >= limitMinutes * MINUTE_MS && spentMs >= extraMinutes * MINUTE_MS
 
     fun stepDelta(previous: Long, value: Long, sameDay: Boolean, gapMs: Long): Long = when {
         previous < 0 -> 0

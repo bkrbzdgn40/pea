@@ -10,7 +10,7 @@ Map<Object?, Object?> _payload({Map<String, int> limits = const {}}) {
     'enabled': true,
     'steps': 6000,
     'pushUps': 20,
-    'earnedMinutes': 20,
+    'extraMinutes': 20,
     'spentMinutes': 5,
     'limits': limits,
     'days': [
@@ -44,7 +44,7 @@ void main() {
     expect(report.averageScreenMinutes, 100);
     expect(report.targetScreenMinutes, 80);
     expect(report.todayScreenMinutes, 30);
-    expect(report.remainingEarnedMinutes, 15);
+    expect(report.remainingExtraMinutes, 15);
   });
 
   test('suggests limits from the user average and skips essential apps', () {
@@ -56,17 +56,17 @@ void main() {
     ]);
     expect(report.apps.first.averageMinutes, 80);
     expect(report.apps.first.suggestedLimitMinutes, 60);
-    expect(report.hasLockedApp, isFalse);
+    expect(report.hasAppWithTimeUp, isFalse);
   });
 
-  test('locks a limit for today once it is reached', () {
+  test('marks an app once its daily limit is reached', () {
     final report = DailyActivityReport.fromMap(
       _payload(limits: {'video': 30, 'chat': 5}),
     );
 
-    expect(report.apps.first.isLockedToday, isTrue);
-    expect(report.apps.last.isLockedToday, isFalse);
-    expect(report.hasLockedApp, isTrue);
+    expect(report.apps.first.isTimeUp, isTrue);
+    expect(report.apps.last.isTimeUp, isFalse);
+    expect(report.hasAppWithTimeUp, isTrue);
   });
 
   test('reads an empty device response as no access', () {

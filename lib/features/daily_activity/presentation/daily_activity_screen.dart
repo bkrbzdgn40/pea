@@ -57,6 +57,33 @@ class _DailyActivityScreenState extends ConsumerState<DailyActivityScreen>
     if (mounted) _refresh();
   }
 
+  Future<bool> _confirmChange() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.dailyActivityTimeUp),
+        content: Text(l10n.dailyActivityChangeQuestion),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.dailyActivityChange),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _toggleTracking(DailyActivityReport report, bool enabled) async {
+    if (!enabled && report.hasAppWithTimeUp && !await _confirmChange()) return;
+    await _setEnabled(enabled);
+  }
+
   Future<void> _setEnabled(bool enabled) async {
     await DailyActivityChannel.setEnabled(enabled: enabled);
     if (!mounted) return;
@@ -77,6 +104,8 @@ class _DailyActivityScreenState extends ConsumerState<DailyActivityScreen>
     DailyActivityApp app,
     int? minutes,
   ) async {
+    final isLoosened = minutes == null || minutes > (app.limitMinutes ?? 0);
+    if (app.isTimeUp && isLoosened && !await _confirmChange()) return;
     await DailyActivityChannel.setLimit(app.packageName, minutes);
     if (minutes != null && !report.isEnabled) {
       await _setEnabled(true);
@@ -120,7 +149,11 @@ class _DailyActivityScreenState extends ConsumerState<DailyActivityScreen>
         dataBuilder: (context, report) => ListView(
           padding: AppSpacing.pagePadding,
           children: [
-            _TrackingCard(report: report, onChanged: _setEnabled),
+            _TrackingCard(
+              report: report,
+              onChanged: (enabled) =>
+                  unawaited(_toggleTracking(report, enabled)),
+            ),
             const SizedBox(height: AppSpacing.xl),
             _StepsSection(
               report: report,
@@ -153,7 +186,6 @@ class _TrackingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isLocked = report.isEnabled && report.hasLockedApp;
 
     return AppSurfaceCard(
       padding: EdgeInsets.zero,
@@ -161,13 +193,9 @@ class _TrackingCard extends StatelessWidget {
         color: Colors.transparent,
         child: SwitchListTile(
           value: report.isEnabled,
-          onChanged: isLocked ? null : onChanged,
+          onChanged: onChanged,
           title: Text(l10n.dailyActivityTracking),
-          subtitle: Text(
-            isLocked
-                ? l10n.dailyActivityLockedToday
-                : l10n.dailyActivityTrackingDescription,
-          ),
+          subtitle: Text(l10n.dailyActivityTrackingDescription),
         ),
       ),
     );
@@ -425,9 +453,9 @@ class _LimitsSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l10n.dailyActivityEarned(
-                    report.remainingEarnedMinutes,
-                    report.earnedMinutes,
+                  l10n.dailyActivityExtraTime(
+                    report.remainingExtraMinutes,
+                    report.extraMinutes,
                   ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -466,7 +494,6 @@ class _AppLimitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final limit = app.limitMinutes;
-    final isLocked = app.isLockedToday;
 
     return AppSurfaceCard(
       padding: EdgeInsets.zero,
@@ -476,10 +503,8 @@ class _AppLimitCard extends StatelessWidget {
           children: [
             SwitchListTile(
               value: limit != null,
-              onChanged: isLocked
-                  ? null
-                  : (selected) =>
-                        onChanged(selected ? app.suggestedLimitMinutes : null),
+              onChanged: (selected) =>
+                  onChanged(selected ? app.suggestedLimitMinutes : null),
               title: Text(
                 app.label,
                 maxLines: 1,
@@ -495,30 +520,26 @@ class _AppLimitCard extends StatelessWidget {
             if (limit != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: isLocked
-                    ? Text(l10n.dailyActivityLockedToday)
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IconButton(
-                            onPressed: limit > 5
-                                ? () => onChanged(limit - 5)
-                                : null,
-                            tooltip: l10n.dailyActivityDecreaseLimit,
-                            icon: const Icon(Icons.remove_rounded),
-                          ),
-                          Text(
-                            l10n.dailyActivityLimit(
-                              l10n.dailyActivityDuration(limit),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => onChanged(limit + 5),
-                            tooltip: l10n.dailyActivityIncreaseLimit,
-                            icon: const Icon(Icons.add_rounded),
-                          ),
-                        ],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      onPressed: limit > 5 ? () => onChanged(limit - 5) : null,
+                      tooltip: l10n.dailyActivityDecreaseLimit,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    Text(
+                      l10n.dailyActivityLimit(
+                        l10n.dailyActivityDuration(limit),
                       ),
+                    ),
+                    IconButton(
+                      onPressed: () => onChanged(limit + 5),
+                      tooltip: l10n.dailyActivityIncreaseLimit,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),

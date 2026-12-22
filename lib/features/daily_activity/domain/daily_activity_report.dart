@@ -32,7 +32,7 @@ class DailyActivityApp {
     return target < 5 ? 5 : target;
   }
 
-  bool get isLockedToday {
+  bool get isTimeUp {
     final limit = limitMinutes;
     return limit != null && todayMinutes >= limit;
   }
@@ -45,7 +45,7 @@ class DailyActivityReport {
     required this.isEnabled,
     required this.steps,
     required this.pushUps,
-    required this.earnedMinutes,
+    required this.extraMinutes,
     required this.spentMinutes,
     required this.days,
     required this.apps,
@@ -77,7 +77,7 @@ class DailyActivityReport {
       isEnabled: map['enabled'] as bool? ?? false,
       steps: map['steps'] as int? ?? 0,
       pushUps: map['pushUps'] as int? ?? 0,
-      earnedMinutes: map['earnedMinutes'] as int? ?? 0,
+      extraMinutes: map['extraMinutes'] as int? ?? 0,
       spentMinutes: map['spentMinutes'] as int? ?? 0,
       days: days,
       apps: apps,
@@ -89,7 +89,7 @@ class DailyActivityReport {
   final bool isEnabled;
   final int steps;
   final int pushUps;
-  final int earnedMinutes;
+  final int extraMinutes;
   final int spentMinutes;
   final List<DailyActivityDay> days;
   final List<DailyActivityApp> apps;
@@ -111,10 +111,10 @@ class DailyActivityReport {
   int get todayScreenMinutes =>
       days.isEmpty ? 0 : days.last.totalMinutes.round();
 
-  int get remainingEarnedMinutes =>
-      earnedMinutes > spentMinutes ? earnedMinutes - spentMinutes : 0;
+  int get remainingExtraMinutes =>
+      extraMinutes > spentMinutes ? extraMinutes - spentMinutes : 0;
 
-  bool get hasLockedApp => apps.any((app) => app.isLockedToday);
+  bool get hasAppWithTimeUp => apps.any((app) => app.isTimeUp);
 
   List<DailyActivityApp> get limitCandidates => apps
       .where((app) => app.canLimit && app.averageMinutes >= 5)

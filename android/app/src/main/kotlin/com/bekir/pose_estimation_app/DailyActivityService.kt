@@ -141,7 +141,7 @@ class DailyActivityService : Service(), SensorEventListener {
             usedMs = used,
             limitMinutes = limit,
             spentMs = store.spentMs(day),
-            earnedMinutes = store.earnedMinutes(day),
+            extraMinutes = store.extraMinutes(day),
         )
         if (isBlocked) showBlock(current, day) else hideBlock()
     }
@@ -160,23 +160,24 @@ class DailyActivityService : Service(), SensorEventListener {
         }
         layout.addView(text(getString(R.string.block_title, usage.label(packageName)), 24f))
         layout.addView(text(getString(R.string.block_message), 16f))
-        layout.addView(
-            button(R.string.block_open_app) {
-                packageManager.getLaunchIntentForPackage(this.packageName)?.let {
-                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            },
-        )
-        if (!store.emergencyUsed(day)) {
+        val extensionsLeft = ActivityRules.MAX_EXTENSIONS - store.extensions(day)
+        if (extensionsLeft > 0) {
             layout.addView(
-                button(R.string.block_emergency) {
-                    store.useEmergency(day)
+                button(getString(R.string.block_extend, extensionsLeft)) {
+                    store.addExtension(day)
                     hideBlock()
                 },
             )
         }
         layout.addView(
-            button(R.string.block_home) {
+            button(getString(R.string.block_open_app)) {
+                packageManager.getLaunchIntentForPackage(this.packageName)?.let {
+                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            },
+        )
+        layout.addView(
+            button(getString(R.string.block_home)) {
                 startActivity(
                     Intent(Intent.ACTION_MAIN)
                         .addCategory(Intent.CATEGORY_HOME)
@@ -220,8 +221,8 @@ class DailyActivityService : Service(), SensorEventListener {
         setPadding(0, padding, 0, padding)
     }
 
-    private fun button(label: Int, onClick: () -> Unit): Button = Button(this).apply {
-        setText(label)
+    private fun button(label: String, onClick: () -> Unit): Button = Button(this).apply {
+        text = label
         setOnClickListener { onClick() }
     }
 
