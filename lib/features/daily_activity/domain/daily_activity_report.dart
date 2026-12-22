@@ -119,9 +119,7 @@ class DailyActivityReport {
   List<DailyActivityApp> get limitCandidates => apps
       .where((app) => app.canLimit && app.averageMinutes >= 5)
       .take(8)
-      .followedBy(
-        apps.where((app) => app.canLimit && app.limitMinutes != null),
-      )
+      .followedBy(apps.where((app) => app.canLimit && app.limitMinutes != null))
       .toSet()
       .toList(growable: false);
 }
