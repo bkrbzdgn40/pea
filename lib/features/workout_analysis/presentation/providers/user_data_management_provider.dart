@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/platform/daily_activity_channel.dart';
 import '../../../achievements/infrastructure/local/shared_preferences_achievement_event_outbox.dart';
 import '../../../achievements/presentation/providers/achievement_event_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
@@ -100,6 +101,7 @@ final userDataManagementControllerProvider =
         achievementEventOutbox: ref.watch(achievementEventOutboxProvider),
         clearLocalPreferences: () async {
           await clearNonOtherOwnerSharedPreferences();
+          await DailyActivityChannel.clear();
           ref.invalidate(savedWorkoutPlansProvider);
           ref.invalidate(recentExercisesProvider);
           ref.invalidate(settingsControllerProvider);

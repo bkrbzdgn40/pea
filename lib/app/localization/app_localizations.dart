@@ -163,6 +163,185 @@ class AppLocalizations {
   String get home => pick(tr: 'Ana Sayfa', en: 'Home');
   String get howToUse => pick(tr: 'Nasıl Kullanılır', en: 'How to Use');
   String get selectExercise => pick(tr: 'Hareket Seç', en: 'Select Exercise');
+  String get foodAnalysis => pick(tr: 'Yemek Analizi', en: 'Food Analysis');
+  String get foodAnalysisNew => pick(tr: 'Yeni Analiz Yap', en: 'New Analysis');
+  String get foodAnalysisPickCamera => pick(tr: 'Kamera', en: 'Camera');
+  String get foodAnalysisPickGallery => pick(tr: 'Galeri', en: 'Gallery');
+  String get foodAnalysisPromptHint => pick(
+    tr: 'Görseli metin olarak detaylandır — ör. "az yağlı", "yarım porsiyon"',
+    en: 'Add a prompt (optional) — e.g. "low fat", "half portion"',
+  );
+  String get foodAnalysisSend => pick(tr: 'Gönder', en: 'Send');
+  String get foodAnalysisAnalyzing =>
+      pick(tr: 'Analiz yapılıyor...', en: 'Analyzing...');
+  String get foodAnalysisError =>
+      pick(tr: 'Analiz başarısız', en: 'Analysis failed');
+  String get foodAnalysisNotConfigured => pick(
+    tr: 'Yemek analizi bu sürümde kullanıma açık değil.',
+    en: 'Food analysis is not available in this version.',
+  );
+  String get foodAnalysisLimitReached => pick(
+    tr: 'Günlük analiz limitine ulaştın. Yarın tekrar deneyebilirsin.',
+    en: 'You reached the daily analysis limit. Try again tomorrow.',
+  );
+  String get foodAnalysisTimeout => pick(
+    tr: 'Analiz çok uzun sürdü. Bağlantını kontrol edip tekrar dene.',
+    en: 'The analysis took too long. Check your connection and retry.',
+  );
+  String get foodAnalysisUnavailable => pick(
+    tr: 'Analiz şu anda yapılamadı. Lütfen tekrar dene.',
+    en: 'The analysis could not be completed. Please try again.',
+  );
+  String get foodAnalysisPrivacyNotice => pick(
+    tr: 'Gönderdiğinde fotoğraf ve notun analiz için Google Gemini hizmetine iletilir. PEA fotoğrafı sunucusunda saklamaz.',
+    en: 'When you send, your photo and note go to Google Gemini for analysis. PEA does not store the photo on its servers.',
+  );
+  String get foodAnalysisRetry => pick(tr: 'Tekrar Dene', en: 'Retry');
+  String get foodAnalysisPhotoRequired =>
+      pick(tr: 'Önce bir fotoğraf seç.', en: 'Pick a photo first.');
+  String get foodAnalysisDetectedFoods =>
+      pick(tr: 'Tespit Edilen Yemekler', en: 'Detected Foods');
+  String get foodAnalysisMacros =>
+      pick(tr: 'Tahmini Makrolar', en: 'Estimated Macros');
+  String get foodAnalysisProtein => pick(tr: 'Protein', en: 'Protein');
+  String get foodAnalysisCarbs => pick(tr: 'Karbonhidrat', en: 'Carbs');
+  String get foodAnalysisFat => pick(tr: 'Yağ', en: 'Fat');
+  String get foodAnalysisCalories => pick(tr: 'Kalori', en: 'Calories');
+  String get foodAnalysisConfidence => pick(tr: 'Güven', en: 'Confidence');
+  String get foodAnalysisDisclaimer => pick(
+    tr: 'Bu yalnızca kamera tabanlı bir tahmindir; tıbbi veya beslenme tavsiyesi değildir.',
+    en: 'This is a camera-based estimate only; not medical or nutritional advice.',
+  );
+  String get foodAnalysisEmptyTitle =>
+      pick(tr: 'Henüz analiz yok', en: 'No analyses yet');
+  String get foodAnalysisEmptyMessage => pick(
+    tr: 'Yukarıdaki "Yeni Analiz Yap" butonuyla ilk yemek fotoğrafını analiz et.',
+    en: 'Tap "New Analysis" above to analyze your first meal photo.',
+  );
+
+  String get foodAnalysisDeleteTitle =>
+      pick(tr: 'Analizi Sil', en: 'Delete Analysis');
+  String get foodAnalysisDeleteMessage => pick(
+    tr: 'Bu yemek analizini kalıcı olarak silmek istediğine emin misin?',
+    en: 'Are you sure you want to permanently delete this food analysis?',
+  );
+  String get foodAnalysisTapToExpand =>
+      pick(tr: 'Detaylar için dokun', en: 'Tap for details');
+  String get dailyActivity => pick(tr: 'Günlük Aktivite', en: 'Daily Activity');
+  String get dailyActivityRefresh => pick(tr: 'Yenile', en: 'Refresh');
+  String get dailyActivitySave => pick(tr: 'Kaydet', en: 'Save');
+  String get dailyActivityTracking =>
+      pick(tr: 'Takibi aç', en: 'Turn on tracking');
+  String get dailyActivityTrackingDescription => pick(
+    tr: 'Adımlarını sayar ve uygulama limitlerini uygular. Açıkken bir bildirim görünür.',
+    en: 'Counts your steps and applies app limits. A notification shows while it is on.',
+  );
+  String get dailyActivityTimeUp =>
+      pick(tr: 'Bugünkü süren doldu', en: 'Your time is up today');
+  String get dailyActivityChangeQuestion => pick(
+    tr: 'Yine de değiştirmek istiyor musun?',
+    en: 'Do you still want to change it?',
+  );
+  String get dailyActivityChange => pick(tr: 'Değiştir', en: 'Change');
+  String get dailyActivityStepsTitle =>
+      pick(tr: 'Adım ve kalori', en: 'Steps and calories');
+  String get dailyActivityStepsSource => pick(
+    tr: 'Adımlar takibi açtığın andan itibaren sayılır.',
+    en: 'Steps count from the moment you turn on tracking.',
+  );
+  String get dailyActivityWeightNeeded => pick(
+    tr: 'Yürüyüş kalorisini hesaplamak için kilonu gir.',
+    en: 'Enter your weight to estimate walking calories.',
+  );
+  String get dailyActivityEnterWeight =>
+      pick(tr: 'Kilonu gir', en: 'Enter your weight');
+  String get dailyActivityChangeWeight =>
+      pick(tr: 'Kiloyu değiştir', en: 'Change weight');
+  String get dailyActivityWeightPrivacy => pick(
+    tr: 'Yalnızca bu telefonda saklanır.',
+    en: 'Stored only on this phone.',
+  );
+  String get dailyActivityWeightInvalid => pick(
+    tr: '30 ile 300 kg arasında bir değer gir.',
+    en: 'Enter a value between 30 and 300 kg.',
+  );
+  String get dailyActivityScreenTime =>
+      pick(tr: 'Ekran süresi', en: 'Screen time');
+  String get dailyActivityUsageAccessMessage => pick(
+    tr: 'Hangi uygulamayı ne kadar kullandığını görebilmek için "Kullanım erişimi" izni gerekiyor. Bu bilgi telefonunda kalır, sunucuya gönderilmez. Açılan listeden pose_estimation_app uygulamasını seçip izin ver.',
+    en: '"Usage access" is needed to see how long you use each app. This information stays on your phone and is never sent to a server. Choose pose_estimation_app in the list and allow access.',
+  );
+  String get dailyActivityOverlayAccessMessage => pick(
+    tr: 'Süre dolunca engel ekranını gösterebilmek için "Diğer uygulamaların üzerinde göster" izni gerekiyor.',
+    en: '"Display over other apps" is needed to show the block screen when time runs out.',
+  );
+  String get dailyActivityGrantAccess =>
+      pick(tr: 'İzin ver', en: 'Allow access');
+  String get dailyActivityNoCompletedDay => pick(
+    tr: 'Henüz ölçülmüş tam bir gün yok. Rapor ilk tam günden sonra oluşur.',
+    en: 'No full day has been measured yet. The report appears after the first full day.',
+  );
+  String get dailyActivityStandardNote => pick(
+    tr: 'Dünya Sağlık Örgütü hareketsiz süreyi azaltmayı önerir ama yetişkinler için saat sınırı vermez. Hedefin bu yüzden kendi ortalamana göre hesaplanır. 7.000 adım hedefi 2025 tarihli bir Lancet Public Health incelemesine dayanır. Bunlar tıbbi tavsiye değildir.',
+    en: 'The World Health Organization advises less sedentary time but sets no hourly limit for adults, so your target is based on your own average. The 7,000-step target comes from a 2025 Lancet Public Health review. This is not medical advice.',
+  );
+  String get dailyActivityChartLabel =>
+      pick(tr: 'Günlere göre ekran süresi grafiği', en: 'Screen time by day');
+  String get dailyActivityLimits =>
+      pick(tr: 'Uygulama limitleri', en: 'App limits');
+  String get dailyActivityLimitsDescription => pick(
+    tr: 'Önerilen limit, uygulamadaki günlük ortalamanın %20 altıdır.',
+    en: 'The suggested limit is 20% below your daily average in the app.',
+  );
+  String get dailyActivityEarnRules => pick(
+    tr: 'Süren dolunca günde 3 kez 10 dk ekleyebilirsin. Hareket etmek zorunlu değil: 4.000 adımdan sonra her 1.000 adım ve her 10 geçerli şınav 5 dk daha kazandırır (günde en fazla 30 dk).',
+    en: 'When time is up you can add 10 min, 3 times a day. Moving is optional: every 1,000 steps after 4,000 and every 10 valid push-ups earn 5 more min (up to 30 min a day).',
+  );
+  String get dailyActivityNoApps => pick(
+    tr: 'Limit koyulabilecek uygulama henüz yok.',
+    en: 'There are no apps to limit yet.',
+  );
+  String get dailyActivityDecreaseLimit =>
+      pick(tr: 'Limiti 5 dakika azalt', en: 'Decrease limit by 5 minutes');
+  String get dailyActivityIncreaseLimit =>
+      pick(tr: 'Limiti 5 dakika artır', en: 'Increase limit by 5 minutes');
+  String dailyActivityDuration(int minutes) {
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return pick(tr: '$rest dk', en: '$rest min');
+    return pick(tr: '$hours sa $rest dk', en: '$hours h $rest min');
+  }
+
+  String dailyActivityHours(int hours) =>
+      pick(tr: '$hours sa', en: '$hours h');
+  String dailyActivitySteps(int steps, int target) =>
+      pick(tr: '$steps / $target adım', en: '$steps / $target steps');
+  String dailyActivityCalories(int calories) => pick(
+    tr: 'Yürüyüşten yaklaşık $calories kcal (tahmini)',
+    en: 'About $calories kcal from walking (estimate)',
+  );
+  String dailyActivityLastDays(int days) =>
+      pick(tr: 'Son $days gün', en: 'Last $days days');
+  String dailyActivityToday(String duration) =>
+      pick(tr: 'Bugün: $duration', en: 'Today: $duration');
+  String dailyActivityAverage(int days, String average, String target) => pick(
+    tr: 'Ölçülen $days tam günde ortalama: $average. Hedefin: $target.',
+    en: 'Average over $days measured full days: $average. Your target: $target.',
+  );
+  String dailyActivityExtraTime(int remaining, int total) => pick(
+    tr: 'Ek süre: $total dk, kalan $remaining dk',
+    en: 'Extra time: $total min, $remaining min left',
+  );
+  String dailyActivityPushUps(int count) => pick(
+    tr: 'Bugün sayılan geçerli şınav: $count',
+    en: 'Valid push-ups counted today: $count',
+  );
+  String dailyActivityAppUsage(String average, String today) => pick(
+    tr: 'Ortalama $average · Bugün $today',
+    en: 'Average $average · Today $today',
+  );
+  String dailyActivityLimit(String duration) =>
+      pick(tr: 'Günlük limit: $duration', en: 'Daily limit: $duration');
   String get sessionHistory =>
       pick(tr: 'Geçmiş Oturumlar', en: 'Session History');
   String get exerciseGuide => pick(tr: 'Hareket Rehberi', en: 'Exercise Guide');
@@ -706,6 +885,7 @@ class AppLocalizations {
   String get plannedWorkoutSubtitle =>
       pick(tr: 'Set, tur ve hedef akışı', en: 'Sets, rounds, and target flow');
   String get assessment => pick(tr: 'Kamera Ölçümü', en: 'Camera Measurement');
+
   String get assessmentSubtitle => pick(
     tr: 'Squat, tek ayak duruşu ve omuz hareketi',
     en: 'Squat, single-leg stance, and shoulder movement',

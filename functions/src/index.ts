@@ -13,6 +13,11 @@ import {
   createDeleteUserDataHandler,
   deleteUserFirestoreData,
 } from './account/delete_user_data.ts';
+import {
+  createAnalyzeFoodHandler,
+  requestGeminiFoodAnalysis,
+  reserveFoodAnalysisQuota,
+} from './food/analyze_food.ts';
 
 import {requestPaytrIframeToken} from './payments/paytr/paytr_client.ts';
 import {createPaytrCallbackHandler} from './payments/paytr/paytr_callback_handler.ts';
@@ -42,6 +47,7 @@ const paytrRequestTimeoutMilliseconds = defineInt('PAYTR_REQUEST_TIMEOUT_MS', {
 });
 const paytrMerchantKey = defineSecret('PAYTR_MERCHANT_KEY');
 const paytrMerchantSalt = defineSecret('PAYTR_MERCHANT_SALT');
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
 
 export const paytrBackendHealth = onRequest(
   {
@@ -157,6 +163,26 @@ export const deleteUserData = onCall(
     maxInstances: 10,
   },
   async (request) => deleteUserDataHandler(request),
+);
+
+const analyzeFoodHandler = createAnalyzeFoodHandler({
+  reserveQuota: (uid) => reserveFoodAnalysisQuota(getFirestore(), uid),
+  requestAnalysis: (input) =>
+    requestGeminiFoodAnalysis(input, geminiApiKey.value()),
+  logError: (message, context) => logger.error(message, context),
+});
+
+export const analyzeFood = onCall(
+  {
+    region: functionsRegion,
+    cors: false,
+    timeoutSeconds: 60,
+    memory: '512MiB',
+    maxInstances: 5,
+    concurrency: 10,
+    secrets: [geminiApiKey],
+  },
+  async (request) => analyzeFoodHandler(request),
 );
 
 function isPaytrCallbackPath(path: string): boolean {

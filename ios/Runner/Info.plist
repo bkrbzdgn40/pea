@@ -17,7 +17,9 @@
 	<key>CFBundleName</key>
 	<string>pose_estimation_app</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Bu uygulama hareket formunu analiz etmek ve tekrarları saymak için kamerayı kullanır.</string>
+	<string>Bu uygulama hareket formunu analiz etmek ve tekrarları saymak için kamerayı kullanır. Yemek analizi için çektiğin fotoğrafı da kamera ile alır.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Yemek analizi için seçtiğin fotoğrafa erişmek üzere galeri kullanılır.</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_activity">Daily Activity</string>
+    <string name="daily_activity_running">Counting your steps and tracking your app limits.</string>
+    <string name="block_title">Your time for %1$s is up today</string>
+    <string name="block_message">You can stop here or take a little more time. When it suits you, walking and push-ups also earn extra time.</string>
+    <string name="block_open_app">Move with PEA</string>
+    <string name="block_extend">10 more min (%1$d left today)</string>
+    <string name="block_home">Go to home screen</string>
+</resources>

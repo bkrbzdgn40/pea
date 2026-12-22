@@ -39,6 +39,8 @@ void main() {
       AppDestination.achievements,
       AppDestination.goals,
       AppDestination.guide,
+      AppDestination.foodAnalysis,
+      AppDestination.dailyActivity,
       AppDestination.market,
       AppDestination.settings,
     ]);
@@ -58,6 +60,8 @@ void main() {
         'Başarılar',
         'Hedefler',
         'Hareket Rehberi',
+        'Yemek Analizi', // 👈 YENİ
+        'Günlük Aktivite',
         'Market',
         'Ayarlar',
       },
@@ -78,6 +82,8 @@ void main() {
         'Achievements',
         'Goals',
         'Exercise Guide',
+        'Food Analysis', // 👈 YENİ
+        'Daily Activity',
         'Market',
         'Settings',
       },
@@ -93,6 +99,8 @@ void main() {
         '/achievements',
         '/goals',
         '/guide',
+        '/food-analysis', // 👈 YENİ
+        '/daily-activity',
         '/market',
         '/settings',
       },
@@ -108,6 +116,8 @@ void main() {
         Icons.emoji_events_rounded,
         Icons.flag_rounded,
         Icons.menu_book_rounded,
+        Icons.restaurant_rounded, // 👈 YENİ
+        Icons.directions_walk_rounded,
         Icons.storefront_rounded,
         Icons.settings_rounded,
       ],

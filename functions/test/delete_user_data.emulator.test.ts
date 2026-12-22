@@ -15,6 +15,9 @@ test(
       deleteUserFirestoreData,
       ANONYMIZED_ORDERS_COLLECTION,
     } = await import('../src/account/delete_user_data.ts');
+    const {reserveFoodAnalysisQuota} = await import(
+      '../src/food/analyze_food.ts'
+    );
     const {FirestorePaymentSessionRepository} = await import(
       '../src/payments/paytr/payment_session_repository.ts'
     );
@@ -85,6 +88,11 @@ test(
         ownerId: targetUid,
         trustedSessionCount: 1,
       });
+      assert.equal(await reserveFoodAnalysisQuota(firestore, targetUid), true);
+      assert.equal(
+        (await targetRef.collection('foodAnalysisUsage').get()).size,
+        1,
+      );
       await targetRef.collection('achievementEvents').doc('guide-step:1').set({
         id: 'guide-step:1',
         ownerId: targetUid,
@@ -267,6 +275,7 @@ test(
         'goals',
         'progressContributions',
         'activityDays',
+        'foodAnalysisUsage',
         'achievementEvents',
         'rewards',
         'sessions',

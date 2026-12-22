@@ -69,6 +69,22 @@ The callback endpoint:
 - treats later callbacks as duplicates and returns plain-text `OK`,
 - never trusts success or failure redirect pages as payment authority.
 
+## Food analysis
+
+The `analyzeFood` callable sends a meal photo and an optional note to Gemini
+and returns estimated foods and macro ranges. It:
+
+- requires a Firebase-authenticated caller,
+- allows 20 attempts per user per day (Europe/Istanbul), counted in
+  `users/{uid}/foodAnalysisUsage/daily`,
+- never stores or logs the photo or the note.
+
+The app reads the function URL at build time:
+
+```powershell
+flutter run --dart-define=ANALYZE_FOOD_URL=https://<region>-<project>.cloudfunctions.net/analyzeFood
+```
+
 ## Local commands
 
 ```powershell
@@ -108,6 +124,7 @@ Provision these through Firebase Secret Manager integration:
 ```powershell
 firebase functions:secrets:set PAYTR_MERCHANT_KEY
 firebase functions:secrets:set PAYTR_MERCHANT_SALT
+firebase functions:secrets:set GEMINI_API_KEY
 ```
 
 Never place the values in Git, Flutter assets, Dart defines, Android resources,

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_activity">Günlük Aktivite</string>
+    <string name="daily_activity_running">Adımların sayılıyor, uygulama limitlerin takip ediliyor.</string>
+    <string name="block_title">%1$s için bugünkü süren doldu</string>
+    <string name="block_message">Burada bırakabilir ya da biraz daha süre alabilirsin. Müsait olduğunda yürüyüş ve şınav da ek süre kazandırır.</string>
+    <string name="block_open_app">PEA ile hareket et</string>
+    <string name="block_extend">10 dk daha (bugün %1$d hakkın var)</string>
+    <string name="block_home">Ana ekrana dön</string>
+</resources>
