@@ -231,15 +231,13 @@ class _FoodAnalysisCardState extends State<FoodAnalysisCard> {
     );
   }
 
-  String _failureMessage(
-    AppLocalizations l10n,
-    FoodAnalysisFailure? failure,
-  ) => switch (failure) {
-    FoodAnalysisFailure.notConfigured => l10n.foodAnalysisNotConfigured,
-    FoodAnalysisFailure.limitReached => l10n.foodAnalysisLimitReached,
-    FoodAnalysisFailure.timeout => l10n.foodAnalysisTimeout,
-    _ => l10n.foodAnalysisUnavailable,
-  };
+  String _failureMessage(AppLocalizations l10n, FoodAnalysisFailure? failure) =>
+      switch (failure) {
+        FoodAnalysisFailure.notConfigured => l10n.foodAnalysisNotConfigured,
+        FoodAnalysisFailure.limitReached => l10n.foodAnalysisLimitReached,
+        FoodAnalysisFailure.timeout => l10n.foodAnalysisTimeout,
+        _ => l10n.foodAnalysisUnavailable,
+      };
 
   String _confidenceLabel(String c) => switch (c) {
     'high' => 'Yüksek',

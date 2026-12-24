@@ -312,8 +312,7 @@ class AppLocalizations {
     return pick(tr: '$hours sa $rest dk', en: '$hours h $rest min');
   }
 
-  String dailyActivityHours(int hours) =>
-      pick(tr: '$hours sa', en: '$hours h');
+  String dailyActivityHours(int hours) => pick(tr: '$hours sa', en: '$hours h');
   String dailyActivitySteps(int steps, int target) =>
       pick(tr: '$steps / $target adım', en: '$steps / $target steps');
   String dailyActivityCalories(int calories) => pick(
