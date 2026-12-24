@@ -528,9 +528,12 @@ class _AppLimitCard extends StatelessWidget {
                       tooltip: l10n.dailyActivityDecreaseLimit,
                       icon: const Icon(Icons.remove_rounded),
                     ),
-                    Text(
-                      l10n.dailyActivityLimit(
-                        l10n.dailyActivityDuration(limit),
+                    Flexible(
+                      child: Text(
+                        l10n.dailyActivityLimit(
+                          l10n.dailyActivityDuration(limit),
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ),
                     IconButton(

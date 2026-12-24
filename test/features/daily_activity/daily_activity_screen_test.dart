@@ -97,6 +97,7 @@ void main() {
 
     final button = find.text('İzin ver');
     await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     expect(calls.last.method, 'openUsageAccess');
     expectNoPresentationExceptions(tester);
